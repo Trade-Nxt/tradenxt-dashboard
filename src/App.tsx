@@ -1,0 +1,63 @@
+import { Routes, Route, Navigate } from 'react-router-dom'
+import { Toaster } from 'sonner'
+import { useAuthStore } from './stores/authStore'
+import LoginPage from './pages/LoginPage'
+import DashboardLayout from './components/layout/DashboardLayout'
+import DashboardPage from './pages/DashboardPage'
+import CustomersPage from './pages/CustomersPage'
+import CreateCustomerPage from './pages/CreateCustomerPage'
+import CategoriesPage from './pages/CategoriesPage'
+import CreateCategoryPage from './pages/CreateCategoryPage'
+import CustomerCatalogPage from './pages/CustomerCatalogPage'
+import ProductsPage from './pages/ProductsPage'
+import CreateProductPage from './pages/CreateProductPage'
+import OrdersPage from './pages/OrdersPage'
+import ReportsPage from './pages/ReportsPage'
+
+function App() {
+  const { isAuthenticated, user } = useAuthStore()
+  
+  // Debug: Log auth state
+  console.log('App render - isAuthenticated:', isAuthenticated, 'user:', user)
+  console.log('localStorage token:', localStorage.getItem('adminToken'))
+
+  return (
+    <>
+      <Routes>
+        <Route 
+          path="/login" 
+          element={isAuthenticated ? <Navigate to="/" replace /> : <LoginPage />} 
+        />
+        <Route 
+          path="/*" 
+          element={
+            isAuthenticated ? (
+              <DashboardLayout>
+                <Routes>
+                  <Route path="/" element={<DashboardPage />} />
+                  <Route path="/customers" element={<CustomersPage />} />
+                  <Route path="/customers/create" element={<CreateCustomerPage />} />
+                  <Route path="/customers/edit/:id" element={<CreateCustomerPage />} />
+                  <Route path="/categories" element={<CategoriesPage />} />
+                  <Route path="/categories/create" element={<CreateCategoryPage />} />
+                  <Route path="/categories/edit/:id" element={<CreateCategoryPage />} />
+                  <Route path="/customers/:customerId/catalog" element={<CustomerCatalogPage />} />
+                  <Route path="/products" element={<ProductsPage />} />
+                  <Route path="/products/create" element={<CreateProductPage />} />
+                  <Route path="/products/edit/:id" element={<CreateProductPage />} />
+                  <Route path="/orders" element={<OrdersPage />} />
+                  <Route path="/reports" element={<ReportsPage />} />
+                </Routes>
+              </DashboardLayout>
+            ) : (
+              <Navigate to="/login" replace />
+            )
+          } 
+        />
+      </Routes>
+      <Toaster position="top-right" />
+    </>
+  )
+}
+
+export default App

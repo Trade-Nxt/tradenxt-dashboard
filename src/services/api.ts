@@ -1,0 +1,108 @@
+import axios from 'axios'
+import { ApiResponse, User, Customer, Product, Order, DashboardStats } from '@/types'
+
+const api = axios.create({
+  baseURL: '/api/v1',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+})
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('adminToken')
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  return config
+})
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401 && error.config?.url?.includes('/auth/')) {
+      localStorage.removeItem('adminToken')
+      window.location.href = '/login'
+    }
+    return Promise.reject(error)
+  }
+)
+
+export const authApi = {
+  login: (credentials: { email: string; password: string }) =>
+    api.post<ApiResponse<{ accessToken: string; user: User }>>('/auth/login', credentials),
+  
+  getProfile: () =>
+    api.get<ApiResponse<User>>('/auth/me'),
+}
+
+export const dashboardApi = {
+  getStats: () =>
+    api.get<ApiResponse<DashboardStats>>('/admin/dashboard'),
+}
+
+export const customersApi = {
+  getAll: (params?: { page?: number; limit?: number; search?: string }) =>
+    api.get<ApiResponse<{ customers: Customer[]; total: number; pages: number }>>('/customers', { params }),
+  
+  getById: (id: string) =>
+    api.get<ApiResponse<Customer>>(`/customers/${id}`),
+  
+  create: (data: Partial<Customer>) =>
+    api.post<ApiResponse<Customer>>('/customers', data),
+  
+  update: (id: string, data: Partial<Customer>) =>
+    api.put<ApiResponse<Customer>>(`/customers/${id}`, data),
+  
+  delete: (id: string) =>
+    api.delete<ApiResponse<void>>(`/customers/${id}`),
+}
+
+export const usersApi = {
+  getAll: (params?: { page?: number; limit?: number; customerId?: string }) =>
+    api.get<ApiResponse<{ users: User[]; total: number; pages: number }>>('/users', { params }),
+  
+  getById: (id: string) =>
+    api.get<ApiResponse<User>>(`/users/${id}`),
+}
+
+export const productsApi = {
+  getAll: (params?: { page?: number; limit?: number; search?: string; category?: string }) =>
+    api.get<ApiResponse<{ products: Product[]; total: number; pages: number }>>('/products', { params }),
+  
+  getById: (id: string) =>
+    api.get<ApiResponse<Product>>(`/products/${id}`),
+  
+  create: (data: Partial<Product>) =>
+    api.post<ApiResponse<Product>>('/products', data),
+  
+  update: (id: string, data: Partial<Product>) =>
+    api.put<ApiResponse<Product>>(`/products/${id}`, data),
+  
+  delete: (id: string) =>
+    api.delete<ApiResponse<void>>(`/products/${id}`),
+}
+
+export const ordersApi = {
+  getAll: (params?: { page?: number; limit?: number; status?: string; customerId?: string }) =>
+    api.get<ApiResponse<{ orders: Order[]; total: number; pages: number }>>('/admin/orders', { params }),
+  
+  getById: (id: string) =>
+    api.get<ApiResponse<Order>>(`/admin/orders/${id}`),
+  
+  updateStatus: (id: string, status: string) =>
+    api.put<ApiResponse<Order>>(`/admin/orders/${id}/status`, { status }),
+  
+  assignVendor: (id: string, vendorId: string) =>
+    api.put<ApiResponse<Order>>(`/admin/orders/${id}/vendor`, { vendorId }),
+}
+
+export const reportsApi = {
+  getSalesReport: (params: { startDate: string; endDate: string; customerId?: string }) =>
+    api.get<ApiResponse<any>>('/admin/reports/sales', { params }),
+  
+  getCustomerReport: (params: { startDate: string; endDate: string }) =>
+    api.get<ApiResponse<any>>('/admin/reports/customers', { params }),
+  
+  getProductReport: (params: { startDate: string; endDate: string }) =>
+    api.get<ApiResponse<any>>('/admin/reports/products', { params }),
+}
