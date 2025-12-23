@@ -106,3 +106,32 @@ export const reportsApi = {
   getProductReport: (params: { startDate: string; endDate: string }) =>
     api.get<ApiResponse<any>>('/admin/reports/products', { params }),
 }
+
+export const categoriesApi = {
+  getAll: (params?: { page?: number; limit?: number; search?: string; level1?: string; level2?: string; level3?: string }) =>
+    api.get<ApiResponse<{ categories: any[]; pagination: any }>>('/categories', { params }),
+  
+  getById: (id: string) =>
+    api.get<ApiResponse<any>>(`/categories/${id}`),
+  
+  create: (data: any) =>
+    api.post<ApiResponse<any>>('/categories', data),
+  
+  update: (id: string, data: any) =>
+    api.put<ApiResponse<any>>(`/categories/${id}`, data),
+  
+  delete: (id: string) =>
+    api.delete<ApiResponse<void>>(`/categories/${id}`),
+  
+  getLevel1: () =>
+    api.get<ApiResponse<{ categories: string[] }>>('/categories/level1'),
+  
+  getLevel2: (level1: string) =>
+    api.get<ApiResponse<{ categories: string[] }>>(`/categories/level2/${level1}`),
+  
+  getLevel3: (level1: string, level2: string) =>
+    api.get<ApiResponse<{ categories: any[] }>>(`/categories/level3/${level1}/${level2}`),
+  
+  getHierarchy: () =>
+    api.get<ApiResponse<{ hierarchy: any }>>('/categories/hierarchy'),
+}

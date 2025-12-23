@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Search, Edit, Trash2 } from 'lucide-react'
+import { Plus, Search, Edit, Trash2, Filter } from 'lucide-react'
 import { toast } from 'sonner'
-import axios from 'axios'
+import { categoriesApi } from '@/services/api'
 
 interface Category {
   _id: string
-  name: string
-  code: string
-  level: number
-  path: string
-  description?: string
+  categoryId: string
+  level1MainCategory: string
+  level2SubCategory: string
+  level3ProductType: string
+  hsnCode: string
   isActive: boolean
-  parentId?: { name: string; code: string }
+  fullPath: string
   createdAt: string
 }
 
@@ -21,22 +21,59 @@ export default function CategoriesPage() {
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
+  const [level1Filter, setLevel1Filter] = useState('')
+  const [level2Filter, setLevel2Filter] = useState('')
+  const [level1Options, setLevel1Options] = useState<string[]>([])
+  const [level2Options, setLevel2Options] = useState<string[]>([])
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
   const [pages, setPages] = useState(0)
   const [deleteCategoryId, setDeleteCategoryId] = useState<string | null>(null)
 
+  useEffect(() => {
+    fetchLevel1Categories()
+  }, [])
+
+  useEffect(() => {
+    if (level1Filter) {
+      fetchLevel2Categories(level1Filter)
+    } else {
+      setLevel2Options([])
+      setLevel2Filter('')
+    }
+  }, [level1Filter])
+
+  const fetchLevel1Categories = async () => {
+    try {
+      const response = await categoriesApi.getLevel1()
+      setLevel1Options(response.data.data.categories)
+    } catch (error) {
+      console.error('Failed to fetch level1 categories:', error)
+    }
+  }
+
+  const fetchLevel2Categories = async (level1: string) => {
+    try {
+      const response = await categoriesApi.getLevel2(level1)
+      setLevel2Options(response.data.data.categories)
+    } catch (error) {
+      console.error('Failed to fetch level2 categories:', error)
+    }
+  }
+
   const fetchCategories = async () => {
     try {
       setLoading(true)
-      const token = localStorage.getItem('adminToken')
-      const response = await axios.get('/api/v1/categories', {
-        params: { page, limit: 10, search: search || undefined },
-        headers: { Authorization: `Bearer ${token}` }
+      const response = await categoriesApi.getAll({
+        page,
+        limit: 50,
+        search: search || undefined,
+        level1: level1Filter || undefined,
+        level2: level2Filter || undefined
       })
-      setCategories(response.data.categories || [])
-      setTotal(response.data.pagination?.total || 0)
-      setPages(response.data.pagination?.pages || 0)
+      setCategories(response.data.data.categories || [])
+      setTotal(response.data.data.pagination?.total || 0)
+      setPages(response.data.data.pagination?.pages || 0)
     } catch (error) {
       console.error('Failed to fetch categories:', error)
       toast.error('Failed to load categories')
@@ -47,14 +84,11 @@ export default function CategoriesPage() {
 
   useEffect(() => {
     fetchCategories()
-  }, [page, search])
+  }, [page, search, level1Filter, level2Filter])
 
   const handleDelete = async (categoryId: string) => {
     try {
-      const token = localStorage.getItem('adminToken')
-      await axios.delete(`/api/v1/categories/${categoryId}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      })
+      await categoriesApi.delete(categoryId)
       toast.success('Category deleted successfully')
       setDeleteCategoryId(null)
       fetchCategories()
@@ -68,7 +102,7 @@ export default function CategoriesPage() {
       <div className="flex justify-between items-center">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Categories</h1>
-          <p className="text-gray-600">Manage product categories</p>
+          <p className="text-gray-600">Manage hierarchical product categories</p>
         </div>
         <button 
           onClick={() => navigate('/categories/create')}
@@ -80,17 +114,49 @@ export default function CategoriesPage() {
       </div>
 
       <div className="card p-4">
-        <div className="flex gap-4">
-          <div className="flex-1 relative">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
             <input
               type="text"
-              placeholder="Search categories..."
+              placeholder="Search..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
             />
           </div>
+          <select
+            value={level1Filter}
+            onChange={(e) => setLevel1Filter(e.target.value)}
+            className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+          >
+            <option value="">All Main Categories</option>
+            {level1Options.map(cat => (
+              <option key={cat} value={cat}>{cat}</option>
+            ))}
+          </select>
+          <select
+            value={level2Filter}
+            onChange={(e) => setLevel2Filter(e.target.value)}
+            disabled={!level1Filter}
+            className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 disabled:opacity-50"
+          >
+            <option value="">All Sub Categories</option>
+            {level2Options.map(cat => (
+              <option key={cat} value={cat}>{cat}</option>
+            ))}
+          </select>
+          <button
+            onClick={() => {
+              setSearch('')
+              setLevel1Filter('')
+              setLevel2Filter('')
+            }}
+            className="btn-secondary flex items-center gap-2 justify-center"
+          >
+            <Filter className="h-4 w-4" />
+            Clear Filters
+          </button>
         </div>
       </div>
 
@@ -99,11 +165,12 @@ export default function CategoriesPage() {
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Code</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Description</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Category ID</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Main Category</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Sub Category</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Product Type</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">HSN Code</th>
+                <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
@@ -122,17 +189,12 @@ export default function CategoriesPage() {
               ) : (
                 categories.map((category) => (
                   <tr key={category._id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{category.code}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{category.name}</td>
-                    <td className="px-6 py-4 text-sm text-gray-500">{category.description || '-'}</td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                        category.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                      }`}>
-                        {category.isActive ? 'Active' : 'Inactive'}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                    <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">{category.categoryId}</td>
+                    <td className="px-4 py-3 text-sm text-gray-900">{category.level1MainCategory}</td>
+                    <td className="px-4 py-3 text-sm text-gray-900">{category.level2SubCategory}</td>
+                    <td className="px-4 py-3 text-sm text-gray-900">{category.level3ProductType}</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-600 font-mono">{category.hsnCode}</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-right text-sm font-medium">
                       <div className="flex justify-end gap-2">
                         <button 
                           onClick={() => navigate(`/categories/edit/${category._id}`)}
@@ -159,7 +221,7 @@ export default function CategoriesPage() {
         {pages > 1 && (
           <div className="px-6 py-3 border-t border-gray-200 flex items-center justify-between">
             <div className="text-sm text-gray-700">
-              Showing {((page - 1) * 10) + 1} to {Math.min(page * 10, total)} of {total} results
+              Showing {((page - 1) * 50) + 1} to {Math.min(page * 50, total)} of {total} results
             </div>
             <div className="flex gap-2">
               <button
@@ -181,7 +243,6 @@ export default function CategoriesPage() {
         )}
       </div>
 
-      {/* Delete Confirmation Modal */}
       {deleteCategoryId && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">

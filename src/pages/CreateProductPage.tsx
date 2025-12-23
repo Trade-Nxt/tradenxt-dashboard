@@ -1,13 +1,17 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Plus } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { toast } from 'sonner'
-import axios from 'axios'
+import { categoriesApi, productsApi } from '@/services/api'
 
 interface Category {
   _id: string
-  name: string
-  code: string
+  categoryId: string
+  level1MainCategory: string
+  level2SubCategory: string
+  level3ProductType: string
+  hsnCode: string
+  fullPath: string
 }
 
 export default function CreateProductPage() {
@@ -16,9 +20,7 @@ export default function CreateProductPage() {
   const isEdit = !!id
 
   const [loading, setLoading] = useState(false)
-  const [categories, setCategories] = useState<Category[]>([])
-  const [showCategoryModal, setShowCategoryModal] = useState(false)
-  const [newCategoryName, setNewCategoryName] = useState('')
+  const [allCategories, setAllCategories] = useState<Category[]>([])
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -34,20 +36,16 @@ export default function CreateProductPage() {
   })
 
   useEffect(() => {
-    fetchCategories()
+    fetchAllCategories()
     if (isEdit) {
       fetchProduct()
     }
   }, [id])
 
-  const fetchCategories = async () => {
+  const fetchAllCategories = async () => {
     try {
-      const token = localStorage.getItem('adminToken')
-      const response = await axios.get('/api/v1/categories', {
-        params: { limit: 100 },
-        headers: { Authorization: `Bearer ${token}` }
-      })
-      setCategories(response.data.categories || [])
+      const response = await categoriesApi.getAll({ limit: 200 })
+      setAllCategories(response.data.data.categories || [])
     } catch (error) {
       console.error('Failed to fetch categories')
     }
@@ -55,14 +53,7 @@ export default function CreateProductPage() {
 
   const fetchProduct = async () => {
     try {
-      const token = localStorage.getItem('adminToken')
-      const response = await axios.get(`/api/v1/products/${id}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      })
-      
-      console.log('Product API Response:', response.data)
-      
-      // Handle different response structures
+      const response = await productsApi.getById(id!)
       const p = response.data.data || response.data.product || response.data
       
       setFormData({
@@ -73,7 +64,7 @@ export default function CreateProductPage() {
         basePrice: p.pricing?.basePrice?.toString() || p.basePrice?.toString() || '',
         mrp: p.pricing?.mrp?.toString() || p.mrp?.toString() || '',
         gstRate: p.pricing?.gstRate?.toString() || p.gstRate?.toString() || '',
-        hsnCode: p.pricing?.hsnCode || p.hsnCode || '',
+        hsnCode: p.pricing?.hsnCode || p.hsnCode || p.category?.hsnCode || '',
         unit: p.inventory?.unit || p.unit || 'piece',
         minOrderQty: p.inventory?.minOrderQty?.toString() || p.minOrderQty?.toString() || '1',
         isActive: p.isActive !== undefined ? p.isActive : true
@@ -84,22 +75,14 @@ export default function CreateProductPage() {
     }
   }
 
-  const handleCreateCategory = async () => {
-    try {
-      const token = localStorage.getItem('adminToken')
-      const response = await axios.post('/api/v1/categories', {
-        name: newCategoryName,
-        isActive: true
-      }, {
-        headers: { Authorization: `Bearer ${token}` }
+  const handleCategorySelect = (categoryId: string) => {
+    const category = level3Options.find(c => c._id === categoryId)
+    if (category) {
+      setFormData({ 
+        ...formData, 
+        categoryId,
+        hsnCode: category.hsnCode
       })
-      toast.success('Category created')
-      setShowCategoryModal(false)
-      setNewCategoryName('')
-      fetchCategories()
-      setFormData({ ...formData, categoryId: response.data.category._id })
-    } catch (error: any) {
-      toast.error(error.response?.data?.error || 'Failed to create category')
     }
   }
 
@@ -107,7 +90,6 @@ export default function CreateProductPage() {
     e.preventDefault()
     try {
       setLoading(true)
-      const token = localStorage.getItem('adminToken')
       const payload = {
         name: formData.name,
         description: formData.description,
@@ -127,14 +109,10 @@ export default function CreateProductPage() {
       }
 
       if (isEdit) {
-        await axios.put(`/api/v1/products/${id}`, payload, {
-          headers: { Authorization: `Bearer ${token}` }
-        })
+        await productsApi.update(id!, payload)
         toast.success('Product updated')
       } else {
-        await axios.post('/api/v1/products', payload, {
-          headers: { Authorization: `Bearer ${token}` }
-        })
+        await productsApi.create(payload)
         toast.success('Product created')
       }
       navigate('/products')
@@ -175,27 +153,26 @@ export default function CreateProductPage() {
 
             <div className="col-span-2">
               <label className="block text-sm font-medium text-gray-700 mb-2">Category *</label>
-              <div className="flex gap-2">
-                <select
-                  required
-                  value={formData.categoryId}
-                  onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })}
-                  className="flex-1 px-3 py-2 border border-gray-300 rounded-lg"
-                >
-                  <option value="">Select Category</option>
-                  {categories.map((cat) => (
-                    <option key={cat._id} value={cat._id}>{cat.name}</option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  onClick={() => setShowCategoryModal(true)}
-                  className="btn-secondary flex items-center gap-1"
-                >
-                  <Plus className="h-4 w-4" />
-                  New
-                </button>
-              </div>
+              <select
+                required
+                value={formData.categoryId}
+                onChange={(e) => handleCategorySelect(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+              >
+                <option value="">Select Category</option>
+                {allCategories.map((cat) => (
+                  <option key={cat._id} value={cat._id}>
+                    {cat.level1MainCategory} &gt; {cat.level2SubCategory} &gt; {cat.level3ProductType} (HSN: {cat.hsnCode})
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-gray-500 mt-1">
+                {formData.categoryId && allCategories.find(c => c._id === formData.categoryId) && (
+                  <span className="text-gray-700">
+                    Selected: {allCategories.find(c => c._id === formData.categoryId)?.fullPath}
+                  </span>
+                )}
+              </p>
             </div>
 
             <div>
@@ -267,8 +244,10 @@ export default function CreateProductPage() {
                 required
                 value={formData.hsnCode}
                 onChange={(e) => setFormData({ ...formData, hsnCode: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg font-mono"
+                readOnly
               />
+              <p className="text-xs text-gray-500 mt-1">Auto-filled from category</p>
             </div>
 
             <div>
@@ -314,35 +293,6 @@ export default function CreateProductPage() {
           </div>
         </form>
       </div>
-
-      {/* Create Category Modal */}
-      {showCategoryModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <h2 className="text-xl font-bold mb-4">Create New Category</h2>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Category Name</label>
-                <input
-                  type="text"
-                  value={newCategoryName}
-                  onChange={(e) => setNewCategoryName(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                  placeholder="Enter category name"
-                />
-              </div>
-              <div className="flex gap-2">
-                <button onClick={() => setShowCategoryModal(false)} className="btn-secondary flex-1">
-                  Cancel
-                </button>
-                <button onClick={handleCreateCategory} className="btn-primary flex-1">
-                  Create
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

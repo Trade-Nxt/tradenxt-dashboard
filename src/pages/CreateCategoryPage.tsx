@@ -2,14 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { toast } from 'sonner'
-import axios from 'axios'
-
-interface Category {
-  _id: string
-  name: string
-  code: string
-  level: number
-}
+import { categoriesApi } from '@/services/api'
 
 export default function CreateCategoryPage() {
   const navigate = useNavigate()
@@ -17,43 +10,58 @@ export default function CreateCategoryPage() {
   const isEdit = !!id
 
   const [loading, setLoading] = useState(false)
-  const [categories, setCategories] = useState<Category[]>([])
+  const [level1Options, setLevel1Options] = useState<string[]>([])
+  const [level2Options, setLevel2Options] = useState<string[]>([])
   const [formData, setFormData] = useState({
-    name: '',
-    description: '',
+    categoryId: '',
+    level1MainCategory: '',
+    level2SubCategory: '',
+    level3ProductType: '',
+    hsnCode: '',
     isActive: true
   })
 
   useEffect(() => {
-    fetchCategories()
+    fetchLevel1Categories()
     if (isEdit) {
       fetchCategory()
     }
   }, [id])
 
-  const fetchCategories = async () => {
+  useEffect(() => {
+    if (formData.level1MainCategory) {
+      fetchLevel2Categories(formData.level1MainCategory)
+    }
+  }, [formData.level1MainCategory])
+
+  const fetchLevel1Categories = async () => {
     try {
-      const token = localStorage.getItem('adminToken')
-      const response = await axios.get('/api/v1/categories', {
-        params: { limit: 100 },
-        headers: { Authorization: `Bearer ${token}` }
-      })
-      setCategories(response.data.categories || [])
+      const response = await categoriesApi.getLevel1()
+      setLevel1Options(response.data.data.categories)
     } catch (error) {
-      console.error('Failed to fetch categories:', error)
+      console.error('Failed to fetch level1 categories:', error)
+    }
+  }
+
+  const fetchLevel2Categories = async (level1: string) => {
+    try {
+      const response = await categoriesApi.getLevel2(level1)
+      setLevel2Options(response.data.data.categories)
+    } catch (error) {
+      console.error('Failed to fetch level2 categories:', error)
     }
   }
 
   const fetchCategory = async () => {
     try {
-      const token = localStorage.getItem('adminToken')
-      const response = await axios.get(`/api/v1/categories/${id}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      })
-      const cat = response.data
+      const response = await categoriesApi.getById(id!)
+      const cat = response.data.data
       setFormData({
-        name: cat.name,
-        description: cat.description || '',
+        categoryId: cat.categoryId,
+        level1MainCategory: cat.level1MainCategory,
+        level2SubCategory: cat.level2SubCategory,
+        level3ProductType: cat.level3ProductType,
+        hsnCode: cat.hsnCode,
         isActive: cat.isActive
       })
     } catch (error) {
@@ -63,20 +71,24 @@ export default function CreateCategoryPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    
+    if (!/^[A-Z]{2}-\d{4}$/.test(formData.categoryId)) {
+      toast.error('Category ID must be in format XX-XXXX (e.g., OS-0001)')
+      return
+    }
+    
+    if (!/^\d{8}$/.test(formData.hsnCode)) {
+      toast.error('HSN Code must be 8 digits')
+      return
+    }
+
     try {
       setLoading(true)
-      const token = localStorage.getItem('adminToken')
-      const payload = formData
-
       if (isEdit) {
-        await axios.put(`/api/v1/categories/${id}`, payload, {
-          headers: { Authorization: `Bearer ${token}` }
-        })
+        await categoriesApi.update(id!, formData)
         toast.success('Category updated successfully')
       } else {
-        await axios.post('/api/v1/categories', payload, {
-          headers: { Authorization: `Bearer ${token}` }
-        })
+        await categoriesApi.create(formData)
         toast.success('Category created successfully')
       }
       navigate('/categories')
@@ -105,29 +117,90 @@ export default function CreateCategoryPage() {
         <form onSubmit={handleSubmit} className="space-y-6">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Category Name *
+              Category ID * <span className="text-gray-500 text-xs">(Format: XX-XXXX, e.g., OS-0001)</span>
             </label>
             <input
               type="text"
               required
-              value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              value={formData.categoryId}
+              onChange={(e) => setFormData({ ...formData, categoryId: e.target.value.toUpperCase() })}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-              placeholder="Enter category name"
+              placeholder="OS-0001"
+              pattern="[A-Z]{2}-\d{4}"
             />
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Description
+              Level 1: Main Category *
             </label>
-            <textarea
-              value={formData.description}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              rows={3}
+            <input
+              type="text"
+              required
+              list="level1-options"
+              value={formData.level1MainCategory}
+              onChange={(e) => setFormData({ ...formData, level1MainCategory: e.target.value })}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-              placeholder="Enter category description"
+              placeholder="Office Stationery & Supplies"
             />
+            <datalist id="level1-options">
+              {level1Options.map(opt => <option key={opt} value={opt} />)}
+            </datalist>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Level 2: Sub Category *
+            </label>
+            <input
+              type="text"
+              required
+              list="level2-options"
+              value={formData.level2SubCategory}
+              onChange={(e) => setFormData({ ...formData, level2SubCategory: e.target.value })}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+              placeholder="Writing Instruments"
+            />
+            <datalist id="level2-options">
+              {level2Options.map(opt => <option key={opt} value={opt} />)}
+            </datalist>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Level 3: Product Type *
+            </label>
+            <input
+              type="text"
+              required
+              value={formData.level3ProductType}
+              onChange={(e) => setFormData({ ...formData, level3ProductType: e.target.value })}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+              placeholder="Pens"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              HSN Code * <span className="text-gray-500 text-xs">(8 digits)</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={formData.hsnCode}
+              onChange={(e) => setFormData({ ...formData, hsnCode: e.target.value })}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 font-mono"
+              placeholder="96081010"
+              pattern="\d{8}"
+              maxLength={8}
+            />
+          </div>
+
+          <div className="p-4 bg-gray-50 rounded-lg">
+            <p className="text-sm font-medium text-gray-700 mb-1">Full Category Path:</p>
+            <p className="text-sm text-gray-600">
+              {formData.level1MainCategory || '...'} &gt; {formData.level2SubCategory || '...'} &gt; {formData.level3ProductType || '...'}
+            </p>
           </div>
 
           <div className="flex items-center">
