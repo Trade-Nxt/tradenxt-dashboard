@@ -5,7 +5,8 @@ import {
   Users, 
   FolderTree,
   Package, 
-  ShoppingCart, 
+  ShoppingCart,
+  FileText,
   BarChart3, 
   LogOut,
   Menu,
@@ -25,6 +26,7 @@ const navigation = [
   { name: 'Categories', href: '/categories', icon: FolderTree },
   { name: 'Products', href: '/products', icon: Package },
   { name: 'Orders', href: '/orders', icon: ShoppingCart },
+  { name: 'Invoices', href: '/invoices', icon: FileText },
   { name: 'Reports', href: '/reports', icon: BarChart3 },
 ]
 

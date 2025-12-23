@@ -94,6 +94,12 @@ export const ordersApi = {
   
   assignVendor: (id: string, vendorId: string) =>
     api.put<ApiResponse<Order>>(`/admin/orders/${id}/vendor`, { vendorId }),
+  
+  approve: (id: string, comments?: string) =>
+    api.put<ApiResponse<Order>>(`/orders/${id}/approve`, { comments }),
+  
+  reject: (id: string, rejectionReason: string) =>
+    api.put<ApiResponse<Order>>(`/orders/${id}/reject`, { rejectionReason }),
 }
 
 export const reportsApi = {

@@ -1,0 +1,208 @@
+import { useEffect, useState } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { ArrowLeft, Download, CheckCircle } from 'lucide-react';
+import { invoiceService } from '@/services/invoiceService';
+import { formatCurrency } from '@/lib/utils';
+
+export default function InvoiceDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const [invoice, setInvoice] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (id) {
+      fetchInvoice();
+    }
+  }, [id]);
+
+  const fetchInvoice = async () => {
+    try {
+      const response = await invoiceService.getInvoiceById(id!);
+      setInvoice(response.invoice);
+    } catch (error) {
+      console.error('Failed to fetch invoice:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleMarkAsPaid = async () => {
+    if (!confirm('Mark this invoice as paid?')) return;
+
+    try {
+      await invoiceService.updateInvoiceStatus(id!, 'paid');
+      fetchInvoice();
+      alert('Invoice marked as paid');
+    } catch (error) {
+      console.error('Failed to update invoice:', error);
+      alert('Failed to update invoice');
+    }
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'paid': return 'bg-green-100 text-green-800';
+      case 'sent': return 'bg-blue-100 text-blue-800';
+      case 'overdue': return 'bg-red-100 text-red-800';
+      case 'cancelled': return 'bg-gray-100 text-gray-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
+      </div>
+    );
+  }
+
+  if (!invoice) {
+    return (
+      <div className="text-center py-20">
+        <p className="text-gray-500">Invoice not found</p>
+        <button onClick={() => navigate('/invoices')} className="btn-primary mt-4">
+          Back to Invoices
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <button
+        onClick={() => navigate('/invoices')}
+        className="flex items-center gap-2 text-gray-600 hover:text-gray-900"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Back to Invoices
+      </button>
+
+      <div className="card p-8">
+        {/* Header */}
+        <div className="flex justify-between items-start mb-8 pb-6 border-b border-gray-200">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900 mb-2">{invoice.invoiceNumber}</h1>
+            <p className="text-gray-600">
+              Order: <span 
+                className="font-medium text-primary-600 cursor-pointer hover:underline"
+                onClick={() => navigate(`/orders/${invoice.orderId._id}`)}
+              >
+                {invoice.orderId.orderNumber}
+              </span>
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className={`px-3 py-1 text-sm font-semibold rounded-full ${getStatusColor(invoice.status)}`}>
+              {invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)}
+            </span>
+            {invoice.status !== 'paid' && (
+              <button onClick={handleMarkAsPaid} className="btn-primary flex items-center gap-2">
+                <CheckCircle className="h-4 w-4" />
+                Mark as Paid
+              </button>
+            )}
+            <button onClick={() => window.print()} className="btn-secondary flex items-center gap-2">
+              <Download className="h-4 w-4" />
+              Download PDF
+            </button>
+          </div>
+        </div>
+
+        {/* Dates & Details */}
+        <div className="grid grid-cols-2 gap-6 mb-8">
+          <div>
+            <h3 className="text-sm font-semibold text-gray-900 mb-3">Invoice Details</h3>
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-gray-600">Invoice Date:</span>
+                <span className="font-medium">{new Date(invoice.invoiceDate).toLocaleDateString()}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-600">Due Date:</span>
+                <span className="font-medium">{new Date(invoice.dueDate).toLocaleDateString()}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-600">Payment Terms:</span>
+                <span className="font-medium">{invoice.paymentTerms}</span>
+              </div>
+              {invoice.paidAt && (
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Paid On:</span>
+                  <span className="font-medium text-green-600">{new Date(invoice.paidAt).toLocaleDateString()}</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <h3 className="text-sm font-semibold text-gray-900 mb-3">Customer Details</h3>
+            <div className="text-sm text-gray-600">
+              <p className="font-medium text-gray-900">{invoice.customerId.companyName}</p>
+              <p>{invoice.customerId.addresses?.billing?.street}</p>
+              <p>{invoice.customerId.addresses?.billing?.city}, {invoice.customerId.addresses?.billing?.state}</p>
+              <p>{invoice.customerId.addresses?.billing?.pincode}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Items Table */}
+        <div className="mb-8">
+          <h3 className="text-sm font-semibold text-gray-900 mb-3">Items</h3>
+          <table className="w-full">
+            <thead className="bg-gray-50 border-y border-gray-200">
+              <tr>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-gray-900">Item</th>
+                <th className="text-right px-4 py-3 text-xs font-semibold text-gray-900">Qty</th>
+                <th className="text-right px-4 py-3 text-xs font-semibold text-gray-900">Price</th>
+                <th className="text-right px-4 py-3 text-xs font-semibold text-gray-900">GST</th>
+                <th className="text-right px-4 py-3 text-xs font-semibold text-gray-900">Total</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200">
+              {invoice.items.map((item: any, index: number) => (
+                <tr key={index}>
+                  <td className="px-4 py-3">
+                    <div className="font-medium text-gray-900">{item.name}</div>
+                    <div className="text-xs text-gray-500">SKU: {item.sku}</div>
+                  </td>
+                  <td className="px-4 py-3 text-right text-sm">{item.quantity}</td>
+                  <td className="px-4 py-3 text-right text-sm">{formatCurrency(item.unitPrice)}</td>
+                  <td className="px-4 py-3 text-right text-sm">{item.gstRate}%</td>
+                  <td className="px-4 py-3 text-right font-medium">{formatCurrency(item.totalAmount)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Totals */}
+        <div className="flex justify-end">
+          <div className="w-80 space-y-2">
+            <div className="flex justify-between text-sm">
+              <span className="text-gray-600">Subtotal:</span>
+              <span className="font-medium">{formatCurrency(invoice.totals.subtotal)}</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-gray-600">GST Total:</span>
+              <span className="font-medium">{formatCurrency(invoice.totals.gstTotal)}</span>
+            </div>
+            <div className="flex justify-between text-lg font-bold pt-2 border-t border-gray-200">
+              <span>Grand Total:</span>
+              <span>{formatCurrency(invoice.totals.grandTotal)}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Notes */}
+        {invoice.notes && (
+          <div className="mt-8 pt-6 border-t border-gray-200">
+            <h3 className="text-sm font-semibold text-gray-900 mb-2">Notes</h3>
+            <p className="text-sm text-gray-600">{invoice.notes}</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -170,7 +170,10 @@ export default function OrdersPage() {
                       {formatDateTime(order.createdAt)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                      <button className="text-primary-600 hover:text-primary-900">
+                      <button 
+                        onClick={() => navigate(`/orders/${order._id}`)}
+                        className="text-primary-600 hover:text-primary-900"
+                      >
                         <Eye className="h-4 w-4" />
                       </button>
                     </td>

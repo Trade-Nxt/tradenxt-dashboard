@@ -1,0 +1,52 @@
+import axios from 'axios';
+
+const API_URL = 'http://localhost:5000/api/v1';
+
+const getAuthHeader = () => {
+  const storage = localStorage.getItem('auth-storage');
+  const token = storage ? JSON.parse(storage).state?.token : '';
+  return { Authorization: `Bearer ${token}` };
+};
+
+export const invoiceService = {
+  // Generate invoice from order
+  generateInvoice: async (orderId: string, data: { paymentTerms?: string; notes?: string }) => {
+    const response = await axios.post(`${API_URL}/invoices/generate/${orderId}`, data, {
+      headers: getAuthHeader()
+    });
+    return response.data;
+  },
+
+  // Get all invoices
+  getAllInvoices: async (params?: { status?: string; customerId?: string; page?: number; limit?: number }) => {
+    const response = await axios.get(`${API_URL}/invoices`, {
+      headers: getAuthHeader(),
+      params
+    });
+    return response.data;
+  },
+
+  // Get single invoice
+  getInvoiceById: async (invoiceId: string) => {
+    const response = await axios.get(`${API_URL}/invoices/${invoiceId}`, {
+      headers: getAuthHeader()
+    });
+    return response.data;
+  },
+
+  // Get invoice by order ID
+  getInvoiceByOrderId: async (orderId: string) => {
+    const response = await axios.get(`${API_URL}/invoices/order/${orderId}`, {
+      headers: getAuthHeader()
+    });
+    return response.data;
+  },
+
+  // Update invoice status
+  updateInvoiceStatus: async (invoiceId: string, status: string) => {
+    const response = await axios.patch(`${API_URL}/invoices/${invoiceId}/status`, { status }, {
+      headers: getAuthHeader()
+    });
+    return response.data;
+  }
+};

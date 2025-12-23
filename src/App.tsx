@@ -12,6 +12,9 @@ import CustomerCatalogPage from './pages/CustomerCatalogPage'
 import ProductsPage from './pages/ProductsPage'
 import CreateProductPage from './pages/CreateProductPage'
 import OrdersPage from './pages/OrdersPage'
+import OrderDetailPage from './pages/OrderDetailPage'
+import InvoicesPage from './pages/InvoicesPage'
+import InvoiceDetailPage from './pages/InvoiceDetailPage'
 import ReportsPage from './pages/ReportsPage'
 
 function App() {
@@ -46,6 +49,9 @@ function App() {
                   <Route path="/products/create" element={<CreateProductPage />} />
                   <Route path="/products/edit/:id" element={<CreateProductPage />} />
                   <Route path="/orders" element={<OrdersPage />} />
+                  <Route path="/orders/:id" element={<OrderDetailPage />} />
+                  <Route path="/invoices" element={<InvoicesPage />} />
+                  <Route path="/invoices/:id" element={<InvoiceDetailPage />} />
                   <Route path="/reports" element={<ReportsPage />} />
                 </Routes>
               </DashboardLayout>
