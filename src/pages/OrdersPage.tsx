@@ -1,16 +1,22 @@
+import { useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
-import { Eye, Filter, Download } from 'lucide-react'
+import { Eye, Filter, Download, Check, X } from 'lucide-react'
 import { ordersApi } from '@/services/api'
 import { Order } from '@/types'
 import { formatCurrency, formatDateTime } from '@/lib/utils'
 
 export default function OrdersPage() {
+  const navigate = useNavigate()
   const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
   const [pages, setPages] = useState(0)
+  const [showApproveDialog, setShowApproveDialog] = useState(false)
+  const [showRejectDialog, setShowRejectDialog] = useState(false)
+  const [selectedOrderId, setSelectedOrderId] = useState('')
+  const [rejectionReason, setRejectionReason] = useState('')
 
   const fetchOrders = async () => {
     try {
@@ -21,10 +27,10 @@ export default function OrdersPage() {
         status: status || undefined
       })
       
-      if (response.data.success && response.data.data) {
-        setOrders(response.data.data.orders)
-        setTotal(response.data.data.total)
-        setPages(response.data.data.pages)
+      if (response.data) {
+        setOrders(response.data.orders || [])
+        setTotal(response.data.pagination?.total || 0)
+        setPages(response.data.pagination?.pages || 0)
       }
     } catch (error) {
       console.error('Failed to fetch orders:', error)
@@ -56,6 +62,43 @@ export default function OrdersPage() {
       case 'approved': return 'bg-green-100 text-green-800'
       case 'rejected': return 'bg-red-100 text-red-800'
       default: return 'bg-gray-100 text-gray-800'
+    }
+  }
+
+  const handleApproveOrder = async (orderId: string, e: React.MouseEvent) => {
+    e.stopPropagation()
+    setSelectedOrderId(orderId)
+    setShowApproveDialog(true)
+  }
+
+  const handleRejectOrder = async (orderId: string, e: React.MouseEvent) => {
+    e.stopPropagation()
+    setSelectedOrderId(orderId)
+    setShowRejectDialog(true)
+  }
+
+  const confirmApproval = async () => {
+    try {
+      await ordersApi.approve(selectedOrderId, 'Approved from dashboard')
+      setShowApproveDialog(false)
+      fetchOrders()
+    } catch (error) {
+      console.error('Failed to approve order:', error)
+    }
+  }
+
+  const confirmRejection = async () => {
+    if (!rejectionReason.trim()) {
+      return
+    }
+    
+    try {
+      await ordersApi.reject(selectedOrderId, rejectionReason)
+      setShowRejectDialog(false)
+      setRejectionReason('')
+      fetchOrders()
+    } catch (error) {
+      console.error('Failed to reject order:', error)
     }
   }
 
@@ -148,13 +191,13 @@ export default function OrdersPage() {
                       {order.orderNumber}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {order.customer?.name || 'N/A'}
+                      {order.customerId?.companyName || 'N/A'}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       {order.items.length} items
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {formatCurrency(order.total)}
+                      {formatCurrency(order.totals?.grandTotal || 0)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getStatusColor(order.status)}`}>
@@ -170,12 +213,34 @@ export default function OrdersPage() {
                       {formatDateTime(order.createdAt)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                      <button 
-                        onClick={() => navigate(`/orders/${order._id}`)}
-                        className="text-primary-600 hover:text-primary-900"
-                      >
-                        <Eye className="h-4 w-4" />
-                      </button>
+                      <div className="flex items-center justify-end gap-2">
+                        {/* Show approval/rejection icons for pending orders */}
+                        {(order.status === 'pending_approval' || order.approvalStatus === 'pending') && (
+                          <>
+                            <button 
+                              onClick={(e) => handleApproveOrder(order._id, e)}
+                              className="text-green-600 hover:text-green-900 p-1"
+                              title="Approve Order"
+                            >
+                              <Check className="h-4 w-4" />
+                            </button>
+                            <button 
+                              onClick={(e) => handleRejectOrder(order._id, e)}
+                              className="text-red-600 hover:text-red-900 p-1"
+                              title="Reject Order"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </>
+                        )}
+                        <button 
+                          onClick={() => navigate(`/orders/${order._id}`)}
+                          className="text-primary-600 hover:text-primary-900 p-1"
+                          title="View Order"
+                        >
+                          <Eye className="h-4 w-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -209,6 +274,69 @@ export default function OrdersPage() {
           </div>
         )}
       </div>
+
+      {/* Approval Dialog */}
+      {showApproveDialog && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-96">
+            <h3 className="text-lg font-semibold mb-4">Approve Order</h3>
+            <p className="text-gray-600 mb-6">Are you sure you want to approve this order?</p>
+            <div className="flex gap-3 justify-end">
+              <button
+                onClick={() => setShowApproveDialog(false)}
+                className="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmApproval}
+                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700"
+              >
+                Approve
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Rejection Dialog */}
+      {showRejectDialog && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-96">
+            <h3 className="text-lg font-semibold mb-4">Reject Order</h3>
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Rejection Reason *
+              </label>
+              <textarea
+                value={rejectionReason}
+                onChange={(e) => setRejectionReason(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500"
+                rows={3}
+                placeholder="Please provide a reason for rejection..."
+              />
+            </div>
+            <div className="flex gap-3 justify-end">
+              <button
+                onClick={() => {
+                  setShowRejectDialog(false)
+                  setRejectionReason('')
+                }}
+                className="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmRejection}
+                disabled={!rejectionReason.trim()}
+                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Reject
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

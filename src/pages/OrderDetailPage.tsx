@@ -28,7 +28,7 @@ export default function OrderDetailPage() {
   const fetchOrder = async () => {
     try {
       const response = await ordersApi.getById(id!);
-      setOrder(response.data.data);
+      setOrder(response.data.order);
     } catch (error) {
       console.error('Failed to fetch order:', error);
     } finally {
@@ -161,7 +161,7 @@ export default function OrderDetailPage() {
         </div>
         <div className="card p-6">
           <h3 className="text-sm font-medium text-gray-500 mb-2">Total Amount</h3>
-          <p className="text-lg font-semibold text-gray-900">{formatCurrency(order.total)}</p>
+          <p className="text-lg font-semibold text-gray-900">{formatCurrency(order.totals?.grandTotal || 0)}</p>
         </div>
       </div>
 

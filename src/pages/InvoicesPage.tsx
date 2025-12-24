@@ -38,7 +38,7 @@ export default function InvoicesPage() {
     switch (status) {
       case 'paid': return 'bg-green-100 text-green-800';
       case 'sent': return 'bg-blue-100 text-blue-800';
-      case 'overdue': return 'bg-red-100 text-red-800';
+      case 'pending': return 'bg-red-100 text-red-800';
       case 'cancelled': return 'bg-gray-100 text-gray-800';
       default: return 'bg-gray-100 text-gray-800';
     }
@@ -70,7 +70,7 @@ export default function InvoicesPage() {
               <option value="draft">Draft</option>
               <option value="sent">Sent</option>
               <option value="paid">Paid</option>
-              <option value="overdue">Overdue</option>
+              <option value="pending">Pending</option>
               <option value="cancelled">Cancelled</option>
             </select>
           </div>

@@ -3,8 +3,7 @@ import axios from 'axios';
 const API_URL = 'http://localhost:5000/api/v1';
 
 const getAuthHeader = () => {
-  const storage = localStorage.getItem('auth-storage');
-  const token = storage ? JSON.parse(storage).state?.token : '';
+  const token = localStorage.getItem('adminToken');
   return { Authorization: `Bearer ${token}` };
 };
 

@@ -44,7 +44,7 @@ export default function InvoiceDetailPage() {
     switch (status) {
       case 'paid': return 'bg-green-100 text-green-800';
       case 'sent': return 'bg-blue-100 text-blue-800';
-      case 'overdue': return 'bg-red-100 text-red-800';
+      case 'pending': return 'bg-red-100 text-red-800';
       case 'cancelled': return 'bg-gray-100 text-gray-800';
       default: return 'bg-gray-100 text-gray-800';
     }
@@ -84,14 +84,16 @@ export default function InvoiceDetailPage() {
         <div className="flex justify-between items-start mb-8 pb-6 border-b border-gray-200">
           <div>
             <h1 className="text-3xl font-bold text-gray-900 mb-2">{invoice.invoiceNumber}</h1>
-            <p className="text-gray-600">
-              Order: <span 
-                className="font-medium text-primary-600 cursor-pointer hover:underline"
-                onClick={() => navigate(`/orders/${invoice.orderId._id}`)}
-              >
-                {invoice.orderId.orderNumber}
-              </span>
-            </p>
+            {invoice.orderId && (
+              <p className="text-gray-600">
+                Order: <span 
+                  className="font-medium text-primary-600 cursor-pointer hover:underline"
+                  onClick={() => navigate(`/orders/${invoice.orderId._id || invoice.orderId}`)}
+                >
+                  {invoice.orderId.orderNumber || invoice.orderId}
+                </span>
+              </p>
+            )}
           </div>
           <div className="flex items-center gap-3">
             <span className={`px-3 py-1 text-sm font-semibold rounded-full ${getStatusColor(invoice.status)}`}>
@@ -117,7 +119,7 @@ export default function InvoiceDetailPage() {
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-gray-600">Invoice Date:</span>
-                <span className="font-medium">{new Date(invoice.invoiceDate).toLocaleDateString()}</span>
+                <span className="font-medium">{invoice.invoiceDate ? new Date(invoice.invoiceDate).toLocaleDateString() : new Date(invoice.createdAt).toLocaleDateString()}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-600">Due Date:</span>
@@ -139,10 +141,16 @@ export default function InvoiceDetailPage() {
           <div>
             <h3 className="text-sm font-semibold text-gray-900 mb-3">Customer Details</h3>
             <div className="text-sm text-gray-600">
-              <p className="font-medium text-gray-900">{invoice.customerId.companyName}</p>
-              <p>{invoice.customerId.addresses?.billing?.street}</p>
-              <p>{invoice.customerId.addresses?.billing?.city}, {invoice.customerId.addresses?.billing?.state}</p>
-              <p>{invoice.customerId.addresses?.billing?.pincode}</p>
+              {invoice.customerId ? (
+                <>
+                  <p className="font-medium text-gray-900">{invoice.customerId.companyName}</p>
+                  <p>{invoice.customerId.addresses?.billing?.street}</p>
+                  <p>{invoice.customerId.addresses?.billing?.city}, {invoice.customerId.addresses?.billing?.state}</p>
+                  <p>{invoice.customerId.addresses?.billing?.pincode}</p>
+                </>
+              ) : (
+                <p className="text-gray-500">No customer information available</p>
+              )}
             </div>
           </div>
         </div>
@@ -150,48 +158,63 @@ export default function InvoiceDetailPage() {
         {/* Items Table */}
         <div className="mb-8">
           <h3 className="text-sm font-semibold text-gray-900 mb-3">Items</h3>
-          <table className="w-full">
-            <thead className="bg-gray-50 border-y border-gray-200">
-              <tr>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-gray-900">Item</th>
-                <th className="text-right px-4 py-3 text-xs font-semibold text-gray-900">Qty</th>
-                <th className="text-right px-4 py-3 text-xs font-semibold text-gray-900">Price</th>
-                <th className="text-right px-4 py-3 text-xs font-semibold text-gray-900">GST</th>
-                <th className="text-right px-4 py-3 text-xs font-semibold text-gray-900">Total</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200">
-              {invoice.items.map((item: any, index: number) => (
-                <tr key={index}>
-                  <td className="px-4 py-3">
-                    <div className="font-medium text-gray-900">{item.name}</div>
-                    <div className="text-xs text-gray-500">SKU: {item.sku}</div>
-                  </td>
-                  <td className="px-4 py-3 text-right text-sm">{item.quantity}</td>
-                  <td className="px-4 py-3 text-right text-sm">{formatCurrency(item.unitPrice)}</td>
-                  <td className="px-4 py-3 text-right text-sm">{item.gstRate}%</td>
-                  <td className="px-4 py-3 text-right font-medium">{formatCurrency(item.totalAmount)}</td>
+          {/* {invoice.items && invoice.items.length > 0 ? (
+            <table className="w-full">
+              <thead className="bg-gray-50 border-y border-gray-200">
+                <tr>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-900">Item</th>
+                  <th className="text-right px-4 py-3 text-xs font-semibold text-gray-900">Qty</th>
+                  <th className="text-right px-4 py-3 text-xs font-semibold text-gray-900">Price</th>
+                  <th className="text-right px-4 py-3 text-xs font-semibold text-gray-900">GST</th>
+                  <th className="text-right px-4 py-3 text-xs font-semibold text-gray-900">Total</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-gray-200">
+                {invoice.items.map((item: any, index: number) => (
+                  <tr key={index}>
+                    <td className="px-4 py-3">
+                      <div className="font-medium text-gray-900">{item.name}</div>
+                      <div className="text-xs text-gray-500">SKU: {item.sku}</div>
+                    </td>
+                    <td className="px-4 py-3 text-right text-sm">{item.quantity}</td>
+                    <td className="px-4 py-3 text-right text-sm">{formatCurrency(item.unitPrice)}</td>
+                    <td className="px-4 py-3 text-right text-sm">{item.gstRate}%</td>
+                    <td className="px-4 py-3 text-right font-medium">{formatCurrency(item.totalAmount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : ( */}
+            <div className="text-center py-8 text-gray-500">
+              <p>No items found for this invoice</p>
+            </div>
+          {/* )} */}
         </div>
 
         {/* Totals */}
         <div className="flex justify-end">
           <div className="w-80 space-y-2">
-            <div className="flex justify-between text-sm">
-              <span className="text-gray-600">Subtotal:</span>
-              <span className="font-medium">{formatCurrency(invoice.totals.subtotal)}</span>
-            </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-gray-600">GST Total:</span>
-              <span className="font-medium">{formatCurrency(invoice.totals.gstTotal)}</span>
-            </div>
-            <div className="flex justify-between text-lg font-bold pt-2 border-t border-gray-200">
-              <span>Grand Total:</span>
-              <span>{formatCurrency(invoice.totals.grandTotal)}</span>
-            </div>
+            {/* {invoice.totals ? (
+              <>
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-600">Subtotal:</span>
+                  <span className="font-medium">{formatCurrency(invoice.totals.subtotal)}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-600">GST Total:</span>
+                  <span className="font-medium">{formatCurrency(invoice.totals.gstTotal)}</span>
+                </div>
+                <div className="flex justify-between text-lg font-bold pt-2 border-t border-gray-200">
+                  <span>Grand Total:</span>
+                  <span>{formatCurrency(invoice.totals.grandTotal)}</span>
+                </div>
+              </>
+            ) : ( */}
+              <div className="flex justify-between text-lg font-bold pt-2 border-t border-gray-200">
+                <span>Total Amount:</span>
+                <span>{formatCurrency(invoice.amount)}</span>
+              </div>
+            {/* )} */}
           </div>
         </div>
 

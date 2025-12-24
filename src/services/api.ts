@@ -84,16 +84,16 @@ export const productsApi = {
 
 export const ordersApi = {
   getAll: (params?: { page?: number; limit?: number; status?: string; customerId?: string }) =>
-    api.get<ApiResponse<{ orders: Order[]; total: number; pages: number }>>('/admin/orders', { params }),
+    api.get<ApiResponse<{ orders: Order[]; total: number; pages: number }>>('/orders', { params }),
   
   getById: (id: string) =>
-    api.get<ApiResponse<Order>>(`/admin/orders/${id}`),
+    api.get<ApiResponse<Order>>(`/orders/${id}`),
   
   updateStatus: (id: string, status: string) =>
-    api.put<ApiResponse<Order>>(`/admin/orders/${id}/status`, { status }),
+    api.put<ApiResponse<Order>>(`/orders/${id}/status`, { status }),
   
   assignVendor: (id: string, vendorId: string) =>
-    api.put<ApiResponse<Order>>(`/admin/orders/${id}/vendor`, { vendorId }),
+    api.put<ApiResponse<Order>>(`/orders/${id}/vendor`, { vendorId }),
   
   approve: (id: string, comments?: string) =>
     api.put<ApiResponse<Order>>(`/orders/${id}/approve`, { comments }),

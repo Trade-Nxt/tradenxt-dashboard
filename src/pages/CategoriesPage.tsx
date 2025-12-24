@@ -30,18 +30,18 @@ export default function CategoriesPage() {
   const [pages, setPages] = useState(0)
   const [deleteCategoryId, setDeleteCategoryId] = useState<string | null>(null)
 
-  useEffect(() => {
-    fetchLevel1Categories()
-  }, [])
+  // useEffect(() => {
+  //   fetchLevel1Categories()
+  // }, [])
 
-  useEffect(() => {
-    if (level1Filter) {
-      fetchLevel2Categories(level1Filter)
-    } else {
-      setLevel2Options([])
-      setLevel2Filter('')
-    }
-  }, [level1Filter])
+  // useEffect(() => {
+  //   if (level1Filter) {
+  //     fetchLevel2Categories(level1Filter)
+  //   } else {
+  //     setLevel2Options([])
+  //     setLevel2Filter('')
+  //   }
+  // }, [level1Filter])
 
   const fetchLevel1Categories = async () => {
     try {
@@ -67,13 +67,13 @@ export default function CategoriesPage() {
       const response = await categoriesApi.getAll({
         page,
         limit: 50,
-        search: search || undefined,
-        level1: level1Filter || undefined,
-        level2: level2Filter || undefined
+        search: search || undefined
+        // level1: level1Filter || undefined,
+        // level2: level2Filter || undefined
       })
-      setCategories(response.data.data.categories || [])
-      setTotal(response.data.data.pagination?.total || 0)
-      setPages(response.data.data.pagination?.pages || 0)
+      setCategories(response.data.categories || [])
+      setTotal(response.data.pagination?.total || 0)
+      setPages(response.data.pagination?.pages || 0)
     } catch (error) {
       console.error('Failed to fetch categories:', error)
       toast.error('Failed to load categories')
@@ -84,7 +84,7 @@ export default function CategoriesPage() {
 
   useEffect(() => {
     fetchCategories()
-  }, [page, search, level1Filter, level2Filter])
+  }, [page, search]) // , level1Filter, level2Filter)
 
   const handleDelete = async (categoryId: string) => {
     try {
@@ -114,7 +114,7 @@ export default function CategoriesPage() {
       </div>
 
       <div className="card p-4">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
             <input
@@ -125,7 +125,7 @@ export default function CategoriesPage() {
               className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
             />
           </div>
-          <select
+          {/* <select
             value={level1Filter}
             onChange={(e) => setLevel1Filter(e.target.value)}
             className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
@@ -145,12 +145,12 @@ export default function CategoriesPage() {
             {level2Options.map(cat => (
               <option key={cat} value={cat}>{cat}</option>
             ))}
-          </select>
+          </select> */}
           <button
             onClick={() => {
               setSearch('')
-              setLevel1Filter('')
-              setLevel2Filter('')
+              // setLevel1Filter('')
+              // setLevel2Filter('')
             }}
             className="btn-secondary flex items-center gap-2 justify-center"
           >
@@ -165,18 +165,22 @@ export default function CategoriesPage() {
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Category ID</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Description</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Code</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                {/* <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Category ID</th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Main Category</th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Sub Category</th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Product Type</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">HSN Code</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">HSN Code</th> */}
                 <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-4 text-center">
+                  <td colSpan={5} className="px-6 py-4 text-center">
                     <div className="flex justify-center">
                       <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-600"></div>
                     </div>
@@ -184,16 +188,26 @@ export default function CategoriesPage() {
                 </tr>
               ) : categories.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-4 text-center text-gray-500">No categories found</td>
+                  <td colSpan={5} className="px-6 py-4 text-center text-gray-500">No categories found</td>
                 </tr>
               ) : (
-                categories.map((category) => (
+                categories.map((category: any) => (
                   <tr key={category._id} className="hover:bg-gray-50">
-                    <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">{category.categoryId}</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">{category.name}</td>
+                    <td className="px-4 py-3 text-sm text-gray-900">{category.description}</td>
+                    <td className="px-4 py-3 text-sm text-gray-900">{category.code}</td>
+                    <td className="px-4 py-3 text-sm">
+                      <span className={`px-2 py-1 text-xs font-semibold rounded-full ${
+                        category.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                      }`}>
+                        {category.isActive ? 'Active' : 'Inactive'}
+                      </span>
+                    </td>
+                    {/* <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">{category.categoryId}</td>
                     <td className="px-4 py-3 text-sm text-gray-900">{category.level1MainCategory}</td>
                     <td className="px-4 py-3 text-sm text-gray-900">{category.level2SubCategory}</td>
                     <td className="px-4 py-3 text-sm text-gray-900">{category.level3ProductType}</td>
-                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-600 font-mono">{category.hsnCode}</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-600 font-mono">{category.hsnCode}</td> */}
                     <td className="px-4 py-3 whitespace-nowrap text-right text-sm font-medium">
                       <div className="flex justify-end gap-2">
                         <button 
