@@ -27,6 +27,8 @@ api.interceptors.response.use(
   }
 )
 
+export { api }
+
 export const authApi = {
   login: (credentials: { email: string; password: string }) =>
     api.post<ApiResponse<{ accessToken: string; user: User }>>('/auth/login', credentials),

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Search, Edit, Trash2, Package } from 'lucide-react'
+import { Plus, Search, Edit, Trash2, Package, Users } from 'lucide-react'
 import { customersApi } from '@/services/api'
 import { Customer } from '@/types'
 import { formatDate } from '@/lib/utils'
@@ -174,6 +174,13 @@ export default function CustomersPage() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                       <div className="flex justify-end gap-2">
+                        <button 
+                          onClick={() => navigate(`/customers/${customer._id}/users`)}
+                          className="text-purple-600 hover:text-purple-900"
+                          title="Manage Users"
+                        >
+                          <Users className="h-4 w-4" />
+                        </button>
                         <button 
                           onClick={() => navigate(`/customers/${customer._id}/catalog`)}
                           className="text-blue-600 hover:text-blue-900"

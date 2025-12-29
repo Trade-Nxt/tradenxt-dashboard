@@ -6,6 +6,7 @@ import DashboardLayout from './components/layout/DashboardLayout'
 import DashboardPage from './pages/DashboardPage'
 import CustomersPage from './pages/CustomersPage'
 import CreateCustomerPage from './pages/CreateCustomerPage'
+import CustomerUsersPage from './pages/CustomerUsersPage'
 import CategoriesPage from './pages/CategoriesPage'
 import CreateCategoryPage from './pages/CreateCategoryPage'
 import CustomerCatalogPage from './pages/CustomerCatalogPage'
@@ -24,42 +25,38 @@ function App() {
   console.log('App render - isAuthenticated:', isAuthenticated, 'user:', user)
   console.log('localStorage token:', localStorage.getItem('adminToken'))
 
+  // If no token, show login immediately
+  if (!localStorage.getItem('adminToken')) {
+    return <LoginPage />
+  }
+
   return (
     <>
       <Routes>
-        <Route 
-          path="/login" 
-          element={isAuthenticated ? <Navigate to="/" replace /> : <LoginPage />} 
-        />
-        <Route 
-          path="/*" 
-          element={
-            isAuthenticated ? (
-              <DashboardLayout>
-                <Routes>
-                  <Route path="/" element={<DashboardPage />} />
-                  <Route path="/customers" element={<CustomersPage />} />
-                  <Route path="/customers/create" element={<CreateCustomerPage />} />
-                  <Route path="/customers/edit/:id" element={<CreateCustomerPage />} />
-                  <Route path="/categories" element={<CategoriesPage />} />
-                  <Route path="/categories/create" element={<CreateCategoryPage />} />
-                  <Route path="/categories/edit/:id" element={<CreateCategoryPage />} />
-                  <Route path="/customers/:customerId/catalog" element={<CustomerCatalogPage />} />
-                  <Route path="/products" element={<ProductsPage />} />
-                  <Route path="/products/create" element={<CreateProductPage />} />
-                  <Route path="/products/edit/:id" element={<CreateProductPage />} />
-                  <Route path="/orders" element={<OrdersPage />} />
-                  <Route path="/orders/:id" element={<OrderDetailPage />} />
-                  <Route path="/invoices" element={<InvoicesPage />} />
-                  <Route path="/invoices/:id" element={<InvoiceDetailPage />} />
-                  <Route path="/reports" element={<ReportsPage />} />
-                </Routes>
-              </DashboardLayout>
-            ) : (
-              <Navigate to="/login" replace />
-            )
-          } 
-        />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/*" element={
+          <DashboardLayout>
+            <Routes>
+              <Route path="/" element={<DashboardPage />} />
+              <Route path="/customers" element={<CustomersPage />} />
+              <Route path="/customers/create" element={<CreateCustomerPage />} />
+              <Route path="/customers/edit/:id" element={<CreateCustomerPage />} />
+              <Route path="/customers/:customerId/users" element={<CustomerUsersPage />} />
+              <Route path="/categories" element={<CategoriesPage />} />
+              <Route path="/categories/create" element={<CreateCategoryPage />} />
+              <Route path="/categories/edit/:id" element={<CreateCategoryPage />} />
+              <Route path="/customers/:customerId/catalog" element={<CustomerCatalogPage />} />
+              <Route path="/products" element={<ProductsPage />} />
+              <Route path="/products/create" element={<CreateProductPage />} />
+              <Route path="/products/edit/:id" element={<CreateProductPage />} />
+              <Route path="/orders" element={<OrdersPage />} />
+              <Route path="/orders/:id" element={<OrderDetailPage />} />
+              <Route path="/invoices" element={<InvoicesPage />} />
+              <Route path="/invoices/:id" element={<InvoiceDetailPage />} />
+              <Route path="/reports" element={<ReportsPage />} />
+            </Routes>
+          </DashboardLayout>
+        } />
       </Routes>
       <Toaster position="top-right" />
     </>
