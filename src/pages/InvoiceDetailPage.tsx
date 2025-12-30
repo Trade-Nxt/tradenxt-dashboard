@@ -9,6 +9,7 @@ export default function InvoiceDetailPage() {
   const navigate = useNavigate();
   const [invoice, setInvoice] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [showPaymentDialog, setShowPaymentDialog] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -28,12 +29,15 @@ export default function InvoiceDetailPage() {
   };
 
   const handleMarkAsPaid = async () => {
-    if (!confirm('Mark this invoice as paid?')) return;
+    setShowPaymentDialog(true);
+  };
 
+  const confirmPayment = async () => {
     try {
       await invoiceService.updateInvoiceStatus(id!, 'paid');
+      setShowPaymentDialog(false);
       fetchInvoice();
-      alert('Invoice marked as paid');
+      alert('Invoice successfully marked as paid!');
     } catch (error) {
       console.error('Failed to update invoice:', error);
       alert('Failed to update invoice');
@@ -226,6 +230,30 @@ export default function InvoiceDetailPage() {
           </div>
         )}
       </div>
+
+      {/* Payment Confirmation Dialog */}
+      {showPaymentDialog && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-96">
+            <h3 className="text-lg font-semibold mb-4">Mark as Paid</h3>
+            <p className="text-gray-600 mb-6">Are you sure you want to mark this invoice as paid?</p>
+            <div className="flex gap-3 justify-end">
+              <button
+                onClick={() => setShowPaymentDialog(false)}
+                className="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50"
+              >
+                No
+              </button>
+              <button
+                onClick={confirmPayment}
+                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700"
+              >
+                Yes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

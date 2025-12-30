@@ -102,6 +102,32 @@ export default function OrdersPage() {
     }
   }
 
+  const exportOrders = () => {
+    if (orders.length === 0) {
+      alert('No orders to export')
+      return
+    }
+
+    const csvHeaders = 'Order Number,Customer,Items,Total,Status,Approval Status,Date\n'
+    const csvData = orders.map(order => {
+      const customer = order.customerId?.companyName || 'N/A'
+      const items = `${order.items.length} items`
+      const total = formatCurrency(order.totals?.grandTotal || 0)
+      const date = new Date(order.createdAt).toLocaleDateString()
+      
+      return `"${order.orderNumber}","${customer}","${items}","${total}","${order.status}","${order.approvalStatus}","${date}"`
+    }).join('\n')
+
+    const csvContent = csvHeaders + csvData
+    const blob = new Blob([csvContent], { type: 'text/csv' })
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `orders-${new Date().toISOString().split('T')[0]}.csv`
+    link.click()
+    window.URL.revokeObjectURL(url)
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
@@ -109,7 +135,7 @@ export default function OrdersPage() {
           <h1 className="text-2xl font-bold text-gray-900">Orders</h1>
           <p className="text-gray-600">Manage customer orders and fulfillment</p>
         </div>
-        <button className="btn-secondary flex items-center gap-2">
+        <button onClick={exportOrders} className="btn-secondary flex items-center gap-2">
           <Download className="h-4 w-4" />
           Export Orders
         </button>

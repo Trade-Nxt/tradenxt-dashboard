@@ -55,7 +55,7 @@ export default function CreateCategoryPage() {
   const fetchCategory = async () => {
     try {
       const response = await categoriesApi.getById(id!)
-      const cat = response.data.data
+      const cat = response.data
       setFormData({
         categoryId: cat.categoryId,
         level1MainCategory: cat.level1MainCategory,

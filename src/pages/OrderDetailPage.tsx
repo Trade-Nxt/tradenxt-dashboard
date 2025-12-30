@@ -47,7 +47,7 @@ export default function OrderDetailPage() {
 
   const handleApprove = async () => {
     try {
-      await ordersApi.approve(id!);
+      await ordersApi.approve(id!, 'Approved from order detail page');
       fetchOrder();
       alert('Order approved successfully');
     } catch (error) {
