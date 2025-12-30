@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Upload, X, Image as ImageIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { categoriesApi, productsApi } from '@/services/api'
 
@@ -21,6 +21,9 @@ export default function CreateProductPage() {
 
   const [loading, setLoading] = useState(false)
   const [allCategories, setAllCategories] = useState<Category[]>([])
+  const [images, setImages] = useState<any[]>([])
+  const [imageFiles, setImageFiles] = useState<File[]>([])
+  const [uploadingImages, setUploadingImages] = useState(false)
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -69,6 +72,8 @@ export default function CreateProductPage() {
         minOrderQty: p.inventory?.minOrderQty?.toString() || p.minOrderQty?.toString() || '1',
         isActive: p.isActive !== undefined ? p.isActive : true
       })
+      
+      setImages(p.images || [])
     } catch (error) {
       console.error('Failed to fetch product:', error)
       toast.error('Failed to load product')
@@ -108,18 +113,74 @@ export default function CreateProductPage() {
         isActive: formData.isActive
       }
 
+      let productId = id
       if (isEdit) {
         await productsApi.update(id!, payload)
         toast.success('Product updated')
       } else {
-        await productsApi.create(payload)
+        const response = await productsApi.create(payload)
+        productId = response.data.product._id || response.data.data._id
         toast.success('Product created')
       }
+      
+      // Upload images if any
+      if (imageFiles.length > 0 && productId) {
+        await handleImageUpload(productId)
+      }
+      
       navigate('/products')
     } catch (error: any) {
       toast.error(error.response?.data?.error || 'Failed to save product')
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || [])
+    const totalImages = images.length + imageFiles.length + files.length
+    
+    if (totalImages > 10) {
+      toast.error('Maximum 10 images allowed')
+      return
+    }
+    
+    setImageFiles(prev => [...prev, ...files])
+  }
+
+  const removeImageFile = (index: number) => {
+    setImageFiles(prev => prev.filter((_, i) => i !== index))
+  }
+
+  const removeExistingImage = async (index: number) => {
+    if (!id) return
+    
+    try {
+      await productsApi.deleteImage(id, index)
+      setImages(prev => prev.filter((_, i) => i !== index))
+      toast.success('Image deleted')
+    } catch (error) {
+      toast.error('Failed to delete image')
+    }
+  }
+
+  const handleImageUpload = async (productId: string) => {
+    if (imageFiles.length === 0) return
+    
+    try {
+      setUploadingImages(true)
+      const formData = new FormData()
+      imageFiles.forEach(file => {
+        formData.append('images', file)
+      })
+      
+      await productsApi.uploadImages(productId, formData)
+      setImageFiles([])
+      toast.success('Images uploaded')
+    } catch (error) {
+      toast.error('Failed to upload images')
+    } finally {
+      setUploadingImages(false)
     }
   }
 
@@ -280,6 +341,86 @@ export default function CreateProductPage() {
                 className="h-4 w-4 text-primary-600 rounded"
               />
               <label htmlFor="isActive" className="ml-2 text-sm text-gray-900">Active</label>
+            </div>
+
+            {/* Image Upload Section */}
+            <div className="col-span-2">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                <ImageIcon className="inline h-4 w-4 mr-1" />
+                Product Images (Max 10)
+              </label>
+              
+              {/* Existing Images */}
+              {images.length > 0 && (
+                <div className="grid grid-cols-5 gap-3 mb-3">
+                  {images.map((img, index) => (
+                    <div key={index} className="relative group">
+                      <img
+                        src={img.url}
+                        alt={img.alt}
+                        className="w-full h-24 object-cover rounded-lg border-2 border-gray-200"
+                      />
+                      {img.isPrimary && (
+                        <span className="absolute top-1 left-1 bg-blue-600 text-white text-xs px-2 py-0.5 rounded">Primary</span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => removeExistingImage(index)}
+                        className="absolute top-1 right-1 bg-red-500 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              
+              {/* New Images Preview */}
+              {imageFiles.length > 0 && (
+                <div className="grid grid-cols-5 gap-3 mb-3">
+                  {imageFiles.map((file, index) => (
+                    <div key={index} className="relative group">
+                      <img
+                        src={URL.createObjectURL(file)}
+                        alt={`Preview ${index + 1}`}
+                        className="w-full h-24 object-cover rounded-lg border-2 border-blue-300"
+                      />
+                      <span className="absolute bottom-1 left-1 bg-blue-600 text-white text-xs px-2 py-0.5 rounded">New</span>
+                      <button
+                        type="button"
+                        onClick={() => removeImageFile(index)}
+                        className="absolute top-1 right-1 bg-red-500 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              
+              {/* Upload Button */}
+              {(images.length + imageFiles.length) < 10 && (
+                <div>
+                  <input
+                    type="file"
+                    id="images"
+                    accept="image/*"
+                    multiple
+                    onChange={handleImageSelect}
+                    className="hidden"
+                  />
+                  <label
+                    htmlFor="images"
+                    className="flex items-center justify-center gap-2 px-4 py-3 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer hover:border-blue-500 hover:bg-blue-50 transition-colors"
+                  >
+                    <Upload className="h-5 w-5 text-gray-400" />
+                    <span className="text-sm text-gray-600">
+                      Click to upload images ({images.length + imageFiles.length}/10)
+                    </span>
+                  </label>
+                  <p className="text-xs text-gray-500 mt-1">PNG, JPG up to 10MB each</p>
+                </div>
+              )}
             </div>
           </div>
 

@@ -82,6 +82,14 @@ export const productsApi = {
   
   delete: (id: string) =>
     api.delete<ApiResponse<void>>(`/products/${id}`),
+  
+  uploadImages: (id: string, formData: FormData) =>
+    api.post<ApiResponse<any>>(`/products/${id}/images`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    }),
+  
+  deleteImage: (id: string, imageIndex: number) =>
+    api.delete<ApiResponse<void>>(`/products/${id}/images/${imageIndex}`),
 }
 
 export const ordersApi = {
