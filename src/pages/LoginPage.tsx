@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/authStore'
 import { Eye, EyeOff } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 
 const loginSchema = z.object({
   email: z.string().email('Valid email is required'),
@@ -17,6 +18,7 @@ type LoginForm = z.infer<typeof loginSchema>
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const { login, isLoading } = useAuthStore()
+  const navigate = useNavigate()
 
   const {
     register,
@@ -30,6 +32,7 @@ export default function LoginPage() {
     try {
       await login(data)
       toast.success('Login successful')
+      navigate('/orders')
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Login failed')
     }
