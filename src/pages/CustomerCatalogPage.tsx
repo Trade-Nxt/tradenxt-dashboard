@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Plus, Trash2, Edit2 } from 'lucide-react'
 import { toast } from 'sonner'
-import axios from 'axios'
+import { productsApi } from '@/services/api'
+import { api } from '@/services/api'
 
 interface Product {
   _id: string
@@ -49,10 +50,8 @@ export default function CustomerCatalogPage() {
   const fetchCatalog = async () => {
     try {
       setLoading(true)
-      const token = localStorage.getItem('adminToken')
-      const response = await axios.get('/api/v1/pricing', {
-        params: { customerId, limit: 100 },
-        headers: { Authorization: `Bearer ${token}` }
+      const response = await api.get('/pricing', {
+        params: { customerId, limit: 100 }
       })
       setCatalog(response.data.entries || [])
     } catch (error) {
@@ -64,11 +63,7 @@ export default function CustomerCatalogPage() {
 
   const fetchProducts = async () => {
     try {
-      const token = localStorage.getItem('adminToken')
-      const response = await axios.get('/api/v1/products', {
-        params: { limit: 100 },
-        headers: { Authorization: `Bearer ${token}` }
-      })
+      const response = await productsApi.getAll({ limit: 100 })
       setProducts(response.data.products || [])
     } catch (error) {
       console.error('Failed to load products')
@@ -77,7 +72,6 @@ export default function CustomerCatalogPage() {
 
   const handleAdd = async () => {
     try {
-      const token = localStorage.getItem('adminToken')
       const selectedProd = products.find(p => p._id === selectedProduct)
       let finalPrice = 0
       
@@ -95,9 +89,8 @@ export default function CustomerCatalogPage() {
       }
       if (activeFrom) payload.activeFrom = activeFrom
       if (activeTo) payload.activeTo = activeTo
-      await axios.post('/api/v1/pricing', payload, {
-        headers: { Authorization: `Bearer ${token}` }
-      })
+      
+      await api.post('/pricing', payload)
       toast.success('Product added to catalog')
       setShowAddModal(false)
       setSelectedProduct('')
@@ -115,13 +108,11 @@ export default function CustomerCatalogPage() {
   const handleUpdate = async () => {
     if (!editingEntry) return
     try {
-      const token = localStorage.getItem('adminToken')
       const payload: any = { customPrice: parseFloat(customPrice) }
       if (activeFrom) payload.activeFrom = activeFrom
       if (activeTo) payload.activeTo = activeTo
-      await axios.put(`/api/v1/pricing/${editingEntry._id}`, payload, {
-        headers: { Authorization: `Bearer ${token}` }
-      })
+      
+      await api.put(`/pricing/${editingEntry._id}`, payload)
       toast.success('Price updated')
       setEditingEntry(null)
       setCustomPrice('')
@@ -135,10 +126,7 @@ export default function CustomerCatalogPage() {
 
   const handleToggle = async (id: string) => {
     try {
-      const token = localStorage.getItem('adminToken')
-      await axios.patch(`/api/v1/pricing/${id}/toggle`, {}, {
-        headers: { Authorization: `Bearer ${token}` }
-      })
+      await api.patch(`/pricing/${id}/toggle`, {})
       toast.success('Status updated')
       fetchCatalog()
     } catch (error: any) {
@@ -148,10 +136,7 @@ export default function CustomerCatalogPage() {
 
   const handleDelete = async (entryId: string) => {
     try {
-      const token = localStorage.getItem('adminToken')
-      await axios.delete(`/api/v1/pricing/${entryId}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      })
+      await api.delete(`/pricing/${entryId}`)
       toast.success('Product removed from catalog')
       setDeleteEntryId(null)
       fetchCatalog()
