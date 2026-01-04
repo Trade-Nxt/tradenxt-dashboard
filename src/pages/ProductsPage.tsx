@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Search, Edit, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import axios from 'axios'
+import { productsApi } from '@/services/api'
 
 interface Product {
   _id: string
@@ -28,10 +28,7 @@ export default function ProductsPage() {
 
   const handleDelete = async (productId: string) => {
     try {
-      const token = localStorage.getItem('adminToken')
-      await axios.delete(`/api/v1/products/${productId}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      })
+      await productsApi.delete(productId)
       toast.success('Product deleted successfully')
       setDeleteProductId(null)
       fetchProducts()
@@ -43,10 +40,10 @@ export default function ProductsPage() {
   const fetchProducts = async () => {
     try {
       setLoading(true)
-      const token = localStorage.getItem('adminToken')
-      const response = await axios.get('/api/v1/products', {
-        params: { page, limit: 10, search: search || undefined },
-        headers: { Authorization: `Bearer ${token}` }
+      const response = await productsApi.getAll({
+        page,
+        limit: 10,
+        search: search || undefined
       })
       setProducts(response.data.products || [])
       setTotal(response.data.pagination?.total || 0)

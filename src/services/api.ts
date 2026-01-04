@@ -2,7 +2,7 @@ import axios from 'axios'
 import { ApiResponse, User, Customer, Product, Order, DashboardStats } from '@/types'
 
 const api = axios.create({
-  baseURL: 'https://tradenxt-server.azurewebsites.net/api/v1',
+  baseURL: import.meta.env.VITE_API_URL || 'https://tradenxt-server.azurewebsites.net/api/v1',
   headers: {
     'Content-Type': 'application/json',
   },
