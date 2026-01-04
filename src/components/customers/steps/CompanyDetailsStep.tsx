@@ -27,9 +27,18 @@ export default function CompanyDetailsStep({ data, onUpdate }: CompanyDetailsSte
 
   useEffect(() => {
     if (data.companyDetails?.companyName) {
-      reset(data.companyDetails)
+      const resetData = {
+        companyName: data.companyDetails.companyName,
+        gstNumber: data.companyDetails.gstNumber || '',
+        panNumber: data.companyDetails.panNumber || '',
+        primaryContact: data.companyDetails.contactDetails?.primaryContact || '',
+        email: data.companyDetails.contactDetails?.email || '',
+        phone: data.companyDetails.contactDetails?.phone || '',
+        alternatePhone: data.companyDetails.contactDetails?.alternatePhone || ''
+      }
+      reset(resetData)
     }
-  }, [data.companyDetails?.companyName, reset])
+  }, [data.companyDetails, reset])
 
   const watchedData = watch()
 
