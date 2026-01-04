@@ -9,7 +9,7 @@ const userSchema = z.object({
   lastName: z.string().min(1, 'Last name is required'),
   email: z.string().email('Invalid email'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
-  role: z.enum(['customer_admin', 'approver', 'purchaser', 'viewer']),
+  role: z.enum(['central_admin', 'branch_admin']),
   locationAccess: z.array(z.string()).optional(),
 })
 
@@ -34,7 +34,7 @@ export default function UsersStep({ data, onUpdate }: UsersStepProps) {
   const { register, handleSubmit, formState: { errors }, reset, setValue, watch } = useForm<UserFormData>({
     resolver: zodResolver(userSchema),
     defaultValues: {
-      role: 'purchaser',
+      role: 'branch_admin',
       locationAccess: []
     }
   })
@@ -50,8 +50,7 @@ export default function UsersStep({ data, onUpdate }: UsersStepProps) {
       ...formData,
       locationAccess: formData.locationAccess.map(locationName => ({
         locationName,
-        permissions: formData.role === 'customer_admin' ? ['view', 'order', 'approve'] : 
-                    formData.role === 'approver' ? ['view', 'approve'] : ['view', 'order']
+        permissions: formData.role === 'central_admin' ? ['view', 'order', 'approve'] : ['view', 'order']
       }))
     }
 
@@ -200,10 +199,8 @@ export default function UsersStep({ data, onUpdate }: UsersStepProps) {
                 {...register('role')}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
               >
-                <option value="customer_admin">Customer Admin</option>
-                <option value="approver">Approver</option>
-                <option value="purchaser">Purchaser</option>
-                <option value="viewer">Viewer</option>
+                <option value="central_admin">Central Admin - Full access, approve orders, all permissions</option>
+                <option value="branch_admin">Branch Admin - View and buy products, see invoices and status</option>
               </select>
               {errors.role && <p className="text-sm text-red-600 mt-1">{errors.role.message}</p>}
             </div>
