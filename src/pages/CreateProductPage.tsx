@@ -48,9 +48,11 @@ export default function CreateProductPage() {
   const fetchAllCategories = async () => {
     try {
       const response = await categoriesApi.getAll({ limit: 200 })
-      setAllCategories(response.data.data.categories || [])
+      console.log('Categories response:', response.data)
+      setAllCategories(response.data.data?.categories || response.data.categories || [])
     } catch (error) {
-      console.error('Failed to fetch categories')
+      console.error('Failed to fetch categories:', error)
+      toast.error('Failed to load categories')
     }
   }
 
