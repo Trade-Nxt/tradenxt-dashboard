@@ -81,7 +81,7 @@ export default function CreateProductPage() {
   }
 
   const handleCategorySelect = (categoryId: string) => {
-    const category = level3Options.find(c => c._id === categoryId)
+    const category = allCategories.find(c => c._id === categoryId)
     if (category) {
       setFormData({ 
         ...formData, 
