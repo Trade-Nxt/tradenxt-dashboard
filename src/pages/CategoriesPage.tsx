@@ -34,9 +34,9 @@ export default function CategoriesPage() {
         limit: 50,
         search: search || undefined
       })
-      setCategories(response.data.categories || [])
-      setTotal(response.data.pagination?.total || 0)
-      setPages(response.data.pagination?.pages || 0)
+      setCategories(response.data.data?.categories || response.data.categories || [])
+      setTotal(response.data.data?.pagination?.total || response.data.pagination?.total || 0)
+      setPages(response.data.data?.pagination?.pages || response.data.pagination?.pages || 0)
     } catch (error) {
       console.error('Failed to fetch categories:', error)
       toast.error('Failed to load categories')
