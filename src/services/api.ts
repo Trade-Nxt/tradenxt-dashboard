@@ -1,8 +1,25 @@
 import axios from 'axios'
 import { ApiResponse, User, Customer, Product, Order, DashboardStats } from '@/types'
 
+// Environment-based API URL configuration
+const getBaseURL = () => {
+  // Use environment variable if available (this will be set based on mode)
+  if (import.meta.env.VITE_API_URL) {
+    return import.meta.env.VITE_API_URL;
+  }
+  
+  // Fallback logic
+  if (import.meta.env.DEV) {
+    // In development mode, use proxy
+    return '/api/v1';
+  }
+  
+  // Production fallback
+  return 'https://tradenxt-server.azurewebsites.net/api/v1';
+}
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1',
+  baseURL: getBaseURL(),
   headers: {
     'Content-Type': 'application/json',
   },
@@ -103,13 +120,13 @@ export const ordersApi = {
     api.put<ApiResponse<Order>>(`/orders/${id}/status`, { status }),
   
   assignVendor: (id: string, vendorId: string) =>
-    api.put<ApiResponse<Order>>(`/orders/${id}/vendor`, { vendorId }),
+    api.post<ApiResponse<Order>>(`/orders/${id}/assign-vendor`, { vendorId }),
   
   approve: (id: string, comments?: string) =>
-    api.put<ApiResponse<Order>>(`/orders/${id}/approve`, { comments }),
+    api.post<ApiResponse<Order>>(`/orders/${id}/approve`, { comments }),
   
   reject: (id: string, rejectionReason: string) =>
-    api.put<ApiResponse<Order>>(`/orders/${id}/reject`, { rejectionReason }),
+    api.post<ApiResponse<Order>>(`/orders/${id}/reject`, { rejectionReason }),
 }
 
 export const reportsApi = {

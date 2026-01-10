@@ -27,9 +27,19 @@ export default function UsersStep({ data, onUpdate }: UsersStepProps) {
 
   useEffect(() => {
     if (data.users && data.users.length > 0) {
-      setUsers(data.users)
+      // Map existing users to the expected format
+      const mappedUsers = data.users.map(user => ({
+        _id: user._id,
+        firstName: user.firstName || user.name?.split(' ')[0] || '',
+        lastName: user.lastName || user.name?.split(' ').slice(1).join(' ') || '',
+        email: user.email,
+        password: '', // Don't show existing password
+        role: user.role,
+        locationAccess: user.locationAccess || user.branchIds?.map(id => ({ locationName: id, permissions: [] })) || []
+      }))
+      setUsers(mappedUsers)
     }
-  }, [])
+  }, [data.users])
 
   const { register, handleSubmit, formState: { errors }, reset, setValue, watch } = useForm<UserFormData>({
     resolver: zodResolver(userSchema),

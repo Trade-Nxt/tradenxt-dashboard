@@ -1,6 +1,18 @@
 import axios from 'axios';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
+// Environment-based API URL configuration
+const getApiUrl = () => {
+  if (import.meta.env.VITE_API_URL) {
+    return import.meta.env.VITE_API_URL;
+  }
+  if (import.meta.env.DEV) {
+    return '/api/v1';
+  }
+  // Production fallback
+  return 'https://tradenxt-server.azurewebsites.net/api/v1';
+};
+
+const API_URL = getApiUrl();
 
 const getAuthHeader = () => {
   const token = localStorage.getItem('adminToken');

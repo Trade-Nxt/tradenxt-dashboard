@@ -64,12 +64,18 @@ export default function CreateCustomerPage() {
     try {
       setIsLoadingData(true)
       const response = await customersApi.getById(customerId)
-      const customer = response.data.data || response.data
+      console.log('Customer API Response:', response)
+      console.log('Customer API Response Data:', response.data)
+      
+      // The API returns customer data directly in response.data
+      const customer = response.data
+      console.log('Customer object:', customer)
+      
       setCustomerData({
         companyDetails: {
-          companyName: customer.companyName,
-          gstNumber: customer.gstNumber,
-          panNumber: customer.panNumber,
+          companyName: customer.companyName || '',
+          gstNumber: customer.gstNumber || '',
+          panNumber: customer.panNumber || '',
           contactDetails: {
             primaryContact: customer.contactDetails?.primaryContact || '',
             email: customer.contactDetails?.email || '',
