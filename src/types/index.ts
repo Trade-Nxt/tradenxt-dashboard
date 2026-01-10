@@ -1,9 +1,15 @@
 export interface User {
   _id: string
-  username: string
+  id?: string
+  username?: string
+  firstName?: string
+  lastName?: string
   email: string
-  role: 'super_admin' | 'ops_admin' | 'customer_admin' | 'approver' | 'purchaser' | 'viewer'
+  role: 'super_admin' | 'central_admin' | 'branch_admin'
+  displayRole?: string
+  userType?: 'central_admin' | 'branch_admin'
   customerId?: string
+  branchId?: string
   isActive: boolean
   createdAt: string
   updatedAt: string

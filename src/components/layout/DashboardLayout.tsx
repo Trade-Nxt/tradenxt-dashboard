@@ -122,9 +122,15 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           <div className="flex flex-1 gap-x-4 self-stretch lg:gap-x-6">
             <div className="flex flex-1" />
             <div className="flex items-center gap-x-4 lg:gap-x-6">
-              <div className="flex items-center gap-x-2">
+              <div className="flex items-center gap-x-3">
+                {/* Role Badge */}
+                {user?.displayRole && (
+                  <span className="inline-flex items-center px-2.5 py-1 text-xs font-medium bg-primary-100 text-primary-800 rounded-full">
+                    {user.displayRole}
+                  </span>
+                )}
                 <span className="text-sm font-medium text-gray-700">
-                  {user?.username}
+                  {user?.firstName} {user?.lastName}
                 </span>
                 <button
                   onClick={logout}
