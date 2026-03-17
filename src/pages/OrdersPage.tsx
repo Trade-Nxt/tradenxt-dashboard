@@ -24,7 +24,7 @@ export default function OrdersPage() {
       const response = await ordersApi.getAll({ 
         page, 
         limit: 10, 
-        status: status || undefined
+        status: status === 'pending' ? 'pending_approval' : status || undefined
       })
       
       if (response.data) {
