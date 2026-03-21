@@ -116,8 +116,8 @@ export const ordersApi = {
   getById: (id: string) =>
     api.get<ApiResponse<Order>>(`/orders/${id}`),
   
-  updateStatus: (id: string, status: string) =>
-    api.put<ApiResponse<Order>>(`/orders/${id}/status`, { status }),
+  updateStatus: (id: string, status: string, comments?: string) =>
+    api.put<ApiResponse<Order>>(`/orders/${id}/status`, { status, comments }),
   
   assignVendor: (id: string, vendorId: string) =>
     api.post<ApiResponse<Order>>(`/orders/${id}/assign-vendor`, { vendorId }),
@@ -127,6 +127,14 @@ export const ordersApi = {
   
   reject: (id: string, rejectionReason: string) =>
     api.post<ApiResponse<Order>>(`/orders/${id}/reject`, { rejectionReason }),
+  
+  uploadDeliveryProof: (id: string, imageFile: File) => {
+    const formData = new FormData();
+    formData.append('image', imageFile);
+    return api.post<ApiResponse<any>>(`/orders/${id}/delivery-proof`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    });
+  },
 }
 
 export const reportsApi = {

@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, CheckCircle, XCircle, FileText, Download, Package } from 'lucide-react';
+import { ArrowLeft, CheckCircle, XCircle, FileText, Download, Package, Truck, Clock, Camera, Upload, X } from 'lucide-react';
 import { ordersApi } from '@/services/api';
 import { invoiceService } from '@/services/invoiceService';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
@@ -17,6 +17,11 @@ export default function OrderDetailPage() {
     notes: ''
   });
   const [generating, setGenerating] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [uploadingProof, setUploadingProof] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (id) {
@@ -83,6 +88,57 @@ export default function OrderDetailPage() {
     } finally {
       setGenerating(false);
     }
+  };
+
+  const handleStatusChange = async (newStatus: string) => {
+    setUpdatingStatus(true);
+    try {
+      await ordersApi.updateStatus(id!, newStatus, `Status changed to ${newStatus}`);
+      await fetchOrder();
+    } catch (error: any) {
+      console.error('Failed to update status:', error);
+      alert(error.response?.data?.error || 'Failed to update order status');
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
+  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (!file.type.startsWith('image/')) {
+        alert('Please select an image file');
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        alert('Image size must be less than 5MB');
+        return;
+      }
+      setSelectedImage(file);
+      setImagePreview(URL.createObjectURL(file));
+    }
+  };
+
+  const handleUploadProof = async () => {
+    if (!selectedImage) return;
+    setUploadingProof(true);
+    try {
+      await ordersApi.uploadDeliveryProof(id!, selectedImage);
+      setSelectedImage(null);
+      setImagePreview(null);
+      await fetchOrder();
+    } catch (error: any) {
+      console.error('Failed to upload delivery proof:', error);
+      alert(error.response?.data?.error || 'Failed to upload delivery proof');
+    } finally {
+      setUploadingProof(false);
+    }
+  };
+
+  const clearImageSelection = () => {
+    setSelectedImage(null);
+    setImagePreview(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   if (loading) {
@@ -212,6 +268,111 @@ export default function OrderDetailPage() {
             <p className="text-sm text-gray-600 mt-3">
               Uploaded on {formatDateTime(order.deliveryProof.uploadedAt)}
             </p>
+          </div>
+        </div>
+      )}
+
+      {/* Status Management */}
+      {order.status !== 'delivered' && order.status !== 'cancelled' && order.status !== 'rejected' && (
+        <div className="card">
+          <div className="px-6 py-4 border-b border-gray-200">
+            <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+              <Truck className="h-5 w-5" />
+              Order Status Management
+            </h2>
+          </div>
+          <div className="p-6 space-y-6">
+            {/* Status Transition Buttons */}
+            <div>
+              <p className="text-sm text-gray-600 mb-3">Current status: <span className="font-semibold">{order.status}</span></p>
+              <div className="flex gap-3 flex-wrap">
+                {order.status === 'approved' && (
+                  <button
+                    onClick={() => handleStatusChange('processing')}
+                    disabled={updatingStatus}
+                    className="btn-primary flex items-center gap-2"
+                  >
+                    <Clock className="h-4 w-4" />
+                    Mark Processing
+                  </button>
+                )}
+                {order.status === 'processing' && (
+                  <button
+                    onClick={() => handleStatusChange('shipped')}
+                    disabled={updatingStatus}
+                    className="btn-primary flex items-center gap-2"
+                  >
+                    <Truck className="h-4 w-4" />
+                    Mark Shipped
+                  </button>
+                )}
+                {order.status === 'shipped' && (
+                  <button
+                    onClick={() => handleStatusChange('delivered')}
+                    disabled={updatingStatus || !order.deliveryProof?.imageUrl}
+                    className="btn-primary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <CheckCircle className="h-4 w-4" />
+                    Mark Delivered
+                  </button>
+                )}
+                {updatingStatus && (
+                  <span className="text-sm text-gray-500 self-center">Updating...</span>
+                )}
+              </div>
+              {order.status === 'shipped' && !order.deliveryProof?.imageUrl && (
+                <p className="text-sm text-amber-600 mt-2">⚠️ Upload delivery proof before marking as delivered</p>
+              )}
+            </div>
+
+            {/* Delivery Proof Upload */}
+            {order.status === 'shipped' && !order.deliveryProof?.imageUrl && (
+              <div className="border-t border-gray-200 pt-6">
+                <h3 className="text-md font-semibold text-gray-900 mb-3 flex items-center gap-2">
+                  <Camera className="h-4 w-4" />
+                  Upload Delivery Proof
+                </h3>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageSelect}
+                  className="hidden"
+                  id="dashboard-delivery-proof"
+                />
+                {!imagePreview ? (
+                  <label
+                    htmlFor="dashboard-delivery-proof"
+                    className="flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-lg p-8 cursor-pointer hover:border-primary-500 transition-colors"
+                  >
+                    <Upload className="w-10 h-10 text-gray-400 mb-2" />
+                    <p className="text-sm font-medium text-gray-700">Click to select delivery photo</p>
+                    <p className="text-xs text-gray-500">PNG, JPG up to 5MB</p>
+                  </label>
+                ) : (
+                  <div>
+                    <div className="relative mb-4 inline-block">
+                      <img src={imagePreview} alt="Preview" className="max-w-md w-full rounded-lg border border-gray-200" />
+                      <button
+                        onClick={clearImageSelection}
+                        className="absolute top-2 right-2 bg-red-500 text-white p-1.5 rounded-full hover:bg-red-600"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <div>
+                      <button
+                        onClick={handleUploadProof}
+                        disabled={uploadingProof}
+                        className="btn-primary flex items-center gap-2"
+                      >
+                        {uploadingProof ? 'Uploading...' : 'Upload Proof'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
