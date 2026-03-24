@@ -175,4 +175,16 @@ export const categoriesApi = {
   
   getHierarchy: () =>
     api.get<ApiResponse<{ hierarchy: any }>>('/categories/hierarchy'),
+
+  uploadExcel: (file: File) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return api.post('/categories/excel-upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000
+    })
+  },
+
+  downloadTemplate: () =>
+    api.get('/categories/excel-template', { responseType: 'blob' }),
 }

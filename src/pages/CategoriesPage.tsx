@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Search, Edit, Trash2, Filter, Eye } from 'lucide-react'
+import { Plus, Search, Edit, Trash2, Filter, Eye, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { categoriesApi } from '@/services/api'
 
@@ -67,13 +67,22 @@ export default function CategoriesPage() {
           <h1 className="text-2xl font-bold text-gray-900">Categories</h1>
           <p className="text-gray-600">Manage hierarchical product categories</p>
         </div>
-        <button 
-          onClick={() => navigate('/categories/create')}
-          className="btn-primary flex items-center gap-2"
-        >
-          <Plus className="h-4 w-4" />
-          Add Category
-        </button>
+        <div className="flex gap-2">
+          <button 
+            onClick={() => navigate('/categories/upload')}
+            className="btn-secondary flex items-center gap-2"
+          >
+            <Upload className="h-4 w-4" />
+            Upload Excel
+          </button>
+          <button 
+            onClick={() => navigate('/categories/create')}
+            className="btn-primary flex items-center gap-2"
+          >
+            <Plus className="h-4 w-4" />
+            Add Category
+          </button>
+        </div>
       </div>
 
       <div className="card p-4">
