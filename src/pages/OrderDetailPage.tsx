@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft, CheckCircle, XCircle, FileText, Download,
   Package, Truck, Clock, Camera, Upload, X, RotateCcw,
-  Building2, Calendar, Hash, AlertCircle, ChevronRight
+  Building2, Calendar, Hash, AlertCircle, ChevronRight, ClipboardList
 } from 'lucide-react'
 import { ordersApi } from '@/services/api'
 import { invoiceService } from '@/services/invoiceService'
@@ -34,6 +34,9 @@ export default function OrderDetailPage() {
   const [updatingStatus, setUpdatingStatus] = useState(false)
   const [showRejectModal, setShowRejectModal] = useState(false)
   const [rejectionReason, setRejectionReason] = useState('')
+  const [quotingPrice, setQuotingPrice] = useState(false)
+  const [quotePriceInput, setQuotePriceInput] = useState('')
+  const [quotePriceError, setQuotePriceError] = useState('')
   const [selectedImage, setSelectedImage] = useState<File | null>(null)
   const [imagePreview, setImagePreview] = useState<string | null>(null)
   const [uploadingProof, setUploadingProof] = useState(false)
@@ -76,6 +79,25 @@ export default function OrderDetailPage() {
       setRejectionReason('')
       fetchOrder()
     } catch (error) { console.error(error) }
+  }
+
+  const handleQuotePrice = async () => {
+    const val = parseFloat(quotePriceInput)
+    if (!quotePriceInput || isNaN(val) || val <= 0) {
+      setQuotePriceError('Please enter a valid price greater than 0')
+      return
+    }
+    setQuotePriceError('')
+    setQuotingPrice(true)
+    try {
+      await ordersApi.quotePrice(id!, val)
+      setQuotePriceInput('')
+      await fetchOrder()
+    } catch (error: any) {
+      setQuotePriceError(error.response?.data?.error || 'Failed to set price')
+    } finally {
+      setQuotingPrice(false)
+    }
   }
 
   const handleGenerateInvoice = async () => {
@@ -154,8 +176,13 @@ export default function OrderDetailPage() {
   const canGenerateInvoice = (order.approvalStatus === 'approved' || order.approvalStatus === 'not_required') && !invoice
   const currentStepIndex = STATUS_STEPS.indexOf(order.status)
   const isTerminal = ['rejected', 'cancelled'].includes(order.status)
-  const subtotal = order.items.reduce((s: number, i: any) => s + (i.unitPrice * i.quantity), 0)
-  const totalGst = order.items.reduce((s: number, i: any) => s + (i.gstAmount || 0), 0)
+  const isAdhoc = order.orderType === 'adhoc'
+  const subtotal = isAdhoc
+    ? (order.totals?.subtotal ?? order.totals?.grandTotal ?? 0)
+    : order.items.reduce((s: number, i: any) => s + (i.unitPrice * i.quantity), 0)
+  const totalGst = isAdhoc
+    ? 0
+    : order.items.reduce((s: number, i: any) => s + (i.gstAmount || 0), 0)
 
   return (
     <div className="space-y-6">
@@ -174,6 +201,12 @@ export default function OrderDetailPage() {
               <StatusIcon style={{ width: '12px', height: '12px' }} />
               {cfg.label}
             </span>
+            {isAdhoc && (
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-amber-100 text-amber-700 border border-amber-200">
+                <ClipboardList style={{ width: '12px', height: '12px' }} />
+                Ad-Hoc Request
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
             {order.approvalStatus === 'pending' && (
@@ -251,7 +284,130 @@ export default function OrderDetailPage() {
         ))}
       </div>
 
-      {/* ── ORDER ITEMS ── */}
+      {/* ── AD-HOC DETAILS ── */}
+      {isAdhoc && order.adhocDetails && (
+        <div className="card overflow-hidden">
+          <div className="px-5 py-4 border-b border-gray-100 flex items-center gap-2">
+            <ClipboardList className="w-4 h-4 text-amber-500" />
+            <h2 className="font-semibold text-gray-900">Ad-Hoc Request Details</h2>
+            <span className={`text-xs font-bold px-2 py-0.5 rounded-full ml-1 ${
+              order.adhocDetails.urgency === 'urgent'
+                ? 'bg-red-100 text-red-600 border border-red-200'
+                : 'bg-emerald-100 text-emerald-700 border border-emerald-200'
+            }`}>
+              {order.adhocDetails.urgency === 'urgent' ? '🔴 Urgent' : '🟢 Normal'}
+            </span>
+          </div>
+          <div className="p-5">
+            {/* Non-price fields */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
+              {[
+                { label: 'Item Name',   value: order.adhocDetails.itemName },
+                { label: 'Quantity',    value: `${order.adhocDetails.quantity} ${order.adhocDetails.unit}` },
+                { label: 'Urgency',     value: order.adhocDetails.urgency === 'urgent' ? 'Urgent' : 'Normal' },
+                { label: 'Requested By', value: order.placedBy ? `${order.placedBy.firstName} ${order.placedBy.lastName}` : '—' },
+              ].map(f => (
+                <div key={f.label} className="bg-gray-50 rounded-xl p-3.5">
+                  <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1">{f.label}</p>
+                  <p className="text-sm font-semibold text-gray-900">{f.value}</p>
+                </div>
+              ))}
+            </div>
+
+            {/* Quoted price — shown prominently when set */}
+            {order.adhocDetails.quotedPrice ? (
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 mb-4 flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                  <Hash className="w-5 h-5 text-emerald-600" />
+                </div>
+                <div className="flex-1">
+                  <p className="text-xs font-semibold text-emerald-600 uppercase tracking-wide">Final Quoted Price (set by you)</p>
+                  <p className="text-xl font-extrabold text-emerald-700">
+                    {formatCurrency(order.adhocDetails.quotedPrice)} / {order.adhocDetails.unit}
+                  </p>
+                  <p className="text-sm text-emerald-600 mt-0.5">
+                    Total: {formatCurrency(order.adhocDetails.quotedPrice * order.adhocDetails.quantity)}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              /* Quote price input — only when not yet quoted */
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-4">
+                <p className="text-xs font-semibold text-amber-700 uppercase tracking-wide mb-2">Set Final Quoted Price</p>
+                <p className="text-xs text-amber-600 mb-3">
+                  Set the final price per unit. This will be visible to Central Admin and reflected in the order total.
+                </p>
+                <div className="flex gap-2">
+                  <div className="flex-1">
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-gray-500">₹</span>
+                      <input
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        value={quotePriceInput}
+                        onChange={e => { setQuotePriceInput(e.target.value); setQuotePriceError('') }}
+                        placeholder="0.00 per unit"
+                        className="w-full pl-7 pr-4 py-2.5 border border-amber-300 bg-white rounded-xl text-sm focus:ring-2 focus:ring-amber-400 focus:border-amber-400 outline-none"
+                      />
+                    </div>
+                    {quotePriceError && <p className="text-xs text-red-500 mt-1">{quotePriceError}</p>}
+                    {quotePriceInput && parseFloat(quotePriceInput) > 0 && (
+                      <p className="text-xs text-amber-700 mt-1">
+                        Total: {formatCurrency(parseFloat(quotePriceInput) * order.adhocDetails.quantity)}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    onClick={handleQuotePrice}
+                    disabled={quotingPrice}
+                    className="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-sm font-semibold transition-colors disabled:opacity-50 flex-shrink-0"
+                  >
+                    {quotingPrice ? 'Saving…' : 'Set Price'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Target price from central_admin */}
+            {order.adhocDetails.targetPrice && (
+              <div className="bg-blue-50 border border-blue-200 rounded-xl p-3.5 mb-4">
+                <p className="text-[10px] font-semibold text-blue-500 uppercase tracking-widest mb-1">Target Price (Central Admin’s Budget Expectation)</p>
+                <p className="text-sm font-semibold text-blue-700">
+                  {formatCurrency(order.adhocDetails.targetPrice)} / {order.adhocDetails.unit}
+                  <span className="text-xs font-normal text-blue-500 ml-2">
+                    (Total: {formatCurrency(order.adhocDetails.targetPrice * order.adhocDetails.quantity)})
+                  </span>
+                </p>
+              </div>
+            )}
+
+            <div className="bg-gray-50 rounded-xl p-3.5 mb-3">
+              <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1">Description</p>
+              <p className="text-sm text-gray-700">{order.adhocDetails.itemDescription}</p>
+            </div>
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5">
+              <p className="text-[10px] font-semibold text-amber-600 uppercase tracking-widest mb-1">Justification</p>
+              <p className="text-sm text-gray-700">{order.adhocDetails.justification}</p>
+            </div>
+
+            {/* Reference Image */}
+            {order.adhocDetails.referenceImageUrl && (
+              <div className="mt-1">
+                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-2">Reference Image</p>
+                <img
+                  src={order.adhocDetails.referenceImageUrl}
+                  alt="Reference"
+                  className="w-full max-h-72 object-contain rounded-xl border border-gray-200 bg-gray-50"
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ── ORDER ITEMS (catalogue only) ── */}
+      {!isAdhoc && (
       <div className="card overflow-hidden">
         <div className="px-5 py-4 border-b border-gray-100 flex items-center gap-2">
           <Package className="w-4 h-4 text-gray-400" />
@@ -307,6 +463,36 @@ export default function OrderDetailPage() {
           </div>
         </div>
       </div>
+      )}
+
+      {/* Totals summary for ad-hoc */}
+      {isAdhoc && (
+        <div className="card p-5 flex justify-end">
+          <div className="w-64">
+            {order.adhocDetails?.quotedPrice ? (
+              <>
+                <div className="flex justify-between text-sm text-gray-600 mb-1">
+                  <span>Quoted Price / Unit</span>
+                  <span className="font-medium">{formatCurrency(order.adhocDetails.quotedPrice)}</span>
+                </div>
+                <div className="flex justify-between text-sm text-gray-600 mb-2">
+                  <span>Quantity</span>
+                  <span className="font-medium">{order.adhocDetails.quantity} {order.adhocDetails.unit}</span>
+                </div>
+                <div className="flex justify-between text-base font-bold text-gray-900 border-t border-gray-200 pt-3">
+                  <span>Total</span>
+                  <span className="text-emerald-600">{formatCurrency(order.adhocDetails.quotedPrice * order.adhocDetails.quantity)}</span>
+                </div>
+              </>
+            ) : (
+              <div className="flex justify-between text-base font-bold text-gray-900 border-t border-gray-200 pt-3">
+                <span>Total</span>
+                <span className="text-amber-500">Pending Quote</span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ── STATUS MANAGEMENT ── */}
       {!isTerminal && order.status !== 'delivered' && (
@@ -401,7 +587,12 @@ export default function OrderDetailPage() {
               <XCircle className="w-6 h-6 text-red-500" />
             </div>
             <h3 className="text-lg font-bold text-gray-900 mb-1">Reject Order</h3>
-            <p className="text-gray-500 text-sm mb-4">Please provide a reason for rejecting <span className="font-semibold text-gray-700">{order.orderNumber}</span>.</p>
+            <p className="text-gray-500 text-sm mb-1">Please provide a reason for rejecting <span className="font-semibold text-gray-700">{order.orderNumber}</span>.</p>
+            {isAdhoc && (
+              <p className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-3">
+                This is an ad-hoc request — a rejection reason is mandatory.
+              </p>
+            )}
             <textarea
               value={rejectionReason}
               onChange={e => setRejectionReason(e.target.value)}

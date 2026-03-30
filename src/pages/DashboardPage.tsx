@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Users, Package, ShoppingCart, TrendingUp, Clock, CheckCircle } from 'lucide-react'
+import { Users, Package, ShoppingCart, TrendingUp, Clock, CheckCircle, ClipboardList } from 'lucide-react'
 import { dashboardApi } from '@/services/api'
 import { DashboardStats, Order } from '@/types'
 import { formatCurrency, formatDateTime } from '@/lib/utils'
@@ -192,8 +192,16 @@ export default function DashboardPage() {
               <tbody className="bg-white divide-y divide-gray-200">
                 {recentOrders.map((order) => (
                   <tr key={order._id}>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                      {order.orderNumber}
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium text-gray-900">{order.orderNumber}</span>
+                        {order.orderType === 'adhoc' && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-700 border border-amber-200">
+                            <ClipboardList className="w-3 h-3" />
+                            Ad-Hoc
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {order.customer?.companyName || order.customer?.name || 'N/A'}

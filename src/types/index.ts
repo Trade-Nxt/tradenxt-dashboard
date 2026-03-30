@@ -66,17 +66,33 @@ export interface Product {
 export interface Order {
   _id: string
   orderNumber: string
-  customerId: string
+  orderType?: 'catalogue' | 'adhoc'
+  adhocDetails?: {
+    itemName: string
+    itemDescription: string
+    quantity: number
+    unit: string
+    estimatedPrice?: number | null
+    targetPrice?: number | null
+    quotedPrice?: number | null
+    referenceImageUrl?: string | null
+    justification: string
+    urgency: 'normal' | 'urgent'
+  }
+  customerId: { companyName: string; name?: string } | string
   customer?: Customer
   items: OrderItem[]
   subtotal: number
   gstAmount: number
   total: number
-  status: 'pending' | 'approved' | 'rejected' | 'processing' | 'shipped' | 'delivered' | 'cancelled'
-  approvalStatus: 'pending' | 'approved' | 'rejected'
+  totals?: { subtotal: number; gstTotal: number; grandTotal: number }
+  status: 'pending' | 'pending_approval' | 'approved' | 'rejected' | 'processing' | 'shipped' | 'delivered' | 'cancelled'
+  approvalStatus: 'pending' | 'approved' | 'rejected' | 'not_required'
   approvedBy?: string
   rejectionReason?: string
   vendorId?: string
+  placedBy?: { firstName: string; lastName: string; role?: string; userType?: string }
+  branchId?: { branchName: string }
   createdAt: string
   updatedAt: string
 }

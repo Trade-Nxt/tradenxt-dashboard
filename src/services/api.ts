@@ -135,6 +135,9 @@ export const ordersApi = {
       headers: { 'Content-Type': 'multipart/form-data' }
     });
   },
+
+  quotePrice: (id: string, quotedPrice: number) =>
+    api.patch<ApiResponse<any>>(`/orders/${id}/quote-price`, { quotedPrice }),
 }
 
 export const reportsApi = {

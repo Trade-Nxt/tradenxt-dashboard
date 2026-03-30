@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
-import { Eye, Filter, Download, Check, X } from 'lucide-react'
+import { Eye, Filter, Download, Check, X, ClipboardList } from 'lucide-react'
 import { ordersApi } from '@/services/api'
 import { Order } from '@/types'
 import { formatCurrency, formatDateTime } from '@/lib/utils'
@@ -108,14 +108,16 @@ export default function OrdersPage() {
       return
     }
 
-    const csvHeaders = 'Order Number,Customer,Items,Total,Status,Approval Status,Date\n'
+    const csvHeaders = 'Order Number,Type,Customer,Items,Total,Status,Approval Status,Date\n'
     const csvData = orders.map(order => {
-      const customer = order.customerId?.companyName || 'N/A'
-      const items = `${order.items.length} items`
+      const customer = (order.customerId as any)?.companyName || 'N/A'
+      const type = order.orderType === 'adhoc' ? 'Ad-Hoc' : 'Catalogue'
+      const items = order.orderType === 'adhoc'
+        ? order.adhocDetails?.itemName || 'Ad-Hoc Item'
+        : `${order.items.length} items`
       const total = formatCurrency(order.totals?.grandTotal || 0)
       const date = new Date(order.createdAt).toLocaleDateString()
-      
-      return `"${order.orderNumber}","${customer}","${items}","${total}","${order.status}","${order.approvalStatus}","${date}"`
+      return `"${order.orderNumber}","${type}","${customer}","${items}","${total}","${order.status}","${order.approvalStatus}","${date}"`
     }).join('\n')
 
     const csvContent = csvHeaders + csvData
@@ -213,14 +215,25 @@ export default function OrdersPage() {
               ) : (
                 orders.map((order) => (
                   <tr key={order._id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                      {order.orderNumber}
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium text-gray-900">{order.orderNumber}</span>
+                        {order.orderType === 'adhoc' && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-700 border border-amber-200">
+                            <ClipboardList className="w-3 h-3" />
+                            Ad-Hoc
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {order.customerId?.companyName || 'N/A'}
+                      {(order.customerId as any)?.companyName || 'N/A'}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {order.items.length} items
+                      {order.orderType === 'adhoc'
+                        ? <span className="text-amber-700 font-medium">{order.adhocDetails?.itemName || '—'}</span>
+                        : `${order.items.length} items`
+                      }
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       {formatCurrency(order.totals?.grandTotal || 0)}
