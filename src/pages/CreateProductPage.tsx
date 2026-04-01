@@ -24,6 +24,7 @@ export default function CreateProductPage() {
   const [images, setImages] = useState<any[]>([])
   const [imageFiles, setImageFiles] = useState<File[]>([])
   const [uploadingImages, setUploadingImages] = useState(false)
+  const [fileInputKey, setFileInputKey] = useState(0)
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -140,14 +141,16 @@ export default function CreateProductPage() {
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || [])
+    if (files.length === 0) return
     const totalImages = images.length + imageFiles.length + files.length
     
-    if (totalImages > 10) {
-      toast.error('Maximum 10 images allowed')
+    if (totalImages > 5) {
+      toast.error('Maximum 5 images allowed')
       return
     }
     
     setImageFiles(prev => [...prev, ...files])
+    setFileInputKey(prev => prev + 1)
   }
 
   const removeImageFile = (index: number) => {
@@ -349,7 +352,7 @@ export default function CreateProductPage() {
             <div className="col-span-2">
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 <ImageIcon className="inline h-4 w-4 mr-1" />
-                Product Images (Max 10)
+                Product Images (Max 5)
               </label>
               
               {/* Existing Images */}
@@ -401,9 +404,10 @@ export default function CreateProductPage() {
               )}
               
               {/* Upload Button */}
-              {(images.length + imageFiles.length) < 10 && (
+              {(images.length + imageFiles.length) < 5 && (
                 <div>
                   <input
+                    key={fileInputKey}
                     type="file"
                     id="images"
                     accept="image/*"
@@ -417,7 +421,7 @@ export default function CreateProductPage() {
                   >
                     <Upload className="h-5 w-5 text-gray-400" />
                     <span className="text-sm text-gray-600">
-                      Click to upload images ({images.length + imageFiles.length}/10)
+                      Click to upload images ({images.length + imageFiles.length}/5)
                     </span>
                   </label>
                   <p className="text-xs text-gray-500 mt-1">PNG, JPG up to 10MB each</p>
