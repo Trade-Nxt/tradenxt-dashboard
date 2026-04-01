@@ -107,6 +107,18 @@ export const productsApi = {
   
   deleteImage: (id: string, imageIndex: number) =>
     api.delete<ApiResponse<void>>(`/products/${id}/images/${imageIndex}`),
+
+  uploadExcel: (file: File) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return api.post('/products/excel-upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000
+    })
+  },
+
+  downloadTemplate: () =>
+    api.get('/products/excel-template', { responseType: 'blob' }),
 }
 
 export const ordersApi = {

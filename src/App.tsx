@@ -11,6 +11,7 @@ import CategoriesPage from './pages/CategoriesPage'
 import CreateCategoryPage from './pages/CreateCategoryPage'
 import CategoryDetailPage from './pages/CategoryDetailPage'
 import CategoryBulkUploadPage from './pages/CategoryBulkUploadPage'
+import ProductBulkUploadPage from './pages/ProductBulkUploadPage'
 import CustomerCatalogPage from './pages/CustomerCatalogPage'
 import ProductsPage from './pages/ProductsPage'
 import CreateProductPage from './pages/CreateProductPage'
@@ -51,6 +52,7 @@ function App() {
               <Route path="/categories/:id" element={<CategoryDetailPage />} />
               <Route path="/customers/:customerId/catalog" element={<CustomerCatalogPage />} />
               <Route path="/products" element={<ProductsPage />} />
+              <Route path="/products/upload" element={<ProductBulkUploadPage />} />
               <Route path="/products/create" element={<CreateProductPage />} />
               <Route path="/products/edit/:id" element={<CreateProductPage />} />
               <Route path="/orders" element={<OrdersPage />} />
