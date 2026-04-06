@@ -148,8 +148,11 @@ export const ordersApi = {
     });
   },
 
-  quotePrice: (id: string, quotedPrice: number) =>
-    api.patch<ApiResponse<any>>(`/orders/${id}/quote-price`, { quotedPrice }),
+  quotePrice: (id: string, quotedPrice: number, hsnCode: string) =>
+    api.patch<ApiResponse<any>>(`/orders/${id}/quote-price`, { quotedPrice, hsnCode }),
+
+  approveQuote: (id: string, data: { approved: boolean; rejectionReason?: string }) =>
+    api.post<ApiResponse<any>>(`/orders/${id}/approve-quote`, data),
 }
 
 export const reportsApi = {
@@ -216,4 +219,44 @@ export const combinedUploadApi = {
 
   downloadTemplate: () =>
     api.get('/combined-upload/excel-template', { responseType: 'blob' }),
+}
+
+export const hsnApi = {
+  lookup: (code: string) =>
+    api.get<ApiResponse<any>>(`/hsn/lookup`, { params: { code } }),
+
+  search: (q: string) =>
+    api.get<ApiResponse<any>>(`/hsn/search`, { params: { q } }),
+
+  getAll: (params?: { page?: number; limit?: number; category?: string; gstRate?: number; isActive?: string }) =>
+    api.get<ApiResponse<any>>('/hsn', { params }),
+
+  create: (data: { hsnCode: string; description: string; gstRate: number; category?: string }) =>
+    api.post<ApiResponse<any>>('/hsn', data),
+
+  update: (id: string, data: { description?: string; gstRate?: number; category?: string; isActive?: boolean }) =>
+    api.patch<ApiResponse<any>>(`/hsn/${id}`, data),
+}
+
+export const challansApi = {
+  getAll: (params?: {
+    page?: number; limit?: number; status?: string; challanType?: string;
+    startDate?: string; endDate?: string;
+    invoiceStatus?: 'uninvoiced' | 'invoiced';
+    branchId?: string;
+    periodPreset?: '15days' | 'monthly' | '45days';
+  }) =>
+    api.get<any>('/challans', { params }),
+
+  getById: (id: string) =>
+    api.get<any>(`/challans/${id}`),
+
+  getByOrder: (orderId: string) =>
+    api.get<any>(`/orders/${orderId}/challan`),
+
+  generate: (orderId: string) =>
+    api.post<any>(`/orders/${orderId}/challan/generate`),
+
+  cancel: (id: string, reason?: string) =>
+    api.patch<any>(`/challans/${id}/cancel`, { reason }),
 }

@@ -59,5 +59,26 @@ export const invoiceService = {
       headers: getAuthHeader()
     });
     return response.data;
+  },
+
+  // Generate combined invoice from multiple challans
+  generateCombinedInvoice: async (data: {
+    challanIds: string[];
+    paymentTerms: string;
+    notes?: string;
+    billingPeriod?: { startDate: string; endDate: string };
+  }) => {
+    const response = await axios.post(`${API_URL}/invoices/generate-combined`, data, {
+      headers: getAuthHeader()
+    });
+    return response.data;
+  },
+
+  // Get challans covered by a combined invoice
+  getInvoiceChallans: async (invoiceId: string) => {
+    const response = await axios.get(`${API_URL}/invoices/${invoiceId}/challans`, {
+      headers: getAuthHeader()
+    });
+    return response.data;
   }
 };

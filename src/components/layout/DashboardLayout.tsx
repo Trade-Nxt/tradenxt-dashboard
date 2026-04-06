@@ -10,7 +10,9 @@ import {
   BarChart3, 
   LogOut,
   Menu,
-  X
+  X,
+  Hash,
+  Truck
 } from 'lucide-react'
 import { useState } from 'react'
 import { useAuthStore } from '@/stores/authStore'
@@ -27,7 +29,9 @@ const navigation = [
   { name: 'Products', href: '/products', icon: Package },
   { name: 'Orders', href: '/orders', icon: ShoppingCart },
   { name: 'Invoices', href: '/invoices', icon: FileText },
+  { name: 'Challans', href: '/challans', icon: Truck },
   { name: 'Reports', href: '/reports', icon: BarChart3 },
+  { name: 'HSN Codes', href: '/hsn', icon: Hash },
 ]
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {

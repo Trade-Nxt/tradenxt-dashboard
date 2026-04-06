@@ -5,16 +5,18 @@ import {
   Package, Truck, Clock, Camera, Upload, X, RotateCcw,
   Building2, Calendar, Hash, AlertCircle, ChevronRight, ClipboardList
 } from 'lucide-react'
-import { ordersApi } from '@/services/api'
+import { ordersApi, hsnApi } from '@/services/api'
 import { invoiceService } from '@/services/invoiceService'
 import { formatCurrency, formatDateTime } from '@/lib/utils'
 
-const STATUS_STEPS = ['pending', 'approved', 'processing', 'shipped', 'delivered']
+const STATUS_STEPS = ['pending', 'approved', 'pending_quote_approval', 'processing', 'shipped', 'delivered']
 
 const STATUS_CONFIG: Record<string, { label: string; classes: string; icon: any; color: string }> = {
   pending:          { label: 'Pending',    classes: 'bg-amber-50 text-amber-700 border border-amber-200',   icon: Clock,        color: 'text-amber-500' },
   pending_approval: { label: 'Pending',    classes: 'bg-amber-50 text-amber-700 border border-amber-200',   icon: Clock,        color: 'text-amber-500' },
   approved:         { label: 'Approved',   classes: 'bg-sky-50 text-sky-700 border border-sky-200',         icon: CheckCircle,  color: 'text-sky-500' },
+  pending_quote_approval: { label: 'Quote Review', classes: 'bg-purple-50 text-purple-700 border border-purple-200', icon: Clock, color: 'text-purple-500' },
+  quote_rejected:   { label: 'Quote Rejected', classes: 'bg-red-50 text-red-700 border border-red-200', icon: XCircle, color: 'text-red-500' },
   processing:       { label: 'Processing', classes: 'bg-blue-50 text-blue-700 border border-blue-200',      icon: RotateCcw,    color: 'text-blue-500' },
   shipped:          { label: 'Shipped',    classes: 'bg-indigo-50 text-indigo-700 border border-indigo-200',icon: Truck,        color: 'text-indigo-500' },
   delivered:        { label: 'Delivered',  classes: 'bg-emerald-50 text-emerald-700 border border-emerald-200', icon: CheckCircle, color: 'text-emerald-500' },
@@ -27,6 +29,8 @@ export default function OrderDetailPage() {
   const navigate = useNavigate()
   const [order, setOrder] = useState<any>(null)
   const [invoice, setInvoice] = useState<any>(null)
+  const [challan, setChallan] = useState<any>(null)
+  const [generatingChallan, setGeneratingChallan] = useState(false)
   const [loading, setLoading] = useState(true)
   const [showInvoiceModal, setShowInvoiceModal] = useState(false)
   const [invoiceData, setInvoiceData] = useState({ paymentTerms: 'Net 30', notes: '' })
@@ -37,13 +41,17 @@ export default function OrderDetailPage() {
   const [quotingPrice, setQuotingPrice] = useState(false)
   const [quotePriceInput, setQuotePriceInput] = useState('')
   const [quotePriceError, setQuotePriceError] = useState('')
+  const [hsnInput, setHsnInput] = useState('')
+  const [hsnResults, setHsnResults] = useState<any[]>([])
+  const [hsnResolved, setHsnResolved] = useState<any>(null)
+  const [hsnLoading, setHsnLoading] = useState(false)
   const [selectedImage, setSelectedImage] = useState<File | null>(null)
   const [imagePreview, setImagePreview] = useState<string | null>(null)
   const [uploadingProof, setUploadingProof] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    if (id) { fetchOrder(); checkInvoice() }
+    if (id) { fetchOrder(); checkInvoice(); checkChallan() }
   }, [id])
 
   const fetchOrder = async () => {
@@ -62,6 +70,29 @@ export default function OrderDetailPage() {
       const response = await invoiceService.getInvoiceByOrderId(id!)
       setInvoice(response.invoice)
     } catch { /* no invoice yet */ }
+  }
+
+  const checkChallan = async () => {
+    try {
+      const { challansApi } = await import('@/services/api')
+      const res = await challansApi.getByOrder(id!)
+      setChallan(res.data.data)
+    } catch { /* no challan yet */ }
+  }
+
+  const handleGenerateChallan = async () => {
+    setGeneratingChallan(true)
+    try {
+      const { challansApi } = await import('@/services/api')
+      const res = await challansApi.generate(id!)
+      setChallan(res.data.data)
+      const { toast } = await import('sonner')
+      toast.success(`Delivery Challan ${res.data.data.challanNumber} generated successfully.`)
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Failed to generate challan')
+    } finally {
+      setGeneratingChallan(false)
+    }
   }
 
   const handleApprove = async () => {
@@ -87,18 +118,40 @@ export default function OrderDetailPage() {
       setQuotePriceError('Please enter a valid price greater than 0')
       return
     }
+    if (!hsnResolved) {
+      setQuotePriceError('Please select a valid HSN code')
+      return
+    }
     setQuotePriceError('')
     setQuotingPrice(true)
     try {
-      await ordersApi.quotePrice(id!, val)
-      setQuotePriceInput('')
+      await ordersApi.quotePrice(id!, val, hsnResolved.hsnCode)
+      setQuotePriceInput(''); setHsnInput(''); setHsnResolved(null); setHsnResults([])
       await fetchOrder()
     } catch (error: any) {
-      setQuotePriceError(error.response?.data?.error || 'Failed to set price')
+      setQuotePriceError(error.response?.data?.error || error.response?.data?.message || 'Failed to set price')
     } finally {
       setQuotingPrice(false)
     }
   }
+
+  const handleHsnSearch = async (val: string) => {
+    setHsnInput(val); setHsnResolved(null); setHsnResults([])
+    if (val.length < 2) return
+    setHsnLoading(true)
+    try {
+      if (/^\d{8}$/.test(val)) {
+        const res = await hsnApi.lookup(val)
+        if (res.data.success && res.data.data) { setHsnResolved(res.data.data); setHsnResults([]) }
+      } else {
+        const res = await hsnApi.search(val)
+        if (res.data.success) setHsnResults(res.data.data || [])
+      }
+    } catch {}
+    finally { setHsnLoading(false) }
+  }
+
+  const selectHsn = (h: any) => { setHsnResolved(h); setHsnInput(h.hsnCode); setHsnResults([]) }
 
   const handleGenerateInvoice = async () => {
     setGenerating(true)
@@ -116,8 +169,16 @@ export default function OrderDetailPage() {
   const handleStatusChange = async (newStatus: string) => {
     setUpdatingStatus(true)
     try {
-      await ordersApi.updateStatus(id!, newStatus, `Status changed to ${newStatus}`)
+      const res = await ordersApi.updateStatus(id!, newStatus, `Status changed to ${newStatus}`)
+      if (newStatus === 'shipped' && res.data.deliveryChallanNumber) {
+        const { toast } = await import('sonner')
+        await checkChallan()
+        toast.success(`Order marked as shipped. Delivery Challan ${res.data.deliveryChallanNumber} has been generated.`, {
+          duration: 6000
+        })
+      }
       await fetchOrder()
+      await checkChallan()
     } catch (error: any) {
       alert(error.response?.data?.error || 'Failed to update status')
     } finally {
@@ -175,7 +236,7 @@ export default function OrderDetailPage() {
   const StatusIcon = cfg.icon
   const canGenerateInvoice = (order.approvalStatus === 'approved' || order.approvalStatus === 'not_required') && !invoice
   const currentStepIndex = STATUS_STEPS.indexOf(order.status)
-  const isTerminal = ['rejected', 'cancelled'].includes(order.status)
+  const isTerminal = ['rejected', 'cancelled', 'quote_rejected'].includes(order.status)
   const isAdhoc = order.orderType === 'adhoc'
   const subtotal = isAdhoc
     ? (order.totals?.subtotal ?? order.totals?.grandTotal ?? 0)
@@ -284,6 +345,36 @@ export default function OrderDetailPage() {
         ))}
       </div>
 
+      {/* ── BILL TO / SHIP TO ── */}
+      {order.billingAddress?.addressLine1 && (
+        <div className="card p-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            <div>
+              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">Bill To</p>
+              {order.gstTradeName && <p className="text-sm font-semibold text-gray-900">{order.gstTradeName}</p>}
+              {order.branchGstin && <p className="text-xs text-gray-500 mb-1">GSTIN: {order.branchGstin}</p>}
+              <p className="text-sm text-gray-700">{order.billingAddress.addressLine1}</p>
+              {order.billingAddress.addressLine2 && <p className="text-sm text-gray-700">{order.billingAddress.addressLine2}</p>}
+              <p className="text-sm text-gray-700">{order.billingAddress.city}, {order.billingAddress.state} – {order.billingAddress.pincode}</p>
+              <p className="text-sm text-gray-500">{order.billingAddress.country}</p>
+            </div>
+            <div className="sm:border-l sm:border-gray-100 sm:pl-6">
+              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">Ship To</p>
+              {order.shippingAddress?.addressLine1 ? (
+                <>
+                  <p className="text-sm text-gray-700">{order.shippingAddress.addressLine1}</p>
+                  {order.shippingAddress.addressLine2 && <p className="text-sm text-gray-700">{order.shippingAddress.addressLine2}</p>}
+                  <p className="text-sm text-gray-700">{order.shippingAddress.city}, {order.shippingAddress.state} – {order.shippingAddress.pincode}</p>
+                  <p className="text-sm text-gray-500">{order.shippingAddress.country}</p>
+                </>
+              ) : (
+                <p className="text-sm text-gray-400 italic">Same as billing address</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── AD-HOC DETAILS ── */}
       {isAdhoc && order.adhocDetails && (
         <div className="card overflow-hidden">
@@ -326,44 +417,88 @@ export default function OrderDetailPage() {
                     {formatCurrency(order.adhocDetails.quotedPrice)} / {order.adhocDetails.unit}
                   </p>
                   <p className="text-sm text-emerald-600 mt-0.5">
-                    Total: {formatCurrency(order.adhocDetails.quotedPrice * order.adhocDetails.quantity)}
+                    HSN: {order.adhocDetails.hsnCode} ({order.adhocDetails.hsnDescription}) | GST ({order.adhocDetails.gstPercentage}%): {formatCurrency(order.adhocDetails.gstAmount || 0)} | Grand Total: {formatCurrency(order.adhocDetails.grandTotalWithGst || 0)}
                   </p>
+                  {order.adhocDetails.quoteApprovalStatus && (
+                    <span className={`inline-block mt-1 text-xs font-bold px-2 py-0.5 rounded-full ${
+                      order.adhocDetails.quoteApprovalStatus === 'approved' ? 'bg-emerald-100 text-emerald-700' :
+                      order.adhocDetails.quoteApprovalStatus === 'rejected' ? 'bg-red-100 text-red-600' :
+                      'bg-amber-100 text-amber-700'
+                    }`}>
+                      Quote {order.adhocDetails.quoteApprovalStatus}
+                    </span>
+                  )}
+                  {order.adhocDetails.quoteRejectionReason && (
+                    <p className="text-xs text-red-500 mt-1">Rejection reason: {order.adhocDetails.quoteRejectionReason}</p>
+                  )}
                 </div>
               </div>
-            ) : (
-              /* Quote price input — only when not yet quoted */
+            ) : null}
+
+            {/* Quote price input — show when approved or quote_rejected */}
+            {(order.status === 'approved' || order.status === 'quote_rejected') && order.adhocDetails?.quoteApprovalStatus !== 'approved' && (
               <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-4">
-                <p className="text-xs font-semibold text-amber-700 uppercase tracking-wide mb-2">Set Final Quoted Price</p>
-                <p className="text-xs text-amber-600 mb-3">
-                  Set the final price per unit. This will be visible to Central Admin and reflected in the order total.
+                <p className="text-xs font-semibold text-amber-700 uppercase tracking-wide mb-2">
+                  {order.status === 'quote_rejected' ? 'Revise & Resubmit Quote' : 'Set Final Quoted Price'}
                 </p>
-                <div className="flex gap-2">
-                  <div className="flex-1">
-                    <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-gray-500">₹</span>
-                      <input
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        value={quotePriceInput}
-                        onChange={e => { setQuotePriceInput(e.target.value); setQuotePriceError('') }}
-                        placeholder="0.00 per unit"
-                        className="w-full pl-7 pr-4 py-2.5 border border-amber-300 bg-white rounded-xl text-sm focus:ring-2 focus:ring-amber-400 focus:border-amber-400 outline-none"
-                      />
-                    </div>
-                    {quotePriceError && <p className="text-xs text-red-500 mt-1">{quotePriceError}</p>}
-                    {quotePriceInput && parseFloat(quotePriceInput) > 0 && (
-                      <p className="text-xs text-amber-700 mt-1">
-                        Total: {formatCurrency(parseFloat(quotePriceInput) * order.adhocDetails.quantity)}
-                      </p>
+                <p className="text-xs text-amber-600 mb-3">
+                  {order.status === 'quote_rejected'
+                    ? 'Central admin rejected the previous quote. Please revise and resubmit.'
+                    : 'Enter price per unit and select an HSN code. GST will be auto-applied.'}
+                </p>
+                <div className="space-y-3">
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-gray-500">₹</span>
+                    <input type="number" min="0.01" step="0.01" value={quotePriceInput}
+                      onChange={e => { setQuotePriceInput(e.target.value); setQuotePriceError('') }}
+                      placeholder="0.00 per unit"
+                      className="w-full pl-7 pr-4 py-2.5 border border-amber-300 bg-white rounded-xl text-sm focus:ring-2 focus:ring-amber-400 outline-none" />
+                  </div>
+                  <div className="relative">
+                    <input value={hsnInput} onChange={e => handleHsnSearch(e.target.value)}
+                      placeholder="Type HSN code or item keyword…"
+                      className="w-full px-4 py-2.5 border border-amber-300 bg-white rounded-xl text-sm focus:ring-2 focus:ring-amber-400 outline-none" />
+                    {hsnLoading && <div className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />}
+                    {hsnResults.length > 0 && (
+                      <div className="absolute z-10 w-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-48 overflow-y-auto">
+                        {hsnResults.map((h: any) => (
+                          <button key={h.hsnCode} onClick={() => selectHsn(h)}
+                            className="w-full text-left px-4 py-2.5 hover:bg-amber-50 text-sm border-b border-gray-50 last:border-0">
+                            <span className="font-mono font-semibold">{h.hsnCode}</span> — {h.description} <span className="text-amber-600">({h.gstRate}%)</span>
+                          </button>
+                        ))}
+                      </div>
                     )}
                   </div>
-                  <button
-                    onClick={handleQuotePrice}
-                    disabled={quotingPrice}
-                    className="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-sm font-semibold transition-colors disabled:opacity-50 flex-shrink-0"
-                  >
-                    {quotingPrice ? 'Saving…' : 'Set Price'}
+                  {hsnResolved && (
+                    <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-sm">
+                      <p className="text-emerald-700 font-semibold">✅ HSN {hsnResolved.hsnCode} — {hsnResolved.description}</p>
+                      <p className="text-emerald-600 text-xs">GST Rate: {hsnResolved.gstRate}%</p>
+                    </div>
+                  )}
+                  {hsnInput.length >= 2 && !hsnResolved && !hsnLoading && hsnResults.length === 0 && (
+                    <p className="text-xs text-red-500">❌ HSN code not recognized. Try searching by item name.</p>
+                  )}
+                  {quotePriceError && <p className="text-xs text-red-500">{quotePriceError}</p>}
+                  {hsnResolved && quotePriceInput && parseFloat(quotePriceInput) > 0 && (
+                    <div className="bg-white border border-amber-200 rounded-lg p-3 space-y-1">
+                      <div className="flex justify-between text-xs text-gray-600">
+                        <span>Subtotal ({order.adhocDetails.quantity} × ₹{parseFloat(quotePriceInput).toLocaleString('en-IN')})</span>
+                        <span className="font-medium">{formatCurrency(parseFloat(quotePriceInput) * order.adhocDetails.quantity)}</span>
+                      </div>
+                      <div className="flex justify-between text-xs text-gray-600">
+                        <span>GST ({hsnResolved.gstRate}%)</span>
+                        <span className="font-medium">{formatCurrency(parseFloat(quotePriceInput) * order.adhocDetails.quantity * hsnResolved.gstRate / 100)}</span>
+                      </div>
+                      <div className="flex justify-between text-sm font-bold text-gray-900 border-t border-amber-100 pt-1">
+                        <span>Grand Total</span>
+                        <span className="text-amber-700">{formatCurrency(parseFloat(quotePriceInput) * order.adhocDetails.quantity * (1 + hsnResolved.gstRate / 100))}</span>
+                      </div>
+                    </div>
+                  )}
+                  <button onClick={handleQuotePrice} disabled={quotingPrice || !hsnResolved}
+                    className="w-full px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-sm font-semibold transition-colors disabled:opacity-50">
+                    {quotingPrice ? 'Submitting…' : order.status === 'quote_rejected' ? 'Resubmit Quote' : 'Submit Quote'}
                   </button>
                 </div>
               </div>
@@ -475,13 +610,23 @@ export default function OrderDetailPage() {
                   <span>Quoted Price / Unit</span>
                   <span className="font-medium">{formatCurrency(order.adhocDetails.quotedPrice)}</span>
                 </div>
-                <div className="flex justify-between text-sm text-gray-600 mb-2">
+                <div className="flex justify-between text-sm text-gray-600 mb-1">
                   <span>Quantity</span>
                   <span className="font-medium">{order.adhocDetails.quantity} {order.adhocDetails.unit}</span>
                 </div>
+                <div className="flex justify-between text-sm text-gray-600 mb-1">
+                  <span>Subtotal</span>
+                  <span className="font-medium">{formatCurrency(order.adhocDetails.quotedPrice * order.adhocDetails.quantity)}</span>
+                </div>
+                {order.adhocDetails.gstPercentage != null && (
+                  <div className="flex justify-between text-sm text-gray-600 mb-2">
+                    <span>GST ({order.adhocDetails.gstPercentage}%)</span>
+                    <span className="font-medium">{formatCurrency(order.adhocDetails.gstAmount || 0)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-base font-bold text-gray-900 border-t border-gray-200 pt-3">
-                  <span>Total</span>
-                  <span className="text-emerald-600">{formatCurrency(order.adhocDetails.quotedPrice * order.adhocDetails.quantity)}</span>
+                  <span>Grand Total</span>
+                  <span className="text-emerald-600">{formatCurrency(order.adhocDetails.grandTotalWithGst || order.adhocDetails.quotedPrice * order.adhocDetails.quantity)}</span>
                 </div>
               </>
             ) : (
@@ -495,7 +640,7 @@ export default function OrderDetailPage() {
       )}
 
       {/* ── STATUS MANAGEMENT ── */}
-      {!isTerminal && order.status !== 'delivered' && (
+      {!isTerminal && order.status !== 'delivered' && order.status !== 'pending_quote_approval' && (
         <div className="card p-5">
           <div className="flex items-center gap-2 mb-4">
             <Truck className="w-4 h-4 text-gray-400" />
@@ -530,6 +675,57 @@ export default function OrderDetailPage() {
               </>
             )}
             {updatingStatus && <span className="text-sm text-gray-500 animate-pulse">Updating…</span>}
+          </div>
+        </div>
+      )}
+
+      {/* ── DELIVERY CHALLAN CARD ── */}
+      {['shipped', 'delivered'].includes(order.status) && (
+        <div className={`card p-5 border ${ challan ? 'border-indigo-200' : 'border-amber-200' }`}>
+          <div className="flex items-center gap-3 mb-4">
+            <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${ challan ? 'bg-indigo-50' : 'bg-amber-50' }`}>
+              <Truck className={`w-4 h-4 ${ challan ? 'text-indigo-600' : 'text-amber-500' }`} />
+            </div>
+            <div className="flex-1">
+              <h2 className="font-semibold text-gray-900">Delivery Challan</h2>
+              <p className="text-xs text-gray-400">
+                {challan
+                  ? `Generated on ${new Date(challan.challanDate).toLocaleDateString('en-IN')}`
+                  : 'No challan generated yet for this order'}
+              </p>
+            </div>
+            {challan && (
+              <span className="font-mono font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-3 py-1 rounded-full text-sm">
+                {challan.challanNumber}
+              </span>
+            )}
+          </div>
+          <div className="flex gap-3">
+            {challan ? (
+              <>
+                <button
+                  onClick={() => navigate(`/challans/${challan._id}`)}
+                  className="btn-primary flex items-center gap-2 text-sm"
+                >
+                  <FileText className="w-4 h-4" /> View Challan
+                </button>
+                <button
+                  onClick={() => { navigate(`/challans/${challan._id}`); setTimeout(() => window.print(), 800); }}
+                  className="btn-secondary flex items-center gap-2 text-sm"
+                >
+                  🖨 Print Challan
+                </button>
+              </>
+            ) : (
+              <button
+                onClick={handleGenerateChallan}
+                disabled={generatingChallan}
+                className="btn-primary flex items-center gap-2 text-sm disabled:opacity-50"
+              >
+                <FileText className="w-4 h-4" />
+                {generatingChallan ? 'Generating…' : 'Generate Delivery Challan'}
+              </button>
+            )}
           </div>
         </div>
       )}
