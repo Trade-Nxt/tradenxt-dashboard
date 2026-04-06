@@ -203,3 +203,17 @@ export const categoriesApi = {
   downloadTemplate: () =>
     api.get('/categories/excel-template', { responseType: 'blob' }),
 }
+
+export const combinedUploadApi = {
+  uploadExcel: (file: File) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return api.post('/combined-upload/excel-upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 120000
+    })
+  },
+
+  downloadTemplate: () =>
+    api.get('/combined-upload/excel-template', { responseType: 'blob' }),
+}

@@ -128,7 +128,7 @@ export default function OrderDetailPage() {
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
-    if (!file.type.startsWith('image/')) { alert('Please select an image file'); return }
+    if (!['image/jpeg', 'image/png'].includes(file.type)) { alert('Only JPG, JPEG, and PNG images are allowed'); return }
     if (file.size > 5 * 1024 * 1024) { alert('Image must be under 5MB'); return }
     setSelectedImage(file)
     setImagePreview(URL.createObjectURL(file))
@@ -553,7 +553,7 @@ export default function OrderDetailPage() {
             <Camera className="w-4 h-4 text-gray-400" />
             <h2 className="font-semibold text-gray-900">Upload Delivery Proof</h2>
           </div>
-          <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageSelect} className="hidden" id="delivery-proof-input" />
+          <input ref={fileInputRef} type="file" accept="image/jpeg,image/jpg,image/png" onChange={handleImageSelect} className="hidden" id="delivery-proof-input" />
           {!imagePreview ? (
             <label htmlFor="delivery-proof-input" className="flex flex-col items-center justify-center border-2 border-dashed border-gray-200 rounded-xl p-10 cursor-pointer hover:border-primary-400 hover:bg-primary-50/30 transition-all">
               <div className="w-12 h-12 bg-gray-100 rounded-xl flex items-center justify-center mb-3">

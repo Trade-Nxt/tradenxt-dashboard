@@ -410,7 +410,7 @@ export default function CreateProductPage() {
                     key={fileInputKey}
                     type="file"
                     id="images"
-                    accept="image/*"
+                    accept="image/jpeg,image/jpg,image/png"
                     multiple
                     onChange={handleImageSelect}
                     className="hidden"

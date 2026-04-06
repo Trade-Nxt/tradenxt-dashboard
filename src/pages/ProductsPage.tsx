@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Search, Edit, Trash2, Upload } from 'lucide-react'
+import { Plus, Search, Edit, Trash2, Upload, Layers } from 'lucide-react'
 import { toast } from 'sonner'
 import { productsApi } from '@/services/api'
 
@@ -77,6 +77,10 @@ export default function ProductsPage() {
           <button onClick={() => navigate('/products/upload')} className="btn-secondary flex items-center gap-2">
             <Upload className="h-4 w-4" />
             Bulk Upload
+          </button>
+          <button onClick={() => navigate('/combined-upload')} className="btn-secondary flex items-center gap-2">
+            <Layers className="h-4 w-4" />
+            Combined Bulk Upload
           </button>
           <button onClick={() => navigate('/products/create')} className="btn-primary flex items-center gap-2">
             <Plus className="h-4 w-4" />
