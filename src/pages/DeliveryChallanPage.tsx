@@ -96,9 +96,15 @@ export default function DeliveryChallanPage() {
             <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">Deliver To</p>
             <p className="font-bold text-gray-900">{d.gstTradeName || d.branchName}</p>
             {d.gstTradeName && d.gstTradeName !== d.branchName && <p className="text-xs text-gray-500">{d.branchName}</p>}
-            <p className="text-xs text-gray-700 mt-1">{d.addressLine1}</p>
-            {d.addressLine2 && <p className="text-xs text-gray-700">{d.addressLine2}</p>}
-            <p className="text-xs text-gray-700">{d.city} - {d.pincode}, {d.state}, {d.country}</p>
+            {d.addressLine1 ? (
+              <>
+                <p className="text-xs text-gray-700 mt-1">{d.addressLine1}</p>
+                {d.addressLine2 && <p className="text-xs text-gray-700">{d.addressLine2}</p>}
+                <p className="text-xs text-gray-700">{[d.city, d.pincode].filter(Boolean).join(' - ')}{d.state ? `, ${d.state}` : ''}{d.country ? `, ${d.country}` : ''}</p>
+              </>
+            ) : (
+              <p className="text-xs text-gray-400 italic mt-1">Address not available</p>
+            )}
             {d.gstin && <p className="text-xs text-gray-600 mt-1">GSTIN: <span className="font-semibold">{d.gstin}</span></p>}
             {challan.placeOfSupply && (
               <p className="text-xs text-gray-600 mt-2"><span className="font-semibold">Place Of Supply:</span> {challan.placeOfSupply}</p>
