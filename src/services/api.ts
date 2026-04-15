@@ -238,6 +238,83 @@ export const hsnApi = {
     api.patch<ApiResponse<any>>(`/hsn/${id}`, data),
 }
 
+export const vendorRateCardsApi = {
+  getAll: (params?: { vendorId?: string; productId?: string; isActive?: string; expired?: string; page?: number; limit?: number }) =>
+    api.get<any>('/vendor-rate-cards', { params }),
+
+  getById: (id: string) =>
+    api.get<any>(`/vendor-rate-cards/${id}`),
+
+  create: (data: any) =>
+    api.post<any>('/vendor-rate-cards', data),
+
+  update: (id: string, data: any) =>
+    api.put<any>(`/vendor-rate-cards/${id}`, data),
+
+  deactivate: (id: string) =>
+    api.patch<any>(`/vendor-rate-cards/${id}/deactivate`),
+
+  remove: (id: string) =>
+    api.delete<any>(`/vendor-rate-cards/${id}`),
+
+  bulkCreate: (entries: any[]) =>
+    api.post<any>('/vendor-rate-cards/bulk', { entries }),
+
+  priceLookup: (params: { vendorId: string; productId: string; city?: string; quantity?: number }) =>
+    api.get<any>('/vendor-rate-cards/price-lookup', { params }),
+
+  getStats: () =>
+    api.get<any>('/vendor-rate-cards/stats'),
+}
+
+export const vendorsApi = {
+  getAll: (params?: { page?: number; limit?: number; search?: string; status?: string }) =>
+    api.get<any>('/vendors', { params }),
+
+  getById: (id: string) =>
+    api.get<any>(`/vendors/${id}`),
+}
+
+export const vendorComparisonApi = {
+  compareForProduct: (params: { productId: string; city?: string; state?: string; pincode?: string; quantity?: number }) =>
+    api.get<any>('/vendor-comparison', { params }),
+
+  compareForOrder: (data: { items: Array<{ productId: string; quantity: number }>; city?: string; state?: string; pincode?: string }) =>
+    api.post<any>('/vendor-comparison/order', data),
+}
+
+export const vendorRateContractsApi = {
+  getAll: (params?: { vendorId?: string; status?: string; expiringSoon?: string; search?: string; page?: number; limit?: number }) =>
+    api.get<any>('/vendor-rate-contracts', { params }),
+
+  getById: (id: string) =>
+    api.get<any>(`/vendor-rate-contracts/${id}`),
+
+  create: (data: any) =>
+    api.post<any>('/vendor-rate-contracts', data),
+
+  update: (id: string, data: any) =>
+    api.put<any>(`/vendor-rate-contracts/${id}`, data),
+
+  approve: (id: string) =>
+    api.post<any>(`/vendor-rate-contracts/${id}/approve`),
+
+  terminate: (id: string, reason: string) =>
+    api.post<any>(`/vendor-rate-contracts/${id}/terminate`, { reason }),
+
+  revise: (id: string, data: any) =>
+    api.post<any>(`/vendor-rate-contracts/${id}/revise`, data),
+
+  remove: (id: string) =>
+    api.delete<any>(`/vendor-rate-contracts/${id}`),
+
+  getStats: () =>
+    api.get<any>('/vendor-rate-contracts/stats'),
+
+  priceLookup: (params: { vendorId: string; productId: string; city?: string }) =>
+    api.get<any>('/vendor-rate-contracts/price-lookup', { params }),
+}
+
 export const challansApi = {
   getAll: (params?: {
     page?: number; limit?: number; status?: string; challanType?: string;

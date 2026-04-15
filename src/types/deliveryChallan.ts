@@ -46,6 +46,8 @@ export interface DeliveryChallan {
   totalItemsCount: number;
   authorizedSignatory: string;
   status: 'generated' | 'cancelled';
+  qrCode?: string;
+  verificationUrl?: string;
   generatedBy: string;
   createdAt: string;
   branchId?: string;

@@ -24,6 +24,12 @@ import ReportsPage from './pages/ReportsPage'
 import HSNManagementPage from './pages/HSNManagementPage'
 import ChallansPage from './pages/ChallansPage'
 import DeliveryChallanPage from './pages/DeliveryChallanPage'
+import VendorRateCardsPage from './pages/VendorRateCardsPage'
+import CreateVendorRateCardPage from './pages/CreateVendorRateCardPage'
+import VendorRateContractsPage from './pages/VendorRateContractsPage'
+import CreateVendorRateContractPage from './pages/CreateVendorRateContractPage'
+import VendorRateContractDetailPage from './pages/VendorRateContractDetailPage'
+import VendorComparisonPage from './pages/VendorComparisonPage'
 
 function App() {
   const { isAuthenticated, user } = useAuthStore()
@@ -69,6 +75,15 @@ function App() {
               <Route path="/challans" element={<ChallansPage />} />
               <Route path="/challans/:id" element={<DeliveryChallanPage />} />
               <Route path="/orders/:orderId/challan" element={<DeliveryChallanPage />} />
+              <Route path="/vendor-rate-cards" element={<VendorRateCardsPage />} />
+              <Route path="/vendor-rate-cards/create" element={<CreateVendorRateCardPage />} />
+              <Route path="/vendor-rate-cards/edit/:id" element={<CreateVendorRateCardPage />} />
+              <Route path="/vendor-rate-contracts" element={<VendorRateContractsPage />} />
+              <Route path="/vendor-rate-contracts/create" element={<CreateVendorRateContractPage />} />
+              <Route path="/vendor-rate-contracts/edit/:id" element={<CreateVendorRateContractPage />} />
+              <Route path="/vendor-rate-contracts/revise/:id" element={<CreateVendorRateContractPage />} />
+              <Route path="/vendor-rate-contracts/:id" element={<VendorRateContractDetailPage />} />
+              <Route path="/vendor-comparison" element={<VendorComparisonPage />} />
             </Routes>
           </DashboardLayout>
         } />

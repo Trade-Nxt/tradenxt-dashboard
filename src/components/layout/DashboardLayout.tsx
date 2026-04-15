@@ -12,7 +12,10 @@ import {
   Menu,
   X,
   Hash,
-  Truck
+  Truck,
+  IndianRupee,
+  ScrollText,
+  GitCompare
 } from 'lucide-react'
 import { useState } from 'react'
 import { useAuthStore } from '@/stores/authStore'
@@ -32,6 +35,9 @@ const navigation = [
   { name: 'Challans', href: '/challans', icon: Truck },
   { name: 'Reports', href: '/reports', icon: BarChart3 },
   { name: 'HSN Codes', href: '/hsn', icon: Hash },
+  { name: 'Vendor Rate Cards', href: '/vendor-rate-cards', icon: IndianRupee },
+  { name: 'Rate Contracts', href: '/vendor-rate-contracts', icon: ScrollText },
+  { name: 'Vendor Compare', href: '/vendor-comparison', icon: GitCompare },
 ]
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
