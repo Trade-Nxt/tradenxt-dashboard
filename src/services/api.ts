@@ -273,6 +273,15 @@ export const vendorsApi = {
 
   getById: (id: string) =>
     api.get<any>(`/vendors/${id}`),
+
+  create: (data: any) =>
+    api.post<any>('/vendors', data),
+
+  update: (id: string, data: any) =>
+    api.put<any>(`/vendors/${id}`, data),
+
+  delete: (id: string) =>
+    api.delete<any>(`/vendors/${id}`),
 }
 
 export const vendorComparisonApi = {

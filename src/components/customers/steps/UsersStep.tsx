@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Plus, Trash2, User } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -21,44 +21,52 @@ interface UsersStepProps {
 }
 
 export default function UsersStep({ data, onUpdate }: UsersStepProps) {
-  const [users, setUsers] = useState([])
+  const [users, setUsers] = useState<any[]>([])
   const [showForm, setShowForm] = useState(false)
   const [editingIndex, setEditingIndex] = useState(-1)
+  const [formError, setFormError] = useState('')
+  const initialized = useRef(false)
 
+  // Load existing users only once on mount (edit mode)
   useEffect(() => {
-    if (data.users && data.users.length > 0) {
-      // Map existing users to the expected format
-      const mappedUsers = data.users.map(user => ({
-        _id: user._id,
-        firstName: user.firstName || user.name?.split(' ')[0] || '',
-        lastName: user.lastName || user.name?.split(' ').slice(1).join(' ') || '',
-        email: user.email,
-        password: '', // Don't show existing password
-        role: user.role,
-        locationAccess: user.locationAccess || user.branchIds?.map(id => ({ locationName: id, permissions: [] })) || []
-      }))
-      setUsers(mappedUsers)
+    if (!initialized.current && data.users && data.users.length > 0) {
+      initialized.current = true
+      const existing = data.users
+        .filter((u: any) => u._id)
+        .map((u: any) => ({
+          _id: u._id,
+          firstName: u.firstName || '',
+          lastName: u.lastName || '',
+          email: u.email,
+          password: '',
+          role: u.role,
+          locationAccess: u.locationAccess || []
+        }))
+      if (existing.length > 0) setUsers(existing)
     }
-  }, [data.users])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const { register, handleSubmit, formState: { errors }, reset, setValue, watch } = useForm<UserFormData>({
     resolver: zodResolver(userSchema),
-    defaultValues: {
-      role: 'branch_admin',
-      locationAccess: []
-    }
+    defaultValues: { role: 'branch_admin', locationAccess: [] }
   })
 
   const locations = data.locations || []
 
-  useEffect(() => {
-    onUpdate(users, 'users')
-  }, [users, onUpdate])
+  const updateUsers = (newUsers: any[]) => {
+    setUsers(newUsers)
+    onUpdate(newUsers, 'users')
+  }
 
   const handleAddUser = (formData: UserFormData) => {
+    if (!formData.password || formData.password.trim() === '') {
+      setFormError('Password is required')
+      return
+    }
+    setFormError('')
     const newUser = {
       ...formData,
-      locationAccess: formData.locationAccess.map(locationName => ({
+      locationAccess: (formData.locationAccess || []).map(locationName => ({
         locationName,
         permissions: formData.role === 'central_admin' ? ['view', 'order', 'approve'] : ['view', 'order']
       }))
@@ -67,13 +75,13 @@ export default function UsersStep({ data, onUpdate }: UsersStepProps) {
     if (editingIndex >= 0) {
       const updated = [...users]
       updated[editingIndex] = newUser
-      setUsers(updated)
+      updateUsers(updated)
       setEditingIndex(-1)
     } else {
-      setUsers([...users, newUser])
+      updateUsers([...users, newUser])
     }
 
-    reset()
+    reset({ role: 'branch_admin', locationAccess: [], firstName: '', lastName: '', email: '', password: '' })
     setShowForm(false)
   }
 
@@ -83,25 +91,24 @@ export default function UsersStep({ data, onUpdate }: UsersStepProps) {
       firstName: user.firstName,
       lastName: user.lastName,
       email: user.email,
-      password: user.password,
+      password: user.password || '',
       role: user.role,
-      locationAccess: user.locationAccess.map(la => la.locationName)
+      locationAccess: user.locationAccess.map((la: any) => la.locationName)
     })
     setEditingIndex(index)
     setShowForm(true)
   }
 
   const handleDelete = (index: number) => {
-    setUsers(users.filter((_, i) => i !== index))
+    updateUsers(users.filter((_, i) => i !== index))
   }
 
   const handleLocationChange = (locationName: string, checked: boolean) => {
     const currentAccess = watch('locationAccess') || []
-    if (checked) {
-      setValue('locationAccess', [...currentAccess, locationName])
-    } else {
-      setValue('locationAccess', currentAccess.filter(name => name !== locationName))
-    }
+    setValue('locationAccess', checked
+      ? [...currentAccess, locationName]
+      : currentAccess.filter(n => n !== locationName)
+    )
   }
 
   return (
@@ -111,7 +118,7 @@ export default function UsersStep({ data, onUpdate }: UsersStepProps) {
         <p className="text-gray-600 mb-6">Create user accounts for different locations and roles</p>
       </div>
 
-      {/* Existing Users */}
+      {/* User list */}
       {users.length > 0 && (
         <div className="space-y-4">
           {users.map((user, index) => (
@@ -126,21 +133,15 @@ export default function UsersStep({ data, onUpdate }: UsersStepProps) {
                     </span>
                   </div>
                   <p className="text-sm text-gray-600">{user.email}</p>
-                  <p className="text-sm text-gray-600 mt-1">
-                    Access: {user.locationAccess.map(la => la.locationName).join(', ')}
-                  </p>
+                  {user.locationAccess?.length > 0 && (
+                    <p className="text-sm text-gray-600 mt-1">
+                      Access: {user.locationAccess.map((la: any) => la.locationName).join(', ')}
+                    </p>
+                  )}
                 </div>
                 <div className="flex gap-2">
-                  <button
-                    onClick={() => handleEdit(index)}
-                    className="text-primary-600 hover:text-primary-800 text-sm"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    onClick={() => handleDelete(index)}
-                    className="text-red-600 hover:text-red-800"
-                  >
+                  <button onClick={() => handleEdit(index)} className="text-primary-600 hover:text-primary-800 text-sm">Edit</button>
+                  <button onClick={() => handleDelete(index)} className="text-red-600 hover:text-red-800">
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
@@ -150,7 +151,7 @@ export default function UsersStep({ data, onUpdate }: UsersStepProps) {
         </div>
       )}
 
-      {/* Add User Form */}
+      {/* Add/Edit form */}
       {showForm ? (
         <div className="border border-gray-200 rounded-lg p-6">
           <h3 className="text-lg font-medium text-gray-900 mb-4">
@@ -160,21 +161,12 @@ export default function UsersStep({ data, onUpdate }: UsersStepProps) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">First Name *</label>
-                <input
-                  {...register('firstName')}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                  placeholder="John"
-                />
+                <input {...register('firstName')} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500" placeholder="John" />
                 {errors.firstName && <p className="text-sm text-red-600 mt-1">{errors.firstName.message}</p>}
               </div>
-
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Last Name *</label>
-                <input
-                  {...register('lastName')}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                  placeholder="Doe"
-                />
+                <input {...register('lastName')} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500" placeholder="Doe" />
                 {errors.lastName && <p className="text-sm text-red-600 mt-1">{errors.lastName.message}</p>}
               </div>
             </div>
@@ -182,85 +174,54 @@ export default function UsersStep({ data, onUpdate }: UsersStepProps) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Email *</label>
-                <input
-                  {...register('email')}
-                  type="email"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                  placeholder="john@company.com"
-                />
+                <input {...register('email')} type="email" className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500" placeholder="john@company.com" />
                 {errors.email && <p className="text-sm text-red-600 mt-1">{errors.email.message}</p>}
               </div>
-
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Password *</label>
-                <input
-                  {...register('password')}
-                  type="password"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                  placeholder="Min 8 characters"
-                />
+                <input {...register('password')} type="password" className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500" placeholder="Min 8 characters" />
                 {errors.password && <p className="text-sm text-red-600 mt-1">{errors.password.message}</p>}
               </div>
             </div>
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Role *</label>
-              <select
-                {...register('role')}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-              >
-                <option value="central_admin">Central Admin - Full access, approve orders, all permissions</option>
-                <option value="branch_admin">Branch Admin - View and buy products, see invoices and status</option>
+              <select {...register('role')} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500">
+                <option value="central_admin">Central Admin — Full access, approve orders</option>
+                <option value="branch_admin">Branch Admin — View and buy products</option>
               </select>
-              {errors.role && <p className="text-sm text-red-600 mt-1">{errors.role.message}</p>}
             </div>
 
             {locations.length > 0 && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Location Access</label>
                 <div className="space-y-2">
-                  {locations.map((location, index) => (
-                    <label key={index} className="flex items-center">
-                      <input
-                        type="checkbox"
-                        onChange={(e) => handleLocationChange(location.name, e.target.checked)}
-                        className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                      />
-                      <span className="ml-2 text-sm text-gray-700">
-                        {location.name} ({location.type})
-                      </span>
+                  {locations.map((location: any, i: number) => (
+                    <label key={i} className="flex items-center">
+                      <input type="checkbox" onChange={e => handleLocationChange(location.name, e.target.checked)}
+                        className="rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
+                      <span className="ml-2 text-sm text-gray-700">{location.name} ({location.type})</span>
                     </label>
                   ))}
                 </div>
-                {errors.locationAccess && <p className="text-sm text-red-600 mt-1">{errors.locationAccess.message}</p>}
               </div>
             )}
 
+            {formError && <p className="text-sm text-red-600">{formError}</p>}
             <div className="flex gap-3">
               <button type="submit" className="btn-primary">
                 {editingIndex >= 0 ? 'Update User' : 'Add User'}
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowForm(false)
-                  setEditingIndex(-1)
-                  reset()
-                }}
-                className="btn-secondary"
-              >
+              <button type="button" onClick={() => { setShowForm(false); setEditingIndex(-1); reset() }} className="btn-secondary">
                 Cancel
               </button>
             </div>
           </form>
         </div>
       ) : (
-        <button
-          onClick={() => setShowForm(true)}
-          className="flex items-center gap-2 px-4 py-2 border-2 border-dashed border-gray-300 rounded-lg text-gray-600 hover:border-primary-300 hover:text-primary-600 transition-colors"
-        >
-          <Plus className="h-4 w-4" />
-          Add User
+        <button onClick={() => setShowForm(true)}
+          className="flex items-center gap-2 px-4 py-2 border-2 border-dashed border-gray-300 rounded-lg text-gray-600 hover:border-primary-300 hover:text-primary-600 transition-colors">
+          <Plus className="h-4 w-4" /> Add User
         </button>
       )}
     </div>

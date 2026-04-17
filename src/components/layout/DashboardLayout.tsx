@@ -16,7 +16,7 @@ import {
   IndianRupee,
   ScrollText,
   GitCompare,
-  FolderUp
+  Building2
 } from 'lucide-react'
 import { useState } from 'react'
 import { useAuthStore } from '@/stores/authStore'
@@ -29,6 +29,7 @@ interface DashboardLayoutProps {
 const navigation = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard },
   { name: 'Customers', href: '/customers', icon: Users },
+  { name: 'Vendors', href: '/vendors', icon: Building2 },
   { name: 'Categories', href: '/categories', icon: FolderTree },
   { name: 'Products', href: '/products', icon: Package },
   { name: 'Orders', href: '/orders', icon: ShoppingCart },
@@ -39,7 +40,6 @@ const navigation = [
   { name: 'Vendor Rate Cards', href: '/vendor-rate-cards', icon: IndianRupee },
   { name: 'Rate Contracts', href: '/vendor-rate-contracts', icon: ScrollText },
   { name: 'Vendor Compare', href: '/vendor-comparison', icon: GitCompare },
-  { name: 'Vendor Requests', href: '/vendor-requests', icon: FolderUp },
 ]
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {

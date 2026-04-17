@@ -107,6 +107,14 @@ export default function CreateCustomerPage() {
 
   const handleNext = () => {
     if (currentStep < steps.length) {
+      // Validate step 1 required fields before proceeding
+      if (currentStep === 1) {
+        const cd = customerData.companyDetails
+        if (!cd.companyName?.trim()) { alert('Company name is required'); return }
+        if (!cd.contactDetails?.email?.trim()) { alert('Company email is required'); return }
+        if (!cd.contactDetails?.phone?.trim()) { alert('Phone number is required'); return }
+        if (!cd.contactDetails?.primaryContact?.trim()) { alert('Primary contact name is required'); return }
+      }
       setCurrentStep(currentStep + 1)
     }
   }
