@@ -267,6 +267,20 @@ export const vendorRateCardsApi = {
     api.get<any>('/vendor-rate-cards/stats'),
 }
 
+export const vendorOnboardingApi = {
+  getAll: (params?: { status?: string; search?: string; page?: number; limit?: number }) =>
+    api.get<any>('/vendor-requests', { params }),
+
+  getById: (id: string) =>
+    api.get<any>(`/vendor-requests/${id}`),
+
+  updateStatus: (id: string, data: { status: string; rejectionReason?: string; notes?: string }) =>
+    api.patch<any>(`/vendor-requests/${id}/status`, data),
+
+  updateNotes: (id: string, notes: string) =>
+    api.patch<any>(`/vendor-requests/${id}/notes`, { notes }),
+}
+
 export const vendorsApi = {
   getAll: (params?: { page?: number; limit?: number; search?: string; status?: string }) =>
     api.get<any>('/vendors', { params }),
