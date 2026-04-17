@@ -17,7 +17,8 @@ import {
   ScrollText,
   GitCompare,
   Building2,
-  ClipboardList
+  ClipboardList,
+  Upload
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { cn } from '@/lib/utils'
@@ -40,7 +41,8 @@ const navigation = [
   { name: 'Vendor Rate Cards', href: '/vendor-rate-cards', icon: IndianRupee },
   { name: 'Rate Contracts', href: '/vendor-rate-contracts', icon: ScrollText },
   { name: 'Vendor Compare', href: '/vendor-comparison', icon: GitCompare },
-  { name: 'Vendor Requests', href: '/vendor-requests', icon: ClipboardList },
+  { name: 'Onboarding Requests', href: '/vendor-requests', icon: ClipboardList },
+  { name: 'Catalog Uploads', href: '/vendor-catalog-uploads', icon: Upload },
 ]
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
