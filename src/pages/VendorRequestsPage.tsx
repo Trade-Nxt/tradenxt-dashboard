@@ -1,186 +1,173 @@
 import { useState, useEffect, useCallback } from 'react'
-import { Search, Download, FileText, Calendar, Filter } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Search, Eye } from 'lucide-react'
 import { format } from 'date-fns'
-import { api } from '@/services/api'
+import { vendorOnboardingApi } from '@/services/api'
 
-interface VendorCatalogRequest {
-  _id: string
-  vendorId: { _id: string; companyName: string; vendorCode: string }
-  uploadedBy: { firstName: string; lastName: string; email: string }
-  fileName: string
-  fileUrl: string
-  fileSize: number
-  createdAt: string
+const TABS = [
+  { id: '', label: 'All' },
+  { id: 'pending', label: 'Pending' },
+  { id: 'under_review', label: 'Under Review' },
+  { id: 'approved', label: 'Approved' },
+  { id: 'rejected', label: 'Rejected' },
+]
+
+const STATUS_BADGE: Record<string, string> = {
+  pending:      'bg-yellow-100 text-yellow-800',
+  under_review: 'bg-blue-100 text-blue-800',
+  approved:     'bg-green-100 text-green-800',
+  rejected:     'bg-red-100 text-red-800',
 }
 
-interface Vendor {
-  _id: string
-  companyName: string
+const STATUS_LABEL: Record<string, string> = {
+  pending: 'Pending', under_review: 'Under Review', approved: 'Approved', rejected: 'Rejected',
 }
 
 export default function VendorRequestsPage() {
-  const [requests, setRequests] = useState<VendorCatalogRequest[]>([])
-  const [vendors, setVendors] = useState<Vendor[]>([])
+  const navigate = useNavigate()
+  const [requests, setRequests] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [activeTab, setActiveTab] = useState('')
   const [search, setSearch] = useState('')
-  const [vendorFilter, setVendorFilter] = useState('')
+  const [page, setPage] = useState(1)
+  const [total, setTotal] = useState(0)
+  const [pages, setPages] = useState(0)
+  const [statusCounts, setStatusCounts] = useState<Record<string, number>>({})
 
   const fetchRequests = useCallback(async () => {
     try {
       setLoading(true)
-      const params: any = {}
-      if (search) params.search = search
-      if (vendorFilter) params.vendorId = vendorFilter
-      const res = await api.get('/vendor-catalog-requests', { params })
+      const res = await vendorOnboardingApi.getAll({
+        status: activeTab || undefined,
+        search: search || undefined,
+        page,
+        limit: 10,
+      })
       setRequests(res.data.data || [])
+      setTotal(res.data.pagination?.total || 0)
+      setPages(res.data.pagination?.pages || 0)
+      setStatusCounts(res.data.statusCounts || {})
     } catch {
       setRequests([])
     } finally {
       setLoading(false)
     }
-  }, [search, vendorFilter])
+  }, [activeTab, search, page])
 
-  const fetchVendors = useCallback(async () => {
-    try {
-      const res = await api.get('/vendors', { params: { limit: 100 } })
-      setVendors(res.data.data || [])
-    } catch {
-      setVendors([])
-    }
-  }, [])
-
-  useEffect(() => { fetchVendors() }, [fetchVendors])
   useEffect(() => { fetchRequests() }, [fetchRequests])
 
-  const handleDownload = async (req: VendorCatalogRequest) => {
-    try {
-      const res = await api.get(`/vendor-catalog-requests/${req._id}/download`)
-      const { url, fileName } = res.data.data
-      const link = document.createElement('a')
-      link.href = url
-      link.download = fileName
-      link.target = '_blank'
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-    } catch {
-      // fallback
-      window.open(req.fileUrl, '_blank')
-    }
-  }
-
-  const formatSize = (bytes: number) => {
-    if (!bytes) return ''
-    if (bytes < 1024) return bytes + ' B'
-    if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB'
-    return (bytes / 1048576).toFixed(1) + ' MB'
+  const handleTabChange = (tab: string) => {
+    setActiveTab(tab)
+    setPage(1)
   }
 
   return (
-    <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-          <FileText className="h-7 w-7" />
-          Vendor Requests
-        </h1>
-        <p className="text-gray-600 mt-1">Product catalog files uploaded by vendors</p>
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900">Onboarding Requests</h1>
+        <p className="text-gray-600">Review and action vendor self-onboarding requests</p>
       </div>
 
-      {/* Filters */}
-      <div className="bg-white rounded-lg shadow mb-6 p-4">
-        <div className="flex flex-col sm:flex-row gap-4">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 h-5 w-5" />
-            <input
-              type="text"
-              placeholder="Search by file name or vendor..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-            />
-          </div>
-          <div className="relative">
-            <Filter className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 h-4 w-4" />
-            <select
-              value={vendorFilter}
-              onChange={(e) => setVendorFilter(e.target.value)}
-              className="pl-9 pr-8 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent appearance-none bg-white"
+      {/* Tabs */}
+      <div className="border-b border-gray-200">
+        <nav className="flex -mb-px overflow-x-auto gap-1">
+          {TABS.map(tab => (
+            <button
+              key={tab.id}
+              onClick={() => handleTabChange(tab.id)}
+              className={`px-4 py-2.5 text-sm font-medium border-b-2 whitespace-nowrap transition-colors ${
+                activeTab === tab.id
+                  ? 'border-primary-500 text-primary-600'
+                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+              }`}
             >
-              <option value="">All Vendors</option>
-              {vendors.map((v) => (
-                <option key={v._id} value={v._id}>{v.companyName}</option>
-              ))}
-            </select>
-          </div>
+              {tab.label}
+              {statusCounts[tab.id || 'all'] !== undefined && (
+                <span className={`ml-2 px-2 py-0.5 rounded-full text-xs ${
+                  activeTab === tab.id ? 'bg-primary-100 text-primary-700' : 'bg-gray-100 text-gray-600'
+                }`}>
+                  {statusCounts[tab.id || 'all']}
+                </span>
+              )}
+            </button>
+          ))}
+        </nav>
+      </div>
+
+      {/* Search */}
+      <div className="card p-4">
+        <div className="relative max-w-md">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+          <input
+            type="text"
+            placeholder="Search by company name or email..."
+            value={search}
+            onChange={e => { setSearch(e.target.value); setPage(1); }}
+            className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-sm"
+          />
         </div>
       </div>
 
       {/* Table */}
-      {loading ? (
-        <div className="text-center py-12">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500" />
-          <p className="mt-2 text-gray-600">Loading...</p>
-        </div>
-      ) : requests.length === 0 ? (
-        <div className="bg-white rounded-lg shadow p-12 text-center">
-          <FileText className="mx-auto text-gray-400 h-12 w-12 mb-4" />
-          <h3 className="text-lg font-medium text-gray-900 mb-2">No vendor requests found</h3>
-          <p className="text-gray-600">Vendor catalog uploads will appear here.</p>
-        </div>
-      ) : (
-        <div className="bg-white rounded-lg shadow overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">File Name</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Vendor</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Uploaded By</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Size</th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {requests.map((req) => (
-                  <tr key={req._id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-2">
-                        <FileText className="h-5 w-5 text-gray-400" />
-                        <span className="text-sm font-medium text-gray-900">{req.fileName}</span>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 text-sm text-gray-700">
-                      {req.vendorId?.companyName || 'N/A'}
-                    </td>
-                    <td className="px-6 py-4 text-sm text-gray-700">
-                      {req.uploadedBy ? `${req.uploadedBy.firstName} ${req.uploadedBy.lastName}` : 'N/A'}
-                    </td>
-                    <td className="px-6 py-4 text-sm text-gray-500">
-                      <span className="flex items-center gap-1">
-                        <Calendar className="h-4 w-4" />
-                        {format(new Date(req.createdAt), 'MMM dd, yyyy hh:mm a')}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-sm text-gray-500">
-                      {formatSize(req.fileSize)}
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <button
-                        onClick={() => handleDownload(req)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-primary-100 text-primary-800 rounded-lg hover:bg-primary-200 text-sm font-medium transition-colors"
-                      >
-                        <Download className="h-4 w-4" />
-                        Download
-                      </button>
-                    </td>
-                  </tr>
+      <div className="card">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-200">
+            <thead className="bg-gray-50">
+              <tr>
+                {['Request Code','Company Name','Contact','Phone','Categories','Submitted On','Status','Actions'].map(h => (
+                  <th key={h} className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{h}</th>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {loading ? (
+                <tr><td colSpan={8} className="px-4 py-8 text-center">
+                  <div className="flex justify-center"><div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-600" /></div>
+                </td></tr>
+              ) : requests.length === 0 ? (
+                <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-500">No requests found</td></tr>
+              ) : requests.map(req => (
+                <tr key={req._id} className="hover:bg-gray-50">
+                  <td className="px-4 py-3 text-sm font-mono font-medium text-gray-900">{req.requestCode}</td>
+                  <td className="px-4 py-3 text-sm font-medium text-gray-900">{req.companyName}</td>
+                  <td className="px-4 py-3 text-sm text-gray-600">{req.email}</td>
+                  <td className="px-4 py-3 text-sm text-gray-600">{req.phone}</td>
+                  <td className="px-4 py-3 text-sm text-gray-600">{req.categoriesCount}</td>
+                  <td className="px-4 py-3 text-sm text-gray-500">{format(new Date(req.submittedAt), 'MMM dd, yyyy')}</td>
+                  <td className="px-4 py-3">
+                    <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${STATUS_BADGE[req.status] || 'bg-gray-100 text-gray-800'}`}>
+                      {STATUS_LABEL[req.status] || req.status}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3">
+                    <button
+                      onClick={() => navigate(`/vendor-requests/${req._id}`)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 bg-primary-100 text-primary-800 rounded-lg hover:bg-primary-200 text-xs font-medium transition-colors"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      Review
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      )}
+
+        {pages > 1 && (
+          <div className="px-4 py-3 border-t border-gray-200 flex items-center justify-between">
+            <p className="text-sm text-gray-700">
+              Showing {((page - 1) * 10) + 1}–{Math.min(page * 10, total)} of {total}
+            </p>
+            <div className="flex gap-2">
+              <button onClick={() => setPage(p => p - 1)} disabled={page === 1}
+                className="btn-secondary disabled:opacity-50 disabled:cursor-not-allowed text-sm">Previous</button>
+              <button onClick={() => setPage(p => p + 1)} disabled={page === pages}
+                className="btn-secondary disabled:opacity-50 disabled:cursor-not-allowed text-sm">Next</button>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

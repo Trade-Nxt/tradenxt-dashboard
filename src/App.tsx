@@ -32,6 +32,8 @@ import VendorRateContractDetailPage from './pages/VendorRateContractDetailPage'
 import VendorComparisonPage from './pages/VendorComparisonPage'
 import VendorsListPage from './pages/VendorsListPage'
 import CreateVendorPage from './pages/CreateVendorPage'
+import VendorRequestsPage from './pages/VendorRequestsPage'
+import VendorRequestDetailPage from './pages/VendorRequestDetailPage'
 
 function App() {
   const { isAuthenticated, user } = useAuthStore()
@@ -89,6 +91,8 @@ function App() {
               <Route path="/vendors" element={<VendorsListPage />} />
               <Route path="/vendors/create" element={<CreateVendorPage />} />
               <Route path="/vendors/edit/:id" element={<CreateVendorPage />} />
+              <Route path="/vendor-requests" element={<VendorRequestsPage />} />
+              <Route path="/vendor-requests/:id" element={<VendorRequestDetailPage />} />
             </Routes>
           </DashboardLayout>
         } />
