@@ -30,6 +30,7 @@ import VendorRateContractsPage from './pages/VendorRateContractsPage'
 import CreateVendorRateContractPage from './pages/CreateVendorRateContractPage'
 import VendorRateContractDetailPage from './pages/VendorRateContractDetailPage'
 import VendorComparisonPage from './pages/VendorComparisonPage'
+import VendorRequestsPage from './pages/VendorRequestsPage'
 
 function App() {
   const { isAuthenticated, user } = useAuthStore()
@@ -84,6 +85,7 @@ function App() {
               <Route path="/vendor-rate-contracts/revise/:id" element={<CreateVendorRateContractPage />} />
               <Route path="/vendor-rate-contracts/:id" element={<VendorRateContractDetailPage />} />
               <Route path="/vendor-comparison" element={<VendorComparisonPage />} />
+              <Route path="/vendor-requests" element={<VendorRequestsPage />} />
             </Routes>
           </DashboardLayout>
         } />
