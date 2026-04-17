@@ -22,8 +22,8 @@ export default function VendorsListPage() {
       setVendors(data.data || [])
       setTotal(data.pagination?.total || 0)
       setPages(data.pagination?.pages || 0)
-    } catch (error) {
-      console.error('Failed to fetch vendors:', error)
+    } catch (error: any) {
+      toast.error(error.response?.data?.error || 'Failed to fetch vendors')
     } finally {
       setLoading(false)
     }
