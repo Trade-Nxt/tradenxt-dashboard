@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard, Users, FolderTree, Package, ShoppingCart, FileText,
   BarChart3, LogOut, Menu, X, Hash, Truck, IndianRupee, ScrollText,
-  GitCompare, Building2, UserPlus
+  GitCompare, Building2, UserPlus, FolderUp
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { cn } from '@/lib/utils'
@@ -16,7 +16,8 @@ const navigation = [
   { name: 'Dashboard',            href: '/',                    icon: LayoutDashboard },
   { name: 'Customers',            href: '/customers',           icon: Users },
   { name: 'Vendors',              href: '/vendors',             icon: Building2 },
-  { name: 'Onboarding Requests',  href: '/vendor-requests',     icon: UserPlus, badge: true },
+  { name: 'Onboarding Requests',  href: '/vendor-requests',       icon: UserPlus, badge: true },
+  { name: 'Catalog Uploads',      href: '/vendor-catalog-uploads', icon: FolderUp },
   { name: 'Categories',           href: '/categories',          icon: FolderTree },
   { name: 'Products',             href: '/products',            icon: Package },
   { name: 'Orders',               href: '/orders',              icon: ShoppingCart },
