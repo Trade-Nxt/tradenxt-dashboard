@@ -48,8 +48,8 @@ export default function InvoicesPage() {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Invoices</h1>
-          <p className="text-gray-600">Manage customer invoices and payments</p>
+          <h1 className="text-2xl font-bold text-gray-900">Inbound Invoices</h1>
+          <p className="text-gray-600">Manage inbound invoices and payments</p>
         </div>
         <button className="btn-secondary flex items-center gap-2">
           <Download className="h-4 w-4" />
