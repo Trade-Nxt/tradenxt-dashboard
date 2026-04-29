@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Printer, FileText } from 'lucide-react'
 import { challansApi } from '@/services/api'
 import { DeliveryChallan } from '@/types/deliveryChallan'
+import procuraiLogo from '@/assets/procurai-logo.png'
 
 export default function DeliveryChallanPage() {
   const { id, orderId } = useParams<{ id?: string; orderId?: string }>()
@@ -70,8 +71,7 @@ export default function DeliveryChallanPage() {
         {/* Header */}
         <div className="flex items-start justify-between px-8 pt-8 pb-5 border-b-2 border-gray-800">
           <div>
-            <p className="text-lg font-bold text-gray-900">ProcurAI Technologies</p>
-            <p className="text-xs text-gray-500">Enterprise Procurement Platform</p>
+            <img src={procuraiLogo} alt="ProcurAI" className="h-10 w-auto object-contain" />
           </div>
           <div className="text-right">
             <p className="text-2xl font-bold text-gray-800 tracking-wide">Delivery Challan</p>

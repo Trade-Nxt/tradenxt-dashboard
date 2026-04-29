@@ -34,7 +34,7 @@ const navigation = [
   { name: 'Categories', href: '/categories', icon: FolderTree },
   { name: 'Products', href: '/products', icon: Package },
   { name: 'Orders', href: '/orders', icon: ShoppingCart },
-  { name: 'Invoices', href: '/invoices', icon: FileText },
+  { name: 'Inbound Invoices', href: '/invoices', icon: FileText },
   { name: 'Challans', href: '/challans', icon: Truck },
   { name: 'Reports', href: '/reports', icon: BarChart3 },
   { name: 'HSN Codes', href: '/hsn', icon: Hash },

@@ -282,7 +282,7 @@ export default function OrderDetailPage() {
             )}
             {canGenerateInvoice && (
               <button onClick={() => setShowInvoiceModal(true)} className="btn-primary flex items-center gap-2 text-sm">
-                <FileText className="w-4 h-4" /> Generate Invoice
+                <FileText className="w-4 h-4" /> Outbound Invoice
               </button>
             )}
             {invoice && (
@@ -813,7 +813,7 @@ export default function OrderDetailPage() {
             <div className="w-12 h-12 bg-primary-50 rounded-2xl flex items-center justify-center mb-4">
               <FileText className="w-6 h-6 text-primary-600" />
             </div>
-            <h3 className="text-lg font-bold text-gray-900 mb-4">Generate Invoice</h3>
+            <h3 className="text-lg font-bold text-gray-900 mb-4">Outbound Invoice</h3>
             <div className="space-y-4 mb-6">
               <div>
                 <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Payment Terms</label>

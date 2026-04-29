@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Download, CheckCircle, FileText } from 'lucide-react';
 import { invoiceService } from '@/services/invoiceService';
 import { formatCurrency } from '@/lib/utils';
+import procuraiLogo from '@/assets/procurai-logo.png';
 
 export default function InvoiceDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -52,7 +53,7 @@ export default function InvoiceDetailPage() {
   if (!invoice) return (
     <div className="text-center py-20">
       <p className="text-gray-500">Invoice not found</p>
-      <button onClick={() => navigate('/invoices')} className="btn-primary mt-4">Back to Invoices</button>
+      <button onClick={() => navigate('/invoices')} className="btn-primary mt-4">Back to Inbound Invoices</button>
     </div>
   );
 
@@ -77,13 +78,15 @@ export default function InvoiceDetailPage() {
   return (
     <div className="space-y-6">
       <button onClick={() => navigate('/invoices')} className="flex items-center gap-2 text-gray-600 hover:text-gray-900">
-        <ArrowLeft className="h-4 w-4" /> Back to Invoices
+        <ArrowLeft className="h-4 w-4" /> Back to Inbound Invoices
       </button>
 
       <div className="card p-8">
         {/* Header */}
         <div className="flex justify-between items-start mb-8 pb-6 border-b border-gray-200">
           <div>
+            {/* ProcurAI Logo */}
+            <img src={procuraiLogo} alt="ProcurAI" className="h-10 w-auto object-contain mb-3" />
             <div className="flex items-center gap-3 mb-1">
               <h1 className="text-3xl font-bold text-gray-900">{invoice.invoiceNumber}</h1>
               {isCombined && (
