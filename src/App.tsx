@@ -35,6 +35,8 @@ import CreateVendorPage from './pages/CreateVendorPage'
 import VendorRequestsPage from './pages/VendorRequestsPage'
 import VendorRequestDetailPage from './pages/VendorRequestDetailPage'
 import VendorCatalogUploadsPage from './pages/VendorCatalogUploadsPage'
+import ClientRateCardsPage from './pages/ClientRateCardsPage'
+import CreateClientRateCardPage from './pages/CreateClientRateCardPage'
 
 function App() {
   const { isAuthenticated, user } = useAuthStore()
@@ -95,6 +97,9 @@ function App() {
               <Route path="/vendor-requests" element={<VendorRequestsPage />} />
               <Route path="/vendor-requests/:id" element={<VendorRequestDetailPage />} />
               <Route path="/vendor-catalog-uploads" element={<VendorCatalogUploadsPage />} />
+              <Route path="/client-rate-cards" element={<ClientRateCardsPage />} />
+              <Route path="/client-rate-cards/create" element={<CreateClientRateCardPage />} />
+              <Route path="/client-rate-cards/edit/:id" element={<CreateClientRateCardPage />} />
             </Routes>
           </DashboardLayout>
         } />

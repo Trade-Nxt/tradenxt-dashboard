@@ -338,6 +338,35 @@ export const vendorRateContractsApi = {
     api.get<any>('/vendor-rate-contracts/price-lookup', { params }),
 }
 
+export const clientRateCardsApi = {
+  getAll: (params?: { customerId?: string; productId?: string; isActive?: string; expired?: string; page?: number; limit?: number }) =>
+    api.get<any>('/client-rate-cards', { params }),
+
+  getById: (id: string) =>
+    api.get<any>(`/client-rate-cards/${id}`),
+
+  create: (data: any) =>
+    api.post<any>('/client-rate-cards', data),
+
+  update: (id: string, data: any) =>
+    api.put<any>(`/client-rate-cards/${id}`, data),
+
+  deactivate: (id: string) =>
+    api.patch<any>(`/client-rate-cards/${id}/deactivate`),
+
+  remove: (id: string) =>
+    api.delete<any>(`/client-rate-cards/${id}`),
+
+  bulkCreate: (entries: any[]) =>
+    api.post<any>('/client-rate-cards/bulk', { entries }),
+
+  priceLookup: (params: { customerId: string; productId: string; branchId?: string; quantity?: number }) =>
+    api.get<any>('/client-rate-cards/price-lookup', { params }),
+
+  getStats: () =>
+    api.get<any>('/client-rate-cards/stats'),
+}
+
 export const challansApi = {
   getAll: (params?: {
     page?: number; limit?: number; status?: string; challanType?: string;
