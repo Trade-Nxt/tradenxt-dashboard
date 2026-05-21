@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Search, Edit, Trash2, Package, Users } from 'lucide-react'
+import { Plus, Search, Edit, Trash2, Package, Users, ToggleLeft, ToggleRight } from 'lucide-react'
 import { customersApi } from '@/services/api'
 import { Customer } from '@/types'
 import { formatDate } from '@/lib/utils'
@@ -57,6 +57,16 @@ export default function CustomersPage() {
       fetchCustomers()
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Failed to delete customer')
+    }
+  }
+
+  const handleToggleBYV = async (customerId: string, current: boolean) => {
+    try {
+      await customersApi.toggleBYV(customerId, !current)
+      toast.success(`BYV ${!current ? 'enabled' : 'disabled'} for this customer`)
+      fetchCustomers()
+    } catch (error: any) {
+      toast.error(error.response?.data?.error || 'Failed to update BYV setting')
     }
   }
 
@@ -118,6 +128,9 @@ export default function CustomersPage() {
                   Status
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  BYV
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Created
                 </th>
                 <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -128,7 +141,7 @@ export default function CustomersPage() {
             <tbody className="bg-white divide-y divide-gray-200">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-4 text-center">
+                  <td colSpan={7} className="px-6 py-4 text-center">
                     <div className="flex justify-center">
                       <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-600"></div>
                     </div>
@@ -136,7 +149,7 @@ export default function CustomersPage() {
                 </tr>
               ) : customers.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-4 text-center text-gray-500">
+                  <td colSpan={7} className="px-6 py-4 text-center text-gray-500">
                     No customers found
                   </td>
                 </tr>
@@ -168,6 +181,17 @@ export default function CustomersPage() {
                       }`}>
                         {customer.isActive ? 'Active' : 'Inactive'}
                       </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <button
+                        onClick={() => handleToggleBYV(customer._id, !!(customer as any).settings?.byvEnabled)}
+                        title={`BYV is ${(customer as any).settings?.byvEnabled ? 'ON' : 'OFF'} — click to toggle`}
+                        className="flex items-center gap-1.5 text-xs font-medium"
+                      >
+                        {(customer as any).settings?.byvEnabled
+                          ? <><ToggleRight className="h-5 w-5 text-green-600" /><span className="text-green-700">ON</span></>
+                          : <><ToggleLeft className="h-5 w-5 text-gray-400" /><span className="text-gray-500">OFF</span></>}
+                      </button>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {formatDate(customer.createdAt)}

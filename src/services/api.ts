@@ -74,6 +74,9 @@ export const customersApi = {
   
   delete: (id: string) =>
     api.delete<ApiResponse<void>>(`/customers/${id}`),
+
+  toggleBYV: (id: string, byvEnabled: boolean) =>
+    api.patch<ApiResponse<{ byvEnabled: boolean }>>(`/customers/${id}/byv`, { byvEnabled }),
 }
 
 export const usersApi = {
@@ -282,7 +285,7 @@ export const vendorOnboardingApi = {
 }
 
 export const vendorsApi = {
-  getAll: (params?: { page?: number; limit?: number; search?: string; status?: string }) =>
+  getAll: (params?: { page?: number; limit?: number; search?: string; status?: string; ownerType?: string }) =>
     api.get<any>('/vendors', { params }),
 
   getById: (id: string) =>

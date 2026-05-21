@@ -10,6 +10,7 @@ export default function VendorsListPage() {
   const [vendors, setVendors] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
+  const [ownerFilter, setOwnerFilter] = useState<'all' | 'tradenxt' | 'client'>('all')
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
   const [pages, setPages] = useState(0)
@@ -17,7 +18,7 @@ export default function VendorsListPage() {
   const fetchVendors = async () => {
     try {
       setLoading(true)
-      const response = await vendorsApi.getAll({ page, limit: 10, search: search || undefined })
+      const response = await vendorsApi.getAll({ page, limit: 10, search: search || undefined, ownerType: ownerFilter === 'all' ? undefined : ownerFilter })
       const data = response.data
       setVendors(data.data || [])
       setTotal(data.pagination?.total || 0)
@@ -32,7 +33,7 @@ export default function VendorsListPage() {
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
 
-  useEffect(() => { fetchVendors() }, [page, search])
+  useEffect(() => { fetchVendors() }, [page, search, ownerFilter])
 
   const handleDelete = async () => {
     if (!deleteId) return
@@ -81,7 +82,7 @@ export default function VendorsListPage() {
         </button>
       </div>
 
-      {/* Search */}
+      {/* Search + Filter */}
       <div className="card p-4">
         <form onSubmit={handleSearch} className="flex gap-4">
           <div className="flex-1">
@@ -96,6 +97,15 @@ export default function VendorsListPage() {
               />
             </div>
           </div>
+          <select
+            value={ownerFilter}
+            onChange={e => { setOwnerFilter(e.target.value as any); setPage(1); }}
+            className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500"
+          >
+            <option value="all">All Vendors</option>
+            <option value="tradenxt">TradeNXT-Managed</option>
+            <option value="client">Client-Owned (BYV)</option>
+          </select>
           <button type="submit" className="btn-primary">Search</button>
         </form>
       </div>
@@ -131,7 +141,14 @@ export default function VendorsListPage() {
                 vendors.map(vendor => (
                   <tr key={vendor._id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                      {vendor.vendorCode}
+                      <div className="flex items-center gap-2">
+                        {vendor.vendorCode}
+                        {vendor.ownerType === 'client' && (
+                          <span className="inline-flex px-2 py-0.5 text-xs font-semibold rounded-full bg-purple-100 text-purple-800">
+                            Client-Owned
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="text-sm font-medium text-gray-900">{vendor.companyName}</div>
@@ -151,20 +168,27 @@ export default function VendorsListPage() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                       <div className="flex justify-end gap-2">
-                        <button
-                          onClick={() => navigate(`/vendors/edit/${vendor._id}`)}
-                          className="text-primary-600 hover:text-primary-900"
-                          title="Edit Vendor"
-                        >
-                          <Edit className="h-4 w-4" />
-                        </button>
-                        <button
-                          onClick={() => setDeleteId(vendor._id)}
-                          className="text-red-600 hover:text-red-900"
-                          title="Delete Vendor"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                        {vendor.ownerType !== 'client' && (
+                          <>
+                            <button
+                              onClick={() => navigate(`/vendors/edit/${vendor._id}`)}
+                              className="text-primary-600 hover:text-primary-900"
+                              title="Edit Vendor"
+                            >
+                              <Edit className="h-4 w-4" />
+                            </button>
+                            <button
+                              onClick={() => setDeleteId(vendor._id)}
+                              className="text-red-600 hover:text-red-900"
+                              title="Delete Vendor"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </>
+                        )}
+                        {vendor.ownerType === 'client' && (
+                          <span className="text-xs text-gray-400 italic">Read-only</span>
+                        )}
                       </div>
                     </td>
                   </tr>
