@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { vendorRateCardsApi, vendorsApi, productsApi } from '@/services/api'
+import { vendorRateCardsApi, vendorsApi, productsApi, customersApi } from '@/services/api'
 
 interface CityPrice { city: string; state: string; price: number | '' }
 interface BulkSlab { minQty: number | ''; maxQty: number | '' | null; price: number | '' }
@@ -14,11 +14,13 @@ export default function CreateVendorRateCardPage() {
 
   const [vendors, setVendors] = useState<any[]>([])
   const [products, setProducts] = useState<any[]>([])
+  const [customers, setCustomers] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
 
   const [form, setForm] = useState({
     vendorId: '',
+    customerId: '',
     productId: '',
     basePrice: '' as number | '',
     unit: 'pcs',
@@ -37,6 +39,7 @@ export default function CreateVendorRateCardPage() {
   useEffect(() => {
     vendorsApi.getAll({ limit: 200, status: 'active' }).then(res => setVendors(res.data?.data || []))
     productsApi.getAll({ limit: 500 }).then(res => setProducts(res.data?.products || []))
+    customersApi.getAll({ limit: 200 }).then(res => setCustomers(res.data?.customers || []))
   }, [])
 
   useEffect(() => {
@@ -47,6 +50,7 @@ export default function CreateVendorRateCardPage() {
         if (rc) {
           setForm({
             vendorId: rc.vendorId?._id || '',
+            customerId: rc.customerId?._id || '',
             productId: rc.productId?._id || '',
             basePrice: rc.basePrice,
             unit: rc.unit,
@@ -67,7 +71,7 @@ export default function CreateVendorRateCardPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!form.vendorId || !form.productId || !form.basePrice || !form.validTo) {
+    if (!form.vendorId || !form.customerId || !form.productId || !form.basePrice || !form.validTo) {
       toast.error('Please fill all required fields')
       return
     }
@@ -139,8 +143,8 @@ export default function CreateVendorRateCardPage() {
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Vendor & Product */}
         <div className="card p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">Vendor & Product</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <h2 className="text-lg font-semibold text-gray-900 mb-4">Vendor, Client & Product</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Vendor *</label>
               <select
@@ -152,6 +156,19 @@ export default function CreateVendorRateCardPage() {
               >
                 <option value="">Select Vendor</option>
                 {vendors.map(v => <option key={v._id} value={v._id}>{v.companyName} ({v.vendorCode})</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Client *</label>
+              <select
+                value={form.customerId}
+                onChange={e => setForm({ ...form, customerId: e.target.value })}
+                disabled={isEdit}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 disabled:bg-gray-100"
+                required
+              >
+                <option value="">Select Client</option>
+                {customers.filter(c => c.customerType === 'main_admin').map(c => <option key={c._id} value={c._id}>{c.companyName} ({c.customerCode})</option>)}
               </select>
             </div>
             <div>
@@ -172,7 +189,7 @@ export default function CreateVendorRateCardPage() {
 
         {/* Pricing */}
         <div className="card p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">Pricing</h2>
+          <h2 className="text-lg font-semibold text-gray-900 mb-4">Specifications</h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Base Price (₹) *</label>
