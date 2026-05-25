@@ -16,6 +16,11 @@ export default function CustomersPage() {
   const [pages, setPages] = useState(0)
   const [deleteCustomerId, setDeleteCustomerId] = useState<string | null>(null)
 
+  // Multi-select state
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [bulkDeleteConfirm, setBulkDeleteConfirm] = useState(false)
+  const [bulkDeleting, setBulkDeleting] = useState(false)
+
   const fetchCustomers = async () => {
     try {
       setLoading(true)
@@ -27,11 +32,12 @@ export default function CustomersPage() {
       
       console.log('API Response:', response.data)
       
-      // Backend returns { customers, pagination } directly
       const data = response.data
       setCustomers(data.customers || [])
       setTotal(data.pagination?.total || 0)
       setPages(data.pagination?.pages || 0)
+      // Clear selection when data reloads
+      setSelectedIds(new Set())
     } catch (error) {
       console.error('Failed to fetch customers:', error)
     } finally {
@@ -70,7 +76,67 @@ export default function CustomersPage() {
     }
   }
 
+  // ── Selection helpers ──────────────────────────────────────────────────
+  const allOnPageSelected = customers.length > 0 && customers.every(c => selectedIds.has(c._id))
+  const someOnPageSelected = customers.some(c => selectedIds.has(c._id))
 
+  const toggleSelectAll = () => {
+    if (allOnPageSelected) {
+      // Deselect all on this page
+      setSelectedIds(prev => {
+        const next = new Set(prev)
+        customers.forEach(c => next.delete(c._id))
+        return next
+      })
+    } else {
+      // Select all on this page
+      setSelectedIds(prev => {
+        const next = new Set(prev)
+        customers.forEach(c => next.add(c._id))
+        return next
+      })
+    }
+  }
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
+
+  const clearSelection = () => setSelectedIds(new Set())
+
+  // ── Bulk delete ────────────────────────────────────────────────────────
+  const handleBulkDelete = async () => {
+    setBulkDeleting(true)
+    const ids = Array.from(selectedIds)
+    let successCount = 0
+    let failCount = 0
+
+    await Promise.allSettled(
+      ids.map(async (id) => {
+        try {
+          await customersApi.delete(id)
+          successCount++
+        } catch {
+          failCount++
+        }
+      })
+    )
+
+    setBulkDeleting(false)
+    setBulkDeleteConfirm(false)
+    clearSelection()
+
+    if (successCount > 0) toast.success(`${successCount} customer${successCount > 1 ? 's' : ''} deleted successfully`)
+    if (failCount > 0) toast.error(`${failCount} customer${failCount > 1 ? 's' : ''} could not be deleted`)
+
+    fetchCustomers()
+  }
+
+  const colSpanCount = 8 // checkbox + 7 original columns
 
   return (
     <div className="space-y-6">
@@ -79,14 +145,44 @@ export default function CustomersPage() {
           <h1 className="text-2xl font-bold text-gray-900">Customers</h1>
           <p className="text-gray-600">Manage customer accounts and information</p>
         </div>
-        <button 
-          onClick={() => navigate('/customers/create')}
-          className="btn-primary flex items-center gap-2"
-        >
-          <Plus className="h-4 w-4" />
-          Add Customer
-        </button>
+        <div className="flex items-center gap-3">
+          <button 
+            onClick={() => navigate('/customers/create')}
+            className="btn-primary flex items-center gap-2"
+          >
+            <Plus className="h-4 w-4" />
+            Add Customer
+          </button>
+          <button
+            onClick={() => navigate('/customers/bulk-upload')}
+            className="btn-secondary flex items-center gap-2"
+          >
+            Bulk Upload
+          </button>
+        </div>
       </div>
+
+      {/* Bulk action bar — only visible when items are selected */}
+      {selectedIds.size > 0 && (
+        <div className="flex items-center gap-4 px-4 py-3 bg-red-50 border border-red-200 rounded-lg">
+          <span className="text-sm font-semibold text-red-700">
+            {selectedIds.size} customer{selectedIds.size > 1 ? 's' : ''} selected
+          </span>
+          <button
+            onClick={() => setBulkDeleteConfirm(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-sm font-semibold rounded-lg transition-colors"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Delete Selected
+          </button>
+          <button
+            onClick={clearSelection}
+            className="text-sm text-red-600 hover:text-red-800 font-medium"
+          >
+            Clear selection
+          </button>
+        </div>
+      )}
 
       {/* Search */}
       <div className="card p-4">
@@ -115,6 +211,17 @@ export default function CustomersPage() {
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
+                {/* Select-all checkbox */}
+                <th className="px-4 py-3 w-10">
+                  <input
+                    type="checkbox"
+                    checked={allOnPageSelected}
+                    ref={el => { if (el) el.indeterminate = someOnPageSelected && !allOnPageSelected }}
+                    onChange={toggleSelectAll}
+                    className="rounded border-gray-300 text-primary-600 focus:ring-primary-500 cursor-pointer"
+                    title="Select all on this page"
+                  />
+                </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Customer
                 </th>
@@ -141,7 +248,7 @@ export default function CustomersPage() {
             <tbody className="bg-white divide-y divide-gray-200">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-4 text-center">
+                  <td colSpan={colSpanCount} className="px-6 py-4 text-center">
                     <div className="flex justify-center">
                       <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-600"></div>
                     </div>
@@ -149,87 +256,102 @@ export default function CustomersPage() {
                 </tr>
               ) : customers.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-4 text-center text-gray-500">
+                  <td colSpan={colSpanCount} className="px-6 py-4 text-center text-gray-500">
                     No customers found
                   </td>
                 </tr>
               ) : (
-                customers.map((customer) => (
-                  <tr key={customer._id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div>
-                        <div className="text-sm font-medium text-gray-900">
-                          {customer.companyName || customer.name}
+                customers.map((customer) => {
+                  const isSelected = selectedIds.has(customer._id)
+                  return (
+                    <tr
+                      key={customer._id}
+                      className={`hover:bg-gray-50 ${isSelected ? 'bg-red-50' : ''}`}
+                    >
+                      {/* Row checkbox */}
+                      <td className="px-4 py-4 w-10">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleSelectOne(customer._id)}
+                          className="rounded border-gray-300 text-primary-600 focus:ring-primary-500 cursor-pointer"
+                        />
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div>
+                          <div className="text-sm font-medium text-gray-900">
+                            {customer.companyName || customer.name}
+                          </div>
+                          <div className="text-sm text-gray-500">
+                            {customer.addresses?.billing?.city || customer.address?.city}, {customer.addresses?.billing?.state || customer.address?.state}
+                          </div>
                         </div>
-                        <div className="text-sm text-gray-500">
-                          {customer.addresses?.billing?.city || customer.address?.city}, {customer.addresses?.billing?.state || customer.address?.state}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm text-gray-900">{customer.contactDetails?.email || customer.email}</div>
+                        <div className="text-sm text-gray-500">{customer.contactDetails?.phone || customer.phone}</div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        {customer.gstNumber}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
+                          customer.isActive 
+                            ? 'bg-green-100 text-green-800' 
+                            : 'bg-red-100 text-red-800'
+                        }`}>
+                          {customer.isActive ? 'Active' : 'Inactive'}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <button
+                          onClick={() => handleToggleBYV(customer._id, !!(customer as any).settings?.byvEnabled)}
+                          title={`BYV is ${(customer as any).settings?.byvEnabled ? 'ON' : 'OFF'} — click to toggle`}
+                          className="flex items-center gap-1.5 text-xs font-medium"
+                        >
+                          {(customer as any).settings?.byvEnabled
+                            ? <><ToggleRight className="h-5 w-5 text-green-600" /><span className="text-green-700">ON</span></>
+                            : <><ToggleLeft className="h-5 w-5 text-gray-400" /><span className="text-gray-500">OFF</span></>}
+                        </button>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {formatDate(customer.createdAt)}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        <div className="flex justify-end gap-2">
+                          <button 
+                            onClick={() => navigate(`/customers/${customer._id}/users`)}
+                            className="text-purple-600 hover:text-purple-900"
+                            title="Manage Users"
+                          >
+                            <Users className="h-4 w-4" />
+                          </button>
+                          <button 
+                            onClick={() => navigate(`/customers/${customer._id}/catalog`)}
+                            className="text-blue-600 hover:text-blue-900"
+                            title="Manage Catalog"
+                          >
+                            <Package className="h-4 w-4" />
+                          </button>
+                          <button 
+                            onClick={() => navigate(`/customers/edit/${customer._id}`)}
+                            className="text-primary-600 hover:text-primary-900"
+                            title="Edit Customer"
+                          >
+                            <Edit className="h-4 w-4" />
+                          </button>
+                          <button 
+                            onClick={() => setDeleteCustomerId(customer._id)}
+                            className="text-red-600 hover:text-red-900"
+                            title="Delete Customer"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
                         </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm text-gray-900">{customer.contactDetails?.email || customer.email}</div>
-                      <div className="text-sm text-gray-500">{customer.contactDetails?.phone || customer.phone}</div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {customer.gstNumber}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                        customer.isActive 
-                          ? 'bg-green-100 text-green-800' 
-                          : 'bg-red-100 text-red-800'
-                      }`}>
-                        {customer.isActive ? 'Active' : 'Inactive'}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <button
-                        onClick={() => handleToggleBYV(customer._id, !!(customer as any).settings?.byvEnabled)}
-                        title={`BYV is ${(customer as any).settings?.byvEnabled ? 'ON' : 'OFF'} — click to toggle`}
-                        className="flex items-center gap-1.5 text-xs font-medium"
-                      >
-                        {(customer as any).settings?.byvEnabled
-                          ? <><ToggleRight className="h-5 w-5 text-green-600" /><span className="text-green-700">ON</span></>
-                          : <><ToggleLeft className="h-5 w-5 text-gray-400" /><span className="text-gray-500">OFF</span></>}
-                      </button>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {formatDate(customer.createdAt)}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                      <div className="flex justify-end gap-2">
-                        <button 
-                          onClick={() => navigate(`/customers/${customer._id}/users`)}
-                          className="text-purple-600 hover:text-purple-900"
-                          title="Manage Users"
-                        >
-                          <Users className="h-4 w-4" />
-                        </button>
-                        <button 
-                          onClick={() => navigate(`/customers/${customer._id}/catalog`)}
-                          className="text-blue-600 hover:text-blue-900"
-                          title="Manage Catalog"
-                        >
-                          <Package className="h-4 w-4" />
-                        </button>
-                        <button 
-                          onClick={() => navigate(`/customers/edit/${customer._id}`)}
-                          className="text-primary-600 hover:text-primary-900"
-                          title="Edit Customer"
-                        >
-                          <Edit className="h-4 w-4" />
-                        </button>
-                        <button 
-                          onClick={() => setDeleteCustomerId(customer._id)}
-                          className="text-red-600 hover:text-red-900"
-                          title="Delete Customer"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                      </td>
+                    </tr>
+                  )
+                })
               )}
             </tbody>
           </table>
@@ -261,7 +383,7 @@ export default function CustomersPage() {
         )}
       </div>
 
-      {/* Delete Confirmation Modal */}
+      {/* Single Delete Confirmation Modal */}
       {deleteCustomerId && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
@@ -281,6 +403,44 @@ export default function CustomersPage() {
                 className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg flex-1"
               >
                 Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Delete Confirmation Modal */}
+      {bulkDeleteConfirm && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md">
+            <h2 className="text-xl font-bold mb-4 text-gray-900">Delete {selectedIds.size} Customers</h2>
+            <p className="text-gray-600 mb-2">
+              You are about to permanently delete <strong>{selectedIds.size} customer{selectedIds.size > 1 ? 's' : ''}</strong>.
+            </p>
+            <p className="text-red-600 text-sm mb-6">
+              This will also delete all associated users. This action cannot be undone.
+            </p>
+            <div className="flex gap-4">
+              <button
+                onClick={() => setBulkDeleteConfirm(false)}
+                disabled={bulkDeleting}
+                className="btn-secondary flex-1 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleBulkDelete}
+                disabled={bulkDeleting}
+                className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg flex-1 disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {bulkDeleting ? (
+                  <>
+                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" />
+                    Deleting...
+                  </>
+                ) : (
+                  `Delete ${selectedIds.size} Customer${selectedIds.size > 1 ? 's' : ''}`
+                )}
               </button>
             </div>
           </div>

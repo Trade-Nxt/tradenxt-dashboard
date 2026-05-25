@@ -6,6 +6,7 @@ import DashboardLayout from './components/layout/DashboardLayout'
 import DashboardPage from './pages/DashboardPage'
 import CustomersPage from './pages/CustomersPage'
 import CreateCustomerPage from './pages/CreateCustomerPage'
+import BulkUploadPage from './pages/BulkUploadPage'
 import CustomerUsersPage from './pages/CustomerUsersPage'
 import CategoriesPage from './pages/CategoriesPage'
 import CreateCategoryPage from './pages/CreateCategoryPage'
@@ -60,6 +61,7 @@ function App() {
               <Route path="/" element={<DashboardPage />} />
               <Route path="/customers" element={<CustomersPage />} />
               <Route path="/customers/create" element={<CreateCustomerPage />} />
+              <Route path="/customers/bulk-upload" element={<BulkUploadPage />} />
               <Route path="/customers/edit/:id" element={<CreateCustomerPage />} />
               <Route path="/customers/:customerId/users" element={<CustomerUsersPage />} />
               <Route path="/categories" element={<CategoriesPage />} />
