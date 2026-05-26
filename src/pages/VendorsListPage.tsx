@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Search, Edit, Trash2 } from 'lucide-react'
+import { Plus, Search, Edit, Trash2, KeyRound } from 'lucide-react'
 import { toast } from 'sonner'
 import { vendorsApi } from '@/services/api'
 import { formatDate } from '@/lib/utils'
@@ -15,14 +15,25 @@ export default function VendorsListPage() {
   const [total, setTotal] = useState(0)
   const [pages, setPages] = useState(0)
 
+  const [vendorCredStatus, setVendorCredStatus] = useState<Record<string, boolean>>({})
+
   const fetchVendors = async () => {
     try {
       setLoading(true)
       const response = await vendorsApi.getAll({ page, limit: 10, search: search || undefined, ownerType: ownerFilter === 'all' ? undefined : ownerFilter })
       const data = response.data
-      setVendors(data.data || [])
+      const list = data.data || []
+      setVendors(list)
       setTotal(data.pagination?.total || 0)
       setPages(data.pagination?.pages || 0)
+      // Fetch credential status for all vendors in parallel
+      const credResults = await Promise.allSettled(list.map((v: any) => vendorsApi.getCredentials(v._id)))
+      const statusMap: Record<string, boolean> = {}
+      credResults.forEach((r, i) => {
+        if (r.status === 'fulfilled') statusMap[list[i]._id] = r.value.data.data?.passwordPending ?? true
+        else statusMap[list[i]._id] = true
+      })
+      setVendorCredStatus(statusMap)
     } catch (error: any) {
       toast.error(error.response?.data?.error || 'Failed to fetch vendors')
     } finally {
@@ -32,7 +43,6 @@ export default function VendorsListPage() {
 
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
-
   useEffect(() => { fetchVendors() }, [page, search, ownerFilter])
 
   const handleDelete = async () => {
@@ -153,6 +163,11 @@ export default function VendorsListPage() {
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="text-sm font-medium text-gray-900">{vendor.companyName}</div>
                       <div className="text-sm text-gray-500">{vendor.address?.city}, {vendor.address?.state}</div>
+                      {vendorCredStatus[vendor._id] && (
+                        <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 text-xs font-medium rounded-full bg-amber-100 text-amber-800">
+                          Credential creation pending
+                        </span>
+                      )}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="text-sm text-gray-900">{vendor.contactPerson?.name}</div>
@@ -176,6 +191,13 @@ export default function VendorsListPage() {
                               title="Edit Vendor"
                             >
                               <Edit className="h-4 w-4" />
+                            </button>
+                            <button
+                              onClick={() => navigate(`/vendors/${vendor._id}/credentials`)}
+                              className="text-amber-600 hover:text-amber-900"
+                              title="Vendor Configurations"
+                            >
+                              <KeyRound className="h-4 w-4" />
                             </button>
                             <button
                               onClick={() => setDeleteId(vendor._id)}

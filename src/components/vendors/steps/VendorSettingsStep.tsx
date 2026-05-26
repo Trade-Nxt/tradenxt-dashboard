@@ -8,14 +8,6 @@ const schema = z.object({
   creditDays: z.number(),
   isActive: z.boolean(),
   portalAccess: z.boolean(),
-  password: z.string().optional(),
-  confirmPassword: z.string().optional(),
-}).refine(d => !d.portalAccess || (d.password && d.password.length >= 6), {
-  message: 'Password must be at least 6 characters',
-  path: ['password'],
-}).refine(d => !d.portalAccess || d.password === d.confirmPassword, {
-  message: 'Passwords do not match',
-  path: ['confirmPassword'],
 })
 
 type FormData = z.infer<typeof schema>
@@ -32,7 +24,7 @@ interface Props {
 }
 
 export default function VendorSettingsStep({ data, onUpdate }: Props) {
-  const { register, watch, setValue, formState: { errors } } = useForm<FormData>({
+  const { register, watch, setValue } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: {
       paymentTerms: 'net_30',
@@ -44,10 +36,8 @@ export default function VendorSettingsStep({ data, onUpdate }: Props) {
   })
 
   const preferredDays: string[] = data.settings?.preferredDeliveryDays || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
-
   const watchedData = watch()
 
-  // Auto-set creditDays when paymentTerms changes
   useEffect(() => {
     const days = PAYMENT_TERMS_DAYS[watchedData.paymentTerms] ?? 30
     setValue('creditDays', days)
@@ -60,21 +50,17 @@ export default function VendorSettingsStep({ data, onUpdate }: Props) {
       preferredDeliveryDays: preferredDays,
       isActive: watchedData.isActive,
       portalAccess: watchedData.portalAccess,
-      password: watchedData.portalAccess ? watchedData.password : undefined,
     }, 'settings')
-  }, [watchedData.paymentTerms, watchedData.creditDays, watchedData.isActive, watchedData.portalAccess, watchedData.password, watchedData.confirmPassword])
+  }, [watchedData.paymentTerms, watchedData.creditDays, watchedData.isActive, watchedData.portalAccess])
 
   const handleDayToggle = (day: string, checked: boolean) => {
-    const updated = checked
-      ? [...preferredDays, day]
-      : preferredDays.filter(d => d !== day)
+    const updated = checked ? [...preferredDays, day] : preferredDays.filter(d => d !== day)
     onUpdate({
       paymentTerms: watchedData.paymentTerms,
       creditDays: watchedData.creditDays,
       preferredDeliveryDays: updated,
       isActive: watchedData.isActive,
       portalAccess: watchedData.portalAccess,
-      password: watchedData.portalAccess ? watchedData.password : undefined,
     }, 'settings')
   }
 
@@ -145,7 +131,7 @@ export default function VendorSettingsStep({ data, onUpdate }: Props) {
           <label className="flex items-center justify-between">
             <div>
               <span className="text-sm font-medium text-gray-700">Portal Access</span>
-              <p className="text-xs text-gray-500">Enable vendor portal login with email &amp; password</p>
+              <p className="text-xs text-gray-500">Enable vendor portal login via username &amp; password</p>
             </div>
             <input
               {...register('portalAccess')}
@@ -154,43 +140,11 @@ export default function VendorSettingsStep({ data, onUpdate }: Props) {
             />
           </label>
         </div>
-
-        {/* Password fields — only when portal access is ON */}
-        {watchedData.portalAccess && (
-          <div className="border border-primary-200 bg-primary-50 rounded-lg p-5 space-y-4">
-            <div>
-              <h3 className="text-sm font-semibold text-gray-900 mb-1">Vendor Portal Login Credentials</h3>
-              <p className="text-xs text-gray-500">The vendor will use the email from Step 1 and this password to log in to the Vendor Portal.</p>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Password *</label>
-                <input
-                  {...register('password')}
-                  type="password"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                  placeholder="Min 6 characters"
-                />
-                {errors.password && <p className="text-sm text-red-600 mt-1">{errors.password.message}</p>}
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Confirm Password *</label>
-                <input
-                  {...register('confirmPassword')}
-                  type="password"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                  placeholder="Re-enter password"
-                />
-                {errors.confirmPassword && <p className="text-sm text-red-600 mt-1">{errors.confirmPassword.message}</p>}
-              </div>
-            </div>
-          </div>
-        )}
       </div>
 
-      <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-        <p className="text-sm text-yellow-800">
-          <strong>Note:</strong> If portal access is enabled, a vendor user account will be created with the email from Step 1 and the password you set here. The vendor can then log in to the Vendor Portal directly.
+      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+        <p className="text-sm text-blue-800">
+          <strong>Note:</strong> A vendor username will be auto-generated on creation. You can set the password from <strong>Vendor Configurations</strong> after the vendor is created. Passwords cannot be changed for 90 days once set.
         </p>
       </div>
     </div>

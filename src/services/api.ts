@@ -308,6 +308,15 @@ export const vendorsApi = {
 
   delete: (id: string) =>
     api.delete<any>(`/vendors/${id}`),
+
+  getCredentials: (id: string) =>
+    api.get<any>(`/vendors/${id}/credentials`),
+
+  setPassword: (id: string, password: string) =>
+    api.post<any>(`/vendors/${id}/set-password`, { password }),
+
+  unlockAccount: (id: string) =>
+    api.post<any>(`/vendors/${id}/unlock`),
 }
 
 export const vendorComparisonApi = {

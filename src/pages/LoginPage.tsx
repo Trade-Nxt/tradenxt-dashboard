@@ -3,7 +3,6 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/authStore'
 import { Eye, EyeOff } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -28,13 +27,15 @@ export default function LoginPage() {
     resolver: zodResolver(loginSchema),
   })
 
+  const [loginError, setLoginError] = useState('')
+
   const onSubmit = async (data: LoginForm) => {
+    setLoginError('')
     try {
       await login(data)
-      toast.success('Login successful')
       navigate('/orders')
     } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Login failed')
+      setLoginError(error.response?.data?.message || 'Login failed')
     }
   }
 
@@ -94,6 +95,10 @@ export default function LoginPage() {
               )}
             </div>
           </div>
+
+          {loginError && (
+            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">{loginError}</div>
+          )}
 
           <div>
             <button

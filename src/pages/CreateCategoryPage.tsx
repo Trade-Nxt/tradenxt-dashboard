@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
-import { toast } from 'sonner'
+import { useNotification } from '@/hooks/useNotification'
 import { categoriesApi } from '@/services/api'
 
 export default function CreateCategoryPage() {
@@ -9,6 +9,7 @@ export default function CreateCategoryPage() {
   const { id } = useParams()
   const isEdit = !!id
 
+  const { notify, NotificationBanner } = useNotification()
   const [loading, setLoading] = useState(false)
   const [level1Options, setLevel1Options] = useState<string[]>([])
   const [level2Options, setLevel2Options] = useState<string[]>([])
@@ -65,7 +66,7 @@ export default function CreateCategoryPage() {
         isActive: cat.isActive
       })
     } catch (error) {
-      toast.error('Failed to load category')
+      notify.error('Failed to load category')
     }
   }
 
@@ -73,12 +74,12 @@ export default function CreateCategoryPage() {
     e.preventDefault()
     
     if (!/^[A-Z]{2}-\d{4}$/.test(formData.categoryId)) {
-      toast.error('Category ID must be in format XX-XXXX (e.g., OS-0001)')
+      notify.error('Category ID must be in format XX-XXXX (e.g., OS-0001)')
       return
     }
     
     if (!/^\d{8}$/.test(formData.hsnCode)) {
-      toast.error('HSN Code must be 8 digits')
+      notify.error('HSN Code must be 8 digits')
       return
     }
 
@@ -86,14 +87,14 @@ export default function CreateCategoryPage() {
       setLoading(true)
       if (isEdit) {
         await categoriesApi.update(id!, formData)
-        toast.success('Category updated successfully')
+        notify.success('Category updated successfully')
       } else {
         await categoriesApi.create(formData)
-        toast.success('Category created successfully')
+        notify.success('Category created successfully')
       }
       navigate('/categories')
     } catch (error: any) {
-      toast.error(error.response?.data?.error || 'Failed to save category')
+      notify.error(error.response?.data?.error || 'Failed to save category')
     } finally {
       setLoading(false)
     }
@@ -101,6 +102,7 @@ export default function CreateCategoryPage() {
 
   return (
     <div className="max-w-2xl mx-auto py-6 px-4">
+      {NotificationBanner}
       <button
         onClick={() => navigate('/categories')}
         className="flex items-center text-gray-600 hover:text-gray-900 mb-4"

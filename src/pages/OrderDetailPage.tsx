@@ -8,6 +8,7 @@ import {
 import { ordersApi, hsnApi } from '@/services/api'
 import { invoiceService } from '@/services/invoiceService'
 import { formatCurrency, formatDateTime } from '@/lib/utils'
+import { useNotification } from '@/hooks/useNotification'
 
 const STATUS_STEPS = ['pending', 'approved', 'pending_quote_approval', 'processing', 'shipped', 'delivered']
 
@@ -25,6 +26,7 @@ const STATUS_CONFIG: Record<string, { label: string; classes: string; icon: any;
 }
 
 export default function OrderDetailPage() {
+  const { notify, NotificationBanner } = useNotification()
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const [order, setOrder] = useState<any>(null)
@@ -86,8 +88,7 @@ export default function OrderDetailPage() {
       const { challansApi } = await import('@/services/api')
       const res = await challansApi.generate(id!)
       setChallan(res.data.data)
-      const { toast } = await import('sonner')
-      toast.success(`Delivery Challan ${res.data.data.challanNumber} generated successfully.`)
+      notify.success(`Delivery Challan ${res.data.data.challanNumber} generated successfully.`)
     } catch (err: any) {
       alert(err.response?.data?.message || 'Failed to generate challan')
     } finally {
@@ -171,11 +172,8 @@ export default function OrderDetailPage() {
     try {
       const res = await ordersApi.updateStatus(id!, newStatus, `Status changed to ${newStatus}`)
       if (newStatus === 'shipped' && res.data.deliveryChallanNumber) {
-        const { toast } = await import('sonner')
         await checkChallan()
-        toast.success(`Order marked as shipped. Delivery Challan ${res.data.deliveryChallanNumber} has been generated.`, {
-          duration: 6000
-        })
+        notify.success(`Order marked as shipped. Delivery Challan ${res.data.deliveryChallanNumber} has been generated.`)
       }
       await fetchOrder()
       await checkChallan()
@@ -247,6 +245,7 @@ export default function OrderDetailPage() {
 
   return (
     <div className="space-y-6">
+      {NotificationBanner}
 
       {/* ── BREADCRUMB + HEADER ── */}
       <div>

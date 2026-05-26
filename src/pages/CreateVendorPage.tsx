@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
-import { toast } from 'sonner'
+import { useNotification } from '@/hooks/useNotification'
 import { vendorsApi } from '@/services/api'
 import VendorCompanyDetailsStep from '@/components/vendors/steps/VendorCompanyDetailsStep'
 import VendorBankDetailsStep from '@/components/vendors/steps/VendorBankDetailsStep'
@@ -55,12 +55,14 @@ const steps = [
 ]
 
 export default function CreateVendorPage() {
+  const { notify, NotificationBanner } = useNotification()
   const navigate = useNavigate()
   const { id } = useParams()
   const isEditMode = !!id
   const [currentStep, setCurrentStep] = useState(1)
   const [isLoading, setIsLoading] = useState(false)
   const [isLoadingData, setIsLoadingData] = useState(isEditMode)
+  const [stepError, setStepError] = useState('')
   const [vendorData, setVendorData] = useState<VendorData>({
     companyDetails: {},
     bankDetails: {},
@@ -71,9 +73,7 @@ export default function CreateVendorPage() {
   })
 
   useEffect(() => {
-    if (isEditMode && id) {
-      fetchVendorData(id)
-    }
+    if (isEditMode && id) fetchVendorData(id)
   }, [isEditMode, id])
 
   const fetchVendorData = async (vendorId: string) => {
@@ -81,7 +81,6 @@ export default function CreateVendorPage() {
       setIsLoadingData(true)
       const response = await vendorsApi.getById(vendorId)
       const v = response.data.data || response.data
-
       setVendorData({
         companyDetails: {
           companyName: v.companyName || '',
@@ -133,8 +132,7 @@ export default function CreateVendorPage() {
         }
       })
     } catch (error) {
-      console.error('Failed to fetch vendor:', error)
-      toast.error('Failed to load vendor data')
+      notify.error('Failed to load vendor data')
       navigate('/vendors')
     } finally {
       setIsLoadingData(false)
@@ -146,43 +144,34 @@ export default function CreateVendorPage() {
   }
 
   const handleNext = () => {
+    setStepError('')
     if (currentStep < steps.length) {
-      // Step 1 validation
       if (currentStep === 1) {
         const cd = vendorData.companyDetails
-        if (!cd.companyName?.trim()) { alert('Company name is required'); return }
-        if (!cd.contactDetails?.email?.trim()) { alert('Email is required'); return }
-        if (!cd.contactDetails?.phone?.trim()) { alert('Phone is required'); return }
-        if (!cd.contactDetails?.primaryContact?.trim()) { alert('Primary contact is required'); return }
+        if (!cd.companyName?.trim()) { setStepError('Company name is required'); return }
+        if (!cd.contactDetails?.email?.trim()) { setStepError('Email is required'); return }
+        if (!cd.contactDetails?.phone?.trim()) { setStepError('Phone is required'); return }
+        if (!cd.contactDetails?.primaryContact?.trim()) { setStepError('Primary contact is required'); return }
       }
-      // Step 2 validation
       if (currentStep === 2) {
         const bd = vendorData.bankDetails
-        if (!bd.accountHolderName?.trim()) { alert('Account holder name is required'); return }
-        if (!bd.bankName?.trim()) { alert('Bank name is required'); return }
-        if (!bd.accountNumber?.trim()) { alert('Account number is required'); return }
-        if (!bd.ifscCode?.trim() || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(bd.ifscCode)) { alert('Valid IFSC code is required'); return }
+        if (!bd.accountHolderName?.trim()) { setStepError('Account holder name is required'); return }
+        if (!bd.bankName?.trim()) { setStepError('Bank name is required'); return }
+        if (!bd.accountNumber?.trim()) { setStepError('Account number is required'); return }
+        if (!bd.ifscCode?.trim() || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(bd.ifscCode)) { setStepError('Valid IFSC code is required'); return }
       }
       setCurrentStep(currentStep + 1)
     }
   }
 
   const handlePrevious = () => {
+    setStepError('')
     if (currentStep > 1) setCurrentStep(currentStep - 1)
   }
 
   const handleSubmit = async () => {
-    // Validate password if portal access is enabled
-    if (vendorData.settings.portalAccess) {
-      if (!vendorData.settings.password || vendorData.settings.password.length < 6) {
-        toast.error('Please set a password (min 6 characters) for vendor portal access')
-        return
-      }
-    }
-
     try {
       setIsLoading(true)
-
       const payload = {
         companyName: vendorData.companyDetails.companyName,
         gstNumber: vendorData.companyDetails.gstNumber,
@@ -191,29 +180,21 @@ export default function CreateVendorPage() {
         bankDetails: vendorData.bankDetails,
         addresses: vendorData.addresses,
         categories: vendorData.categories,
-        settings: {
-          ...vendorData.settings,
-          password: vendorData.settings.portalAccess ? vendorData.settings.password : undefined,
-        },
+        settings: vendorData.settings,
       }
-
       if (isEditMode && id) {
         await vendorsApi.update(id, payload)
-        toast.success('Vendor updated successfully!')
+        notify.success('Vendor updated successfully!')
       } else {
-        const res = await vendorsApi.create(payload)
-        if (res.data?.data?.userCreationError) {
-          toast.warning(res.data.data.userCreationError, { duration: 8000 })
-        } else {
-          const msg = vendorData.settings.portalAccess
-            ? 'Vendor onboarded successfully! Portal credentials set.'
-            : 'Vendor created successfully!'
-          toast.success(msg)
-        }
+        await vendorsApi.create(payload)
+        const msg = vendorData.settings.portalAccess
+          ? 'Vendor onboarded! Set credentials from Vendor Configurations.'
+          : 'Vendor created successfully!'
+        notify.success(msg)
       }
       navigate('/vendors')
     } catch (error: any) {
-      toast.error(error.response?.data?.error || error.response?.data?.message || `Failed to ${isEditMode ? 'update' : 'create'} vendor`)
+      notify.error(error.response?.data?.error || error.response?.data?.message || `Failed to ${isEditMode ? 'update' : 'create'} vendor`)
     } finally {
       setIsLoading(false)
     }
@@ -223,8 +204,8 @@ export default function CreateVendorPage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
+      {NotificationBanner}
       <div className="max-w-6xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
-        {/* Header */}
         <div className="mb-8">
           <button onClick={() => navigate('/vendors')} className="flex items-center text-gray-600 hover:text-gray-900 mb-4">
             <ArrowLeft className="h-4 w-4 mr-2" />
@@ -235,7 +216,6 @@ export default function CreateVendorPage() {
           </h1>
         </div>
 
-        {/* Progress Steps */}
         <div className="mb-8">
           <div className="flex items-center justify-between">
             {steps.map((step, index) => (
@@ -247,28 +227,25 @@ export default function CreateVendorPage() {
                     ? 'bg-primary-500 border-primary-500 text-white'
                     : 'bg-white border-gray-300 text-gray-500'
                 }`}>
-                  {currentStep > step.id ? (
-                    <Check className="h-4 w-4" />
-                  ) : (
-                    <span className="text-sm font-medium">{step.id}</span>
-                  )}
+                  {currentStep > step.id ? <Check className="h-4 w-4" /> : <span className="text-sm font-medium">{step.id}</span>}
                 </div>
-                <span className={`ml-2 text-sm font-medium ${
-                  currentStep >= step.id ? 'text-gray-900' : 'text-gray-500'
-                }`}>
+                <span className={`ml-2 text-sm font-medium ${currentStep >= step.id ? 'text-gray-900' : 'text-gray-500'}`}>
                   {step.name}
                 </span>
                 {index < steps.length - 1 && (
-                  <div className={`w-12 h-0.5 mx-4 ${
-                    currentStep > step.id ? 'bg-green-500' : 'bg-gray-300'
-                  }`} />
+                  <div className={`w-12 h-0.5 mx-4 ${currentStep > step.id ? 'bg-green-500' : 'bg-gray-300'}`} />
                 )}
               </div>
             ))}
           </div>
         </div>
 
-        {/* Step Content */}
+        {stepError && (
+          <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+            {stepError}
+          </div>
+        )}
+
         <div className="card p-8 mb-6 min-h-[600px]">
           {isLoadingData ? (
             <div className="flex items-center justify-center h-64">
@@ -279,28 +256,17 @@ export default function CreateVendorPage() {
           )}
         </div>
 
-        {/* Navigation */}
         <div className="flex justify-between">
-          <button
-            onClick={handlePrevious}
-            disabled={currentStep === 1}
-            className="btn-secondary disabled:opacity-50 disabled:cursor-not-allowed"
-          >
+          <button onClick={handlePrevious} disabled={currentStep === 1} className="btn-secondary disabled:opacity-50 disabled:cursor-not-allowed">
             Previous
           </button>
-
           {currentStep === steps.length ? (
-            <button
-              onClick={handleSubmit}
-              disabled={isLoading}
-              className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
-            >
+            <button onClick={handleSubmit} disabled={isLoading} className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed">
               {isLoading ? 'Saving...' : (isEditMode ? 'Update Vendor' : 'Onboard Vendor')}
             </button>
           ) : (
             <button onClick={handleNext} className="btn-primary flex items-center">
-              Next
-              <ArrowRight className="h-4 w-4 ml-2" />
+              Next <ArrowRight className="h-4 w-4 ml-2" />
             </button>
           )}
         </div>

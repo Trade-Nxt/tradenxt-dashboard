@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Plus, Edit, Trash2, XCircle, IndianRupee, Package, Building2, TrendingUp } from 'lucide-react'
-import { toast } from 'sonner'
+import { useNotification } from '@/hooks/useNotification'
 import { clientRateCardsApi, customersApi } from '@/services/api'
 
 interface RateCard {
@@ -33,6 +33,7 @@ export default function ClientRateCardsPage() {
   const [searchParams] = useSearchParams()
   const preselectedCustomer = searchParams.get('customerId') || ''
 
+  const { notify, NotificationBanner } = useNotification()
   const [rateCards, setRateCards] = useState<RateCard[]>([])
   const [customers, setCustomers] = useState<any[]>([])
   const [stats, setStats] = useState<Stats | null>(null)
@@ -70,7 +71,7 @@ export default function ClientRateCardsPage() {
       setTotal(res.data?.pagination?.total || 0)
       setPages(res.data?.pagination?.pages || 0)
     } catch {
-      toast.error('Failed to load rate cards')
+      notify.error('Failed to load rate cards')
     } finally {
       setLoading(false)
     }
@@ -79,11 +80,11 @@ export default function ClientRateCardsPage() {
   const handleDeactivate = async (id: string) => {
     try {
       await clientRateCardsApi.deactivate(id)
-      toast.success('Rate card deactivated')
+      notify.success('Rate card deactivated')
       fetchRateCards()
       clientRateCardsApi.getStats().then(res => setStats(res.data?.data || null))
     } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Failed to deactivate')
+      notify.error(err.response?.data?.error || 'Failed to deactivate')
     }
   }
 
@@ -91,12 +92,12 @@ export default function ClientRateCardsPage() {
     if (!deleteId) return
     try {
       await clientRateCardsApi.remove(deleteId)
-      toast.success('Rate card deleted')
+      notify.success('Rate card deleted')
       setDeleteId(null)
       fetchRateCards()
       clientRateCardsApi.getStats().then(res => setStats(res.data?.data || null))
     } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Failed to delete')
+      notify.error(err.response?.data?.error || 'Failed to delete')
     }
   }
 
@@ -106,6 +107,7 @@ export default function ClientRateCardsPage() {
 
   return (
     <div className="space-y-6">
+      {NotificationBanner}
       {/* Header */}
       <div className="flex justify-between items-center">
         <div>

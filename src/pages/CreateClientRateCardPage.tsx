@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
+import { useNotification } from '@/hooks/useNotification'
 import { clientRateCardsApi, customersApi, productsApi } from '@/services/api'
 
 interface BranchPrice { branchId: string; price: number | '' }
@@ -12,6 +12,7 @@ export default function CreateClientRateCardPage() {
   const navigate = useNavigate()
   const isEdit = !!id
 
+  const { notify, NotificationBanner } = useNotification()
   const [customers, setCustomers] = useState<any[]>([])
   const [branches, setBranches] = useState<any[]>([])
   const [products, setProducts] = useState<any[]>([])
@@ -82,14 +83,14 @@ export default function CreateClientRateCardPage() {
           })) || [])
           setBulkSlabs(rc.bulkSlabs?.map((bs: any) => ({ minQty: bs.minQty, maxQty: bs.maxQty, price: bs.price })) || [])
         }
-      }).catch(() => toast.error('Failed to load rate card')).finally(() => setLoading(false))
+      }).catch(() => notify.error('Failed to load rate card')).finally(() => setLoading(false))
     }
   }, [id])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!form.customerId || !form.productId || !form.basePrice || !form.validTo) {
-      toast.error('Please fill all required fields')
+      notify.error('Please fill all required fields')
       return
     }
 
@@ -107,14 +108,14 @@ export default function CreateClientRateCardPage() {
       setSaving(true)
       if (isEdit) {
         await clientRateCardsApi.update(id!, payload)
-        toast.success('Rate card updated')
+        notify.success('Rate card updated')
       } else {
         await clientRateCardsApi.create(payload)
-        toast.success('Rate card created')
+        notify.success('Rate card created')
       }
       navigate('/client-rate-cards')
     } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Failed to save rate card')
+      notify.error(err.response?.data?.error || 'Failed to save rate card')
     } finally {
       setSaving(false)
     }
@@ -152,6 +153,7 @@ export default function CreateClientRateCardPage() {
 
   return (
     <div className="space-y-6">
+      {NotificationBanner}
       {/* Header */}
       <div className="flex items-center gap-4">
         <button onClick={() => navigate('/client-rate-cards')} className="p-2 hover:bg-gray-100 rounded-lg">

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Search, Edit, Trash2, Filter, Eye, Upload } from 'lucide-react'
-import { toast } from 'sonner'
+import { useNotification } from '@/hooks/useNotification'
 import { categoriesApi } from '@/services/api'
 
 interface Category {
@@ -18,6 +18,7 @@ interface Category {
 
 export default function CategoriesPage() {
   const navigate = useNavigate()
+  const { notify, NotificationBanner } = useNotification()
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -39,7 +40,7 @@ export default function CategoriesPage() {
       setPages(response.data.data?.pagination?.pages || response.data.pagination?.pages || 0)
     } catch (error) {
       console.error('Failed to fetch categories:', error)
-      toast.error('Failed to load categories')
+      notify.error('Failed to load categories')
     } finally {
       setLoading(false)
     }
@@ -52,16 +53,17 @@ export default function CategoriesPage() {
   const handleDelete = async (categoryId: string) => {
     try {
       await categoriesApi.delete(categoryId)
-      toast.success('Category deleted successfully')
+      notify.success('Category deleted successfully')
       setDeleteCategoryId(null)
       fetchCategories()
     } catch (error: any) {
-      toast.error(error.response?.data?.error || 'Failed to delete category')
+      notify.error(error.response?.data?.error || 'Failed to delete category')
     }
   }
 
   return (
     <div className="space-y-6">
+      {NotificationBanner}
       <div className="flex justify-between items-center">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Categories</h1>

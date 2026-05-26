@@ -1,5 +1,4 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
-import { Toaster } from 'sonner'
 import { useAuthStore } from './stores/authStore'
 import LoginPage from './pages/LoginPage'
 import DashboardLayout from './components/layout/DashboardLayout'
@@ -32,6 +31,7 @@ import VendorRateContractDetailPage from './pages/VendorRateContractDetailPage'
 import VendorComparisonPage from './pages/VendorComparisonPage'
 import VendorsListPage from './pages/VendorsListPage'
 import CreateVendorPage from './pages/CreateVendorPage'
+import VendorCredentialsPage from './pages/VendorCredentialsPage'
 import VendorRequestsPage from './pages/VendorRequestsPage'
 import VendorRequestDetailPage from './pages/VendorRequestDetailPage'
 import VendorCatalogUploadsPage from './pages/VendorCatalogUploadsPage'
@@ -94,6 +94,7 @@ function App() {
               <Route path="/vendors" element={<VendorsListPage />} />
               <Route path="/vendors/create" element={<CreateVendorPage />} />
               <Route path="/vendors/edit/:id" element={<CreateVendorPage />} />
+              <Route path="/vendors/:id/credentials" element={<VendorCredentialsPage />} />
               <Route path="/vendor-requests" element={<VendorRequestsPage />} />
               <Route path="/vendor-requests/:id" element={<VendorRequestDetailPage />} />
               <Route path="/vendor-catalog-uploads" element={<VendorCatalogUploadsPage />} />
@@ -104,7 +105,6 @@ function App() {
           </DashboardLayout>
         } />
       </Routes>
-      <Toaster position="top-right" />
     </>
   )
 }

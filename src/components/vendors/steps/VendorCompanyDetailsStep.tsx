@@ -9,7 +9,7 @@ const schema = z.object({
   panNumber: z.string().regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, 'Invalid PAN format').or(z.literal('')).optional(),
   primaryContact: z.string().min(1, 'Primary contact is required'),
   email: z.string().email('Invalid email'),
-  phone: z.string().min(10, 'Phone must be at least 10 digits'),
+  phone: z.string().regex(/^[0-9]{10}$/, 'Phone must be exactly 10 digits'),
   alternatePhone: z.string().optional(),
 })
 
@@ -96,13 +96,15 @@ export default function VendorCompanyDetailsStep({ data, onUpdate }: Props) {
 
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">Phone *</label>
-          <input {...register('phone')} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500" placeholder="9876543210" />
+          <input {...register('phone')} maxLength={10} inputMode="numeric"
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500" placeholder="9876543210" />
           {errors.phone && <p className="text-sm text-red-600 mt-1">{errors.phone.message}</p>}
         </div>
 
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">Alternate Phone</label>
-          <input {...register('alternatePhone')} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500" placeholder="9876543211" />
+          <input {...register('alternatePhone')} maxLength={10} inputMode="numeric"
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500" placeholder="9876543211" />
         </div>
       </div>
     </div>

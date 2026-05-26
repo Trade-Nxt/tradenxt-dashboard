@@ -9,7 +9,7 @@ const companySchema = z.object({
   panNumber: z.string().optional(),
   primaryContact: z.string().min(1, 'Primary contact is required'),
   email: z.string().email('Invalid email'),
-  phone: z.string().min(10, 'Phone must be at least 10 digits'),
+  phone: z.string().regex(/^[0-9]{10}$/, 'Phone must be exactly 10 digits'),
   alternatePhone: z.string().optional(),
 })
 
@@ -121,6 +121,8 @@ export default function CompanyDetailsStep({ data, onUpdate }: CompanyDetailsSte
           <label className="block text-sm font-medium text-gray-700 mb-2">Phone *</label>
           <input
             {...register('phone')}
+            maxLength={10}
+            inputMode="numeric"
             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
             placeholder="9876543210"
           />
@@ -131,6 +133,8 @@ export default function CompanyDetailsStep({ data, onUpdate }: CompanyDetailsSte
           <label className="block text-sm font-medium text-gray-700 mb-2">Alternate Phone</label>
           <input
             {...register('alternatePhone')}
+            maxLength={10}
+            inputMode="numeric"
             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
             placeholder="9876543211"
           />

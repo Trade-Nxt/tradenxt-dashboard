@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Edit, Calendar, Hash, Tag, Layers } from 'lucide-react'
-import { toast } from 'sonner'
+import { useNotification } from '@/hooks/useNotification'
 import { categoriesApi } from '@/services/api'
 
 interface Category {
@@ -20,6 +20,7 @@ interface Category {
 export default function CategoryDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const { notify, NotificationBanner } = useNotification()
   const [category, setCategory] = useState<Category | null>(null)
   const [loading, setLoading] = useState(true)
 
@@ -36,7 +37,7 @@ export default function CategoryDetailPage() {
       setCategory(response.data)
     } catch (error) {
       console.error('Failed to fetch category:', error)
-      toast.error('Failed to load category details')
+      notify.error('Failed to load category details')
     } finally {
       setLoading(false)
     }
@@ -60,6 +61,7 @@ export default function CategoryDetailPage() {
 
   return (
     <div className="space-y-6">
+      {NotificationBanner}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
           <button
