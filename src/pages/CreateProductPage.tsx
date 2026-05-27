@@ -4,6 +4,74 @@ import { ArrowLeft, Upload, X, Image as ImageIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { categoriesApi, productsApi } from '@/services/api'
 
+const UNITS = [
+  {
+    group: 'Weight',
+    options: [
+      { value: 'mg',      label: 'Milligram (mg)' },
+      { value: 'gram',    label: 'Gram (g)' },
+      { value: 'kg',      label: 'Kilogram (kg)' },
+      { value: 'quintal', label: 'Quintal (100 kg)' },
+      { value: 'ton',     label: 'Metric Ton (MT)' },
+    ]
+  },
+  {
+    group: 'Volume / Liquid',
+    options: [
+      { value: 'ml',          label: 'Milliliter (ml)' },
+      { value: 'cl',          label: 'Centiliter (cl)' },
+      { value: 'liter',       label: 'Liter (L)' },
+      { value: 'gallon',      label: 'Gallon' },
+      { value: 'barrel',      label: 'Barrel' },
+      { value: 'cubic_meter', label: 'Cubic Meter (m³)' },
+    ]
+  },
+  {
+    group: 'Length / Area',
+    options: [
+      { value: 'mm',      label: 'Millimeter (mm)' },
+      { value: 'cm',      label: 'Centimeter (cm)' },
+      { value: 'meter',   label: 'Meter (m)' },
+      { value: 'foot',    label: 'Foot (ft)' },
+      { value: 'yard',    label: 'Yard (yd)' },
+      { value: 'inch',    label: 'Inch (in)' },
+      { value: 'sqft',    label: 'Square Foot (sq ft)' },
+      { value: 'sqmeter', label: 'Square Meter (sq m)' },
+    ]
+  },
+  {
+    group: 'Packaging / Count',
+    options: [
+      { value: 'piece',   label: 'Piece (Pc)' },
+      { value: 'dozen',   label: 'Dozen (12 Pcs)' },
+      { value: 'gross',   label: 'Gross (144 Pcs)' },
+      { value: 'pair',    label: 'Pair' },
+      { value: 'set',     label: 'Set' },
+      { value: 'kit',     label: 'Kit' },
+      { value: 'box',     label: 'Box' },
+      { value: 'carton',  label: 'Carton' },
+      { value: 'bundle',  label: 'Bundle' },
+      { value: 'roll',    label: 'Roll' },
+      { value: 'bag',     label: 'Bag' },
+      { value: 'sack',    label: 'Sack' },
+      { value: 'tin',     label: 'Tin' },
+      { value: 'can',     label: 'Can' },
+      { value: 'bottle',  label: 'Bottle' },
+      { value: 'drum',    label: 'Drum' },
+      { value: 'pallet',  label: 'Pallet' },
+      { value: 'strip',   label: 'Strip' },
+      { value: 'pack',    label: 'Pack' },
+    ]
+  },
+  {
+    group: 'Energy / Other',
+    options: [
+      { value: 'kwh',  label: 'Kilowatt Hour (kWh)' },
+      { value: 'unit', label: 'Unit' },
+    ]
+  },
+]
+
 interface Category {
   _id: string
   categoryId: string
@@ -36,6 +104,9 @@ export default function CreateProductPage() {
     hsnCode: '',
     unit: 'piece',
     minOrderQty: '1',
+    packSize: 1,
+    packLabel: '',
+    packUom: '',
     isActive: true
   })
 
@@ -73,6 +144,9 @@ export default function CreateProductPage() {
         hsnCode: p.pricing?.hsnCode || p.hsnCode || p.category?.hsnCode || '',
         unit: p.inventory?.unit || p.unit || 'piece',
         minOrderQty: p.inventory?.minOrderQty?.toString() || p.minOrderQty?.toString() || '1',
+        packSize: p.inventory?.packSize ?? 1,
+        packLabel: p.inventory?.packLabel ?? '',
+        packUom: p.inventory?.packUom ?? '',
         isActive: p.isActive !== undefined ? p.isActive : true
       })
       
@@ -111,7 +185,10 @@ export default function CreateProductPage() {
         },
         inventory: {
           unit: formData.unit,
-          minOrderQty: parseInt(formData.minOrderQty)
+          minOrderQty: parseInt(formData.minOrderQty),
+          packSize: Number(formData.packSize) || 1,
+          packLabel: formData.packLabel.trim(),
+          packUom: formData.packUom
         },
         isActive: formData.isActive
       }
@@ -259,14 +336,57 @@ export default function CreateProductPage() {
                 onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg"
               >
-                <option value="piece">Piece</option>
-                <option value="kg">Kg</option>
-                <option value="meter">Meter</option>
-                <option value="liter">Liter</option>
-                <option value="box">Box</option>
-                <option value="set">Set</option>
+                <option value="">Select Unit</option>
+                {UNITS.map(group => (
+                  <optgroup key={group.group} label={group.group}>
+                    {group.options.map(opt => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </optgroup>
+                ))}
               </select>
             </div>
+
+            {/* Pack Size and Pack Label */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Pack Size</label>
+              <input
+                type="number"
+                min="0.001"
+                step="0.001"
+                placeholder="1"
+                value={formData.packSize}
+                onChange={(e) => setFormData({ ...formData, packSize: parseFloat(e.target.value) || 1 })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+              />
+              <p className="text-xs text-gray-500 mt-1">How many base units per selling unit (e.g. 4 for a 4-Ltr tin)</p>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Pack Label</label>
+              <input
+                type="text"
+                maxLength={50}
+                placeholder="e.g. Tin, Bottle, Sack, Roll"
+                value={formData.packLabel}
+                onChange={(e) => setFormData({ ...formData, packLabel: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+              />
+              <p className="text-xs text-gray-500 mt-1">Name of the sellable unit (e.g. Tin, Bottle, Sack)</p>
+            </div>
+
+            {/* Selling unit preview */}
+            {formData.unit && (
+              <div className="col-span-2">
+                {(() => {
+                  const selectedUnitLabel = UNITS.flatMap(g => g.options).find(o => o.value === formData.unit)?.label ?? formData.unit
+                  const preview = (formData.packSize > 1 || formData.packLabel)
+                    ? `Selling unit: per ${formData.packLabel || 'unit'} (${formData.packSize} ${selectedUnitLabel})`
+                    : `Selling unit: per ${selectedUnitLabel}`
+                  return <p className="text-xs text-gray-400 italic">{preview}</p>
+                })()}
+              </div>
+            )}
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">Base Price *</label>

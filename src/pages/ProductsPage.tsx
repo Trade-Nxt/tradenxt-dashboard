@@ -25,6 +25,43 @@ export default function ProductsPage() {
   const [total, setTotal] = useState(0)
   const [pages, setPages] = useState(0)
   const [deleteProductId, setDeleteProductId] = useState<string | null>(null)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false)
+  const [bulkDeleting, setBulkDeleting] = useState(false)
+
+  const allSelected = products.length > 0 && products.every(p => selectedIds.has(p._id))
+  const someSelected = selectedIds.size > 0
+
+  const toggleSelectAll = () => {
+    if (allSelected) {
+      setSelectedIds(new Set())
+    } else {
+      setSelectedIds(new Set(products.map(p => p._id)))
+    }
+  }
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
+
+  const handleBulkDelete = async () => {
+    try {
+      setBulkDeleting(true)
+      await Promise.all([...selectedIds].map(id => productsApi.delete(id)))
+      toast.success(`${selectedIds.size} product${selectedIds.size > 1 ? 's' : ''} deleted successfully`)
+      setSelectedIds(new Set())
+      setShowBulkDeleteConfirm(false)
+      fetchProducts()
+    } catch (error: any) {
+      toast.error(error.response?.data?.error || 'Failed to delete products')
+    } finally {
+      setBulkDeleting(false)
+    }
+  }
 
   const handleDelete = async (productId: string) => {
     try {
@@ -57,6 +94,7 @@ export default function ProductsPage() {
   }
 
   useEffect(() => {
+    setSelectedIds(new Set())
     fetchProducts()
   }, [page, search, category])
 
@@ -89,6 +127,25 @@ export default function ProductsPage() {
         </div>
       </div>
 
+      {/* Bulk action bar */}
+      {someSelected && (
+        <div className="flex items-center justify-between bg-red-50 border border-red-200 rounded-lg px-4 py-3">
+          <span className="text-sm font-medium text-red-700">
+            {selectedIds.size} product{selectedIds.size > 1 ? 's' : ''} selected
+          </span>
+          <div className="flex gap-2">
+            <button onClick={() => setSelectedIds(new Set())} className="btn-secondary text-sm">Clear</button>
+            <button
+              onClick={() => setShowBulkDeleteConfirm(true)}
+              className="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium"
+            >
+              <Trash2 className="h-4 w-4" />
+              Delete Selected ({selectedIds.size})
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Search and Filters */}
       <div className="card p-4">
         <form onSubmit={handleSearch} className="flex gap-4">
@@ -117,9 +174,15 @@ export default function ProductsPage() {
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Product
+                <th className="px-4 py-3 text-left">
+                  <input
+                    type="checkbox"
+                    checked={allSelected}
+                    onChange={toggleSelectAll}
+                    className="rounded border-gray-300 text-primary-600 focus:ring-primary-500 h-4 w-4"
+                  />
                 </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Product</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   SKU
                 </th>
@@ -143,7 +206,7 @@ export default function ProductsPage() {
             <tbody className="bg-white divide-y divide-gray-200">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-4 text-center">
+                  <td colSpan={8} className="px-6 py-4 text-center">
                     <div className="flex justify-center">
                       <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-600"></div>
                     </div>
@@ -151,13 +214,22 @@ export default function ProductsPage() {
                 </tr>
               ) : products.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-4 text-center text-gray-500">
+                  <td colSpan={8} className="px-6 py-4 text-center text-gray-500">
                     No products found
                   </td>
                 </tr>
               ) : (
                 products.map((product) => (
                   <tr key={product._id} className="hover:bg-gray-50">
+                    <td className="px-4 py-4">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(product._id)}
+                        onChange={() => toggleSelect(product._id)}
+                        onClick={e => e.stopPropagation()}
+                        className="rounded border-gray-300 text-primary-600 focus:ring-primary-500 h-4 w-4"
+                      />
+                    </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div>
                         <div className="text-sm font-medium text-gray-900">
@@ -178,7 +250,9 @@ export default function ProductsPage() {
                       ₹{product.pricing?.basePrice?.toFixed(2)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {product.inventory?.unit}
+                      {product.inventory?.packLabel && product.inventory?.packSize && product.inventory.packSize !== 1
+                        ? `${product.inventory.packLabel} (${product.inventory.packSize} ${product.inventory.unit})`
+                        : product.inventory?.unit}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
@@ -238,6 +312,24 @@ export default function ProductsPage() {
           </div>
         )}
       </div>
+
+      {/* Bulk Delete Confirmation Modal */}
+      {showBulkDeleteConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md shadow-xl">
+            <h2 className="text-xl font-bold mb-2 text-gray-900">Delete {selectedIds.size} Product{selectedIds.size > 1 ? 's' : ''}</h2>
+            <p className="text-gray-600 mb-6">
+              Are you sure you want to delete {selectedIds.size} selected product{selectedIds.size > 1 ? 's' : ''}? This action cannot be undone.
+            </p>
+            <div className="flex gap-3">
+              <button onClick={() => setShowBulkDeleteConfirm(false)} className="btn-secondary flex-1" disabled={bulkDeleting}>Cancel</button>
+              <button onClick={handleBulkDelete} disabled={bulkDeleting} className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg flex-1 disabled:opacity-50">
+                {bulkDeleting ? 'Deleting...' : `Delete ${selectedIds.size}`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Delete Confirmation Modal */}
       {deleteProductId && (
