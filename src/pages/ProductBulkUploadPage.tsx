@@ -153,7 +153,7 @@ export default function ProductBulkUploadPage() {
           <div className="card border-2 border-dashed border-gray-300 p-10 text-center">
             <FileSpreadsheet className="w-12 h-12 text-gray-400 mx-auto mb-3" />
             <p className="text-gray-600 mb-2">{file ? file.name : 'Select an Excel (.xlsx) file to upload'}</p>
-            <p className="text-gray-400 text-xs mb-4">Columns: SKU, Name, Description, Category ID, Brand, Base Price, MRP, GST Rate, HSN Code, Unit</p>
+            <p className="text-gray-400 text-xs mb-4">Columns: Name, Category ID, Brand, Unit, Pack Size, Pack Label, Pack UOM, Base Price, MRP, GST Rate, HSN Code, Min Order Qty, Description, Is Active</p>
             <label className="inline-flex items-center gap-2 btn-primary cursor-pointer">
               <Upload className="w-4 h-4" /> {file ? 'Change File' : 'Select File'}
               <input type="file" accept=".xlsx" onChange={handleFile} className="hidden" />

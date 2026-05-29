@@ -171,7 +171,7 @@ export default function CategoryBulkUploadPage() {
           <div className="card border-2 border-dashed border-gray-300 p-10 text-center">
             <FileSpreadsheet className="w-12 h-12 text-gray-400 mx-auto mb-3" />
             <p className="text-gray-600 mb-2">{file ? file.name : 'Select an Excel (.xlsx) file to upload'}</p>
-            <p className="text-gray-400 text-xs mb-4">Supports both XX-0001 and XX-001 category ID formats</p>
+            <p className="text-gray-400 text-xs mb-4">Columns: Category ID, Main Category, Sub Category, Product Type, HSN Code, Is Active</p>
             <label className="inline-flex items-center gap-2 btn-primary cursor-pointer">
               <Upload className="w-4 h-4" /> {file ? 'Change File' : 'Select File'}
               <input type="file" accept=".xlsx" onChange={handleFile} className="hidden" />

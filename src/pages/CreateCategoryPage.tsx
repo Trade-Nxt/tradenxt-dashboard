@@ -134,7 +134,7 @@ export default function CreateCategoryPage() {
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Level 1: Main Category *
+              Main Category *
             </label>
             <input
               type="text"
@@ -152,7 +152,7 @@ export default function CreateCategoryPage() {
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Level 2: Sub Category *
+              Sub Category *
             </label>
             <input
               type="text"
@@ -170,7 +170,7 @@ export default function CreateCategoryPage() {
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Level 3: Product Type *
+              Product Type *
             </label>
             <input
               type="text"
