@@ -107,7 +107,8 @@ export default function CreateProductPage() {
     packSize: 1,
     packLabel: '',
     packUom: '',
-    isActive: true
+    isActive: true,
+    inStock: true
   })
 
   useEffect(() => {
@@ -147,7 +148,8 @@ export default function CreateProductPage() {
         packSize: p.inventory?.packSize ?? 1,
         packLabel: p.inventory?.packLabel ?? '',
         packUom: p.inventory?.packUom ?? '',
-        isActive: p.isActive !== undefined ? p.isActive : true
+        isActive: p.isActive !== undefined ? p.isActive : true,
+        inStock: p.inventory?.inStock !== undefined ? p.inventory.inStock : true
       })
       
       setImages(p.images || [])
@@ -188,7 +190,8 @@ export default function CreateProductPage() {
           minOrderQty: parseInt(formData.minOrderQty),
           packSize: Number(formData.packSize) || 1,
           packLabel: formData.packLabel.trim(),
-          packUom: formData.packUom
+          packUom: formData.packUom,
+          inStock: formData.inStock
         },
         isActive: formData.isActive
       }
@@ -457,15 +460,33 @@ export default function CreateProductPage() {
               />
             </div>
 
-            <div className="col-span-2 flex items-center">
-              <input
-                type="checkbox"
-                id="isActive"
-                checked={formData.isActive}
-                onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-                className="h-4 w-4 text-primary-600 rounded"
-              />
-              <label htmlFor="isActive" className="ml-2 text-sm text-gray-900">Active</label>
+            <div className="col-span-2 flex items-center gap-6">
+              <div className="flex items-center">
+                <input
+                  type="checkbox"
+                  id="isActive"
+                  checked={formData.isActive}
+                  onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
+                  className="h-4 w-4 text-primary-600 rounded"
+                />
+                <label htmlFor="isActive" className="ml-2 text-sm text-gray-900">
+                  Active
+                  <span className="ml-1 text-xs text-gray-500">(visible on site)</span>
+                </label>
+              </div>
+              <div className="flex items-center">
+                <input
+                  type="checkbox"
+                  id="inStock"
+                  checked={formData.inStock}
+                  onChange={(e) => setFormData({ ...formData, inStock: e.target.checked })}
+                  className="h-4 w-4 text-primary-600 rounded"
+                />
+                <label htmlFor="inStock" className="ml-2 text-sm text-gray-900">
+                  In Stock
+                  <span className="ml-1 text-xs text-gray-500">(available to order)</span>
+                </label>
+              </div>
             </div>
 
             {/* Image Upload Section */}
