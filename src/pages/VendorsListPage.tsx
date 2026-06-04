@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Search, Edit, Trash2, KeyRound } from 'lucide-react'
+import { Plus, Search, Edit, Trash2, KeyRound, GitMerge } from 'lucide-react'
 import { toast } from 'sonner'
 import { vendorsApi } from '@/services/api'
 import { formatDate } from '@/lib/utils'
+import { useAuthStore } from '@/stores/authStore'
 
 export default function VendorsListPage() {
   const navigate = useNavigate()
+  const { user } = useAuthStore()
+  const isCentralAdmin = user?.role === 'central_admin'
   const [vendors, setVendors] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -183,7 +186,7 @@ export default function VendorsListPage() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                       <div className="flex justify-end gap-2">
-                        {vendor.ownerType !== 'client' && (
+                        {(vendor.ownerType !== 'client' || isCentralAdmin) && (
                           <>
                             <button
                               onClick={() => navigate(`/vendors/edit/${vendor._id}`)}
@@ -200,6 +203,13 @@ export default function VendorsListPage() {
                               <KeyRound className="h-4 w-4" />
                             </button>
                             <button
+                              onClick={() => navigate(`/vendors/${vendor._id}/mapping`)}
+                              className="text-indigo-600 hover:text-indigo-900"
+                              title="Vendor Mapping"
+                            >
+                              <GitMerge className="h-4 w-4" />
+                            </button>
+                            <button
                               onClick={() => setDeleteId(vendor._id)}
                               className="text-red-600 hover:text-red-900"
                               title="Delete Vendor"
@@ -208,7 +218,7 @@ export default function VendorsListPage() {
                             </button>
                           </>
                         )}
-                        {vendor.ownerType === 'client' && (
+                        {vendor.ownerType === 'client' && !isCentralAdmin && (
                           <span className="text-xs text-gray-400 italic">Read-only</span>
                         )}
                       </div>

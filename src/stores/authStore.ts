@@ -17,30 +17,20 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isLoading: false,
 
   login: async (credentials) => {
-    console.log('Login attempt with:', credentials)
     set({ isLoading: true })
     try {
       const response = await authApi.login(credentials)
-      console.log('Full response:', response)
-      console.log('Response data:', response.data)
-      console.log('Response status:', response.status)
-      
       const data = response.data.data || response.data
       const user = data.user || data.admin
       const token = data.accessToken || data.token
-      
-      console.log('Extracted data:', { data, user, token })
-      
+
       if (user && token) {
         localStorage.setItem('adminToken', token)
         set({ user, isAuthenticated: true, isLoading: false })
-        console.log('Login successful, auth state updated')
       } else {
-        console.error('Missing user or token in response')
         throw new Error('Invalid response structure')
       }
     } catch (error) {
-      console.error('Login error:', error)
       set({ isLoading: false })
       throw error
     }
@@ -58,14 +48,20 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return
     }
 
+    // If we already have a user in state, no need to re-fetch
+    if (get().user) return
+
     try {
       const response = await authApi.getProfile()
       if (response.data.user) {
         set({ user: response.data.user, isAuthenticated: true })
       }
-    } catch (error) {
-      localStorage.removeItem('adminToken')
-      set({ user: null, isAuthenticated: false })
+    } catch (error: any) {
+      // Only clear session on 401 (invalid token), not on network/server errors
+      if (error?.response?.status === 401) {
+        localStorage.removeItem('adminToken')
+        set({ user: null, isAuthenticated: false })
+      }
     }
   },
 }))

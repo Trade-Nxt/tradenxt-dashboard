@@ -114,22 +114,27 @@ export default function VendorRequestsPage() {
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                {['Request Code','Company Name','Contact','Phone','Categories','Submitted On','Status','Actions'].map(h => (
+                {['Request Code','Company Name','Client','Contact','Phone','Categories','Submitted On','Status','Actions'].map(h => (
                   <th key={h} className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
               {loading ? (
-                <tr><td colSpan={8} className="px-4 py-8 text-center">
+                <tr><td colSpan={9} className="px-4 py-8 text-center">
                   <div className="flex justify-center"><div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-600" /></div>
                 </td></tr>
               ) : requests.length === 0 ? (
-                <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-500">No requests found</td></tr>
+                <tr><td colSpan={9} className="px-4 py-8 text-center text-gray-500">No requests found</td></tr>
               ) : requests.map(req => (
                 <tr key={req._id} className="hover:bg-gray-50">
                   <td className="px-4 py-3 text-sm font-mono font-medium text-gray-900">{req.requestCode}</td>
                   <td className="px-4 py-3 text-sm font-medium text-gray-900">{req.companyName}</td>
+                  <td className="px-4 py-3 text-sm text-gray-600">
+                    {req.clientName
+                      ? <span className="inline-flex px-2 py-0.5 text-xs font-medium rounded-full bg-purple-100 text-purple-800">{req.clientName}</span>
+                      : <span className="text-gray-400 text-xs">TradeNXT</span>}
+                  </td>
                   <td className="px-4 py-3 text-sm text-gray-600">{req.email}</td>
                   <td className="px-4 py-3 text-sm text-gray-600">{req.phone}</td>
                   <td className="px-4 py-3 text-sm text-gray-600">{req.categoriesCount}</td>

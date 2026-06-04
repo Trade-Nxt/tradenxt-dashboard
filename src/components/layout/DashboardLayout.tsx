@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useState } from 'react'
+import { ReactNode, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { 
   LayoutDashboard, 
@@ -18,7 +18,8 @@ import {
   GitCompare,
   Building2,
   ClipboardList,
-  Upload
+  Upload,
+  Zap
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { cn } from '@/lib/utils'
@@ -39,20 +40,35 @@ const navigation = [
   { name: 'Reports', href: '/reports', icon: BarChart3 },
   { name: 'HSN Codes', href: '/hsn', icon: Hash },
   { name: 'Vendor Rate Cards', href: '/vendor-rate-cards', icon: IndianRupee },
-  { name: 'Client Rate Cards', href: '/client-rate-cards', icon: IndianRupee },
   { name: 'Rate Contracts', href: '/vendor-rate-contracts', icon: ScrollText },
   { name: 'Vendor Compare', href: '/vendor-comparison', icon: GitCompare },
   { name: 'Onboarding Requests', href: '/vendor-requests', icon: ClipboardList },
   { name: 'Catalog Uploads', href: '/vendor-catalog-uploads', icon: Upload },
 ]
 
+const UPCOMING_FEATURES = [
+  'Client Rate Cards',
+]
+
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [pendingCount, setPendingCount] = useState(0)
+  const [showUpcoming, setShowUpcoming] = useState(false)
+  const upcomingRef = useRef<HTMLDivElement>(null)
   const location = useLocation()
   const { user, logout, checkAuth } = useAuthStore()
 
   useEffect(() => { checkAuth() }, [checkAuth])
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (upcomingRef.current && !upcomingRef.current.contains(e.target as Node)) {
+        setShowUpcoming(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
 
   useEffect(() => {
     const fetchPendingCount = async () => {
@@ -132,6 +148,30 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             <div className="flex flex-1" />
             <div className="flex items-center gap-x-4 lg:gap-x-6">
               <div className="flex items-center gap-x-3">
+                {/* Upcoming features */}
+                <div ref={upcomingRef} className="relative">
+                  <button
+                    onClick={() => setShowUpcoming(v => !v)}
+                    className="relative flex items-center justify-center w-8 h-8 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-700 font-bold text-sm"
+                    title="Upcoming Features"
+                  >
+                    <Zap className="h-4 w-4" />
+                    <span className="absolute -top-1 -right-1 flex items-center justify-center w-3.5 h-3.5 bg-amber-500 text-white text-[9px] font-bold rounded-full">!</span>
+                  </button>
+                  {showUpcoming && (
+                    <div className="absolute right-0 mt-2 w-56 bg-white border border-gray-200 rounded-lg shadow-lg z-50 p-3">
+                      <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Upcoming Features</p>
+                      <ul className="space-y-1">
+                        {UPCOMING_FEATURES.map(f => (
+                          <li key={f} className="flex items-center gap-2 text-sm text-gray-700">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 flex-shrink-0" />
+                            {f}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
                 {user?.displayRole && (
                   <span className="inline-flex items-center px-2.5 py-1 text-xs font-medium bg-primary-100 text-primary-800 rounded-full">
                     {user.displayRole}

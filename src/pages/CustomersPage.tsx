@@ -279,11 +279,25 @@ export default function CustomersPage() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div>
-                          <div className="text-sm font-medium text-gray-900">
-                            {customer.companyName || customer.name}
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-medium text-gray-900">
+                              {customer.companyName || customer.name}
+                            </span>
+                            <span className={`inline-flex px-1.5 py-0.5 text-xs font-semibold rounded ${
+                              (customer as any).customerType === 'branch'
+                                ? 'bg-purple-100 text-purple-700'
+                                : 'bg-blue-100 text-blue-700'
+                            }`}>
+                              {(customer as any).customerType === 'branch' ? 'Branch' : 'Main Client'}
+                            </span>
                           </div>
+                          {(customer as any).customerType === 'branch' && (customer as any).parentCustomerId && (
+                            <div className="text-xs text-purple-600 mt-0.5">
+                              ↳ {(customer as any).parentCustomerId?.companyName}
+                            </div>
+                          )}
                           <div className="text-sm text-gray-500">
-                            {customer.addresses?.billing?.city || customer.address?.city}, {customer.addresses?.billing?.state || customer.address?.state}
+                            {customer.addresses?.billing?.city || (customer as any).address?.city}, {customer.addresses?.billing?.state || (customer as any).address?.state}
                           </div>
                         </div>
                       </td>

@@ -43,6 +43,8 @@ interface VendorData {
     portalAccess?: boolean
     password?: string
   }
+  ownerType?: string
+  ownerClientId?: string
 }
 
 const steps = [
@@ -69,7 +71,9 @@ export default function CreateVendorPage() {
     addresses: {},
     categories: [],
     documents: [],
-    settings: { paymentTerms: 'net_30', creditDays: 30, preferredDeliveryDays: ['Mon','Tue','Wed','Thu','Fri'], isActive: true, portalAccess: true }
+    settings: { paymentTerms: 'net_30', creditDays: 30, preferredDeliveryDays: ['Mon','Tue','Wed','Thu','Fri'], isActive: true, portalAccess: true },
+    ownerType: 'tradenxt',
+    ownerClientId: ''
   })
 
   useEffect(() => {
@@ -129,7 +133,9 @@ export default function CreateVendorPage() {
           preferredDeliveryDays: v.preferredDeliveryDays || ['Mon','Tue','Wed','Thu','Fri'],
           isActive: v.isActive ?? true,
           portalAccess: v.portalAccess ?? false,
-        }
+        },
+        ownerType: v.ownerType || 'tradenxt',
+        ownerClientId: v.ownerClientId?._id || v.ownerClientId || '',
       })
     } catch (error) {
       notify.error('Failed to load vendor data')
@@ -170,6 +176,10 @@ export default function CreateVendorPage() {
   }
 
   const handleSubmit = async () => {
+    if (!vendorData.ownerClientId) {
+      setStepError('Please select a client for this vendor')
+      return
+    }
     try {
       setIsLoading(true)
       const payload = {
@@ -181,6 +191,8 @@ export default function CreateVendorPage() {
         addresses: vendorData.addresses,
         categories: vendorData.categories,
         settings: vendorData.settings,
+        ownerType: vendorData.ownerType || 'tradenxt',
+        ownerClientId: vendorData.ownerClientId || null,
       }
       if (isEditMode && id) {
         await vendorsApi.update(id, payload)

@@ -36,7 +36,7 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401 && error.config?.url?.includes('/auth/')) {
+    if (error.response?.status === 401 && !error.config?.url?.includes('/auth/login')) {
       localStorage.removeItem('adminToken')
       window.location.href = '/login'
     }
@@ -60,7 +60,7 @@ export const dashboardApi = {
 }
 
 export const customersApi = {
-  getAll: (params?: { page?: number; limit?: number; search?: string }) =>
+  getAll: (params?: { page?: number; limit?: number; search?: string; customerType?: string }) =>
     api.get<ApiResponse<{ customers: Customer[]; total: number; pages: number }>>('/customers', { params }),
   
   getById: (id: string) =>
@@ -317,6 +317,12 @@ export const vendorsApi = {
 
   unlockAccount: (id: string) =>
     api.post<any>(`/vendors/${id}/unlock`),
+
+  getMapping: (id: string) =>
+    api.get<any>(`/vendors/${id}/mapping`),
+
+  updateMapping: (id: string, data: any) =>
+    api.put<any>(`/vendors/${id}/mapping`, data),
 }
 
 export const vendorComparisonApi = {
@@ -386,6 +392,20 @@ export const clientRateCardsApi = {
 
   getStats: () =>
     api.get<any>('/client-rate-cards/stats'),
+}
+
+export const routingApi = {
+  getEligibleVendors: (orderId: string) =>
+    api.get<any>(`/routing/eligible-vendors/${orderId}`),
+
+  autoAssign: (orderId: string) =>
+    api.post<any>(`/routing/auto-assign/${orderId}`),
+
+  manualAssign: (orderId: string, vendorId: string, items?: string[]) =>
+    api.post<any>(`/routing/manual-assign/${orderId}`, { vendorId, items }),
+
+  splitOrder: (orderId: string, vendorAssignments: { vendorId: string; itemIds: string[] }[]) =>
+    api.post<any>(`/routing/split-order/${orderId}`, { vendorAssignments }),
 }
 
 export const challansApi = {

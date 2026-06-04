@@ -3,9 +3,10 @@ import { useParams, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft, CheckCircle, XCircle, FileText, Download,
   Package, Truck, Clock, Camera, Upload, X, RotateCcw,
-  Building2, Calendar, Hash, AlertCircle, ChevronRight, ClipboardList
+  Building2, Calendar, Hash, AlertCircle, ChevronRight, ClipboardList,
+  Zap, User, ChevronDown
 } from 'lucide-react'
-import { ordersApi, hsnApi } from '@/services/api'
+import { ordersApi, hsnApi, routingApi } from '@/services/api'
 import { invoiceService } from '@/services/invoiceService'
 import { formatCurrency, formatDateTime } from '@/lib/utils'
 import { useNotification } from '@/hooks/useNotification'
@@ -52,9 +53,75 @@ export default function OrderDetailPage() {
   const [uploadingProof, setUploadingProof] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  // Vendor assignment state
+  const [eligibleVendors, setEligibleVendors] = useState<any[]>([])
+  const [vendorLoading, setVendorLoading] = useState(false)
+  const [vendorAssignments, setVendorAssignments] = useState<Record<string, string>>({}) // itemId -> vendorId
+  const [assigning, setAssigning] = useState(false)
+  const [assignSuccess, setAssignSuccess] = useState('')
+  const [assignError, setAssignError] = useState('')
+  const [vendorConfirmed, setVendorConfirmed] = useState(false)
+
   useEffect(() => {
     if (id) { fetchOrder(); checkInvoice(); checkChallan() }
   }, [id])
+
+  useEffect(() => {
+    if (order && order.approvalStatus === 'pending' && order.orderType !== 'adhoc' && order.items?.length > 0) {
+      loadEligibleVendors()
+    }
+  }, [order?._id, order?.approvalStatus])
+
+  const loadEligibleVendors = async () => {
+    setVendorLoading(true)
+    try {
+      const res = await routingApi.getEligibleVendors(id!)
+      setEligibleVendors(res.data.data || [])
+    } catch { /* non-fatal */ }
+    finally { setVendorLoading(false) }
+  }
+
+  const handleAutoAssign = async () => {
+    setAssigning(true); setAssignError(''); setAssignSuccess('')
+    try {
+      const res = await routingApi.autoAssign(id!)
+      if (res.data.success) {
+        setAssignSuccess(`Auto-assigned to ${res.data.data?.[0]?.vendorName || 'vendor'} successfully`)
+        setVendorConfirmed(true)
+        fetchOrder()
+      } else {
+        setAssignError(res.data.error || 'Auto-assignment failed')
+      }
+    } catch (e: any) {
+      setAssignError(e.response?.data?.error || 'Auto-assignment failed')
+    } finally { setAssigning(false) }
+  }
+
+  const handleConfirmAssignment = async () => {
+    if (!order) return
+    const entries = Object.entries(vendorAssignments).filter(([, v]) => v)
+    if (entries.length === 0) { setAssignError('Please select at least one vendor'); return }
+    setAssigning(true); setAssignError(''); setAssignSuccess('')
+    try {
+      // Group items by vendor
+      const grouped: Record<string, string[]> = {}
+      for (const [itemId, vendorId] of entries) {
+        if (!grouped[vendorId]) grouped[vendorId] = []
+        grouped[vendorId].push(itemId)
+      }
+      const assignments = Object.entries(grouped).map(([vendorId, itemIds]) => ({ vendorId, itemIds }))
+      if (assignments.length === 1) {
+        await routingApi.manualAssign(id!, assignments[0].vendorId, assignments[0].itemIds)
+      } else {
+        await routingApi.splitOrder(id!, assignments)
+      }
+      setAssignSuccess('Vendor(s) assigned successfully')
+      setVendorConfirmed(true)
+      fetchOrder()
+    } catch (e: any) {
+      setAssignError(e.response?.data?.error || 'Assignment failed')
+    } finally { setAssigning(false) }
+  }
 
   const fetchOrder = async () => {
     try {
@@ -271,7 +338,7 @@ export default function OrderDetailPage() {
           <div className="flex items-center gap-2 flex-shrink-0">
             {order.approvalStatus === 'pending' && (
               <>
-                <button onClick={handleApprove} className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                <button onClick={handleApprove} disabled={!isAdhoc && !vendorConfirmed} className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
                   <CheckCircle className="w-4 h-4" /> Approve
                 </button>
                 <button onClick={() => setShowRejectModal(true)} className="flex items-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-4 py-2 rounded-lg text-sm font-medium transition-colors">
@@ -632,6 +699,89 @@ export default function OrderDetailPage() {
               <div className="flex justify-between text-base font-bold text-gray-900 border-t border-gray-200 pt-3">
                 <span>Total</span>
                 <span className="text-amber-500">Pending Quote</span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ── VENDOR ASSIGNMENT PANEL ── */}
+      {!isAdhoc && order.approvalStatus === 'pending' && (
+        <div className="card overflow-hidden">
+          <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <User className="w-4 h-4 text-gray-400" />
+              <h2 className="font-semibold text-gray-900">Assign Vendor</h2>
+            </div>
+            <button
+              onClick={handleAutoAssign}
+              disabled={assigning || vendorLoading || vendorConfirmed}
+              className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-primary-600 hover:bg-primary-700 text-white transition-colors disabled:opacity-50"
+            >
+              <Zap className="w-3.5 h-3.5" />
+              {assigning ? 'Assigning…' : 'Auto-Assign Best Vendor'}
+            </button>
+          </div>
+
+          <div className="p-5">
+            {assignSuccess && (
+              <div className="mb-4 bg-emerald-50 border border-emerald-200 text-emerald-700 px-3 py-2 rounded text-sm">{assignSuccess}</div>
+            )}
+            {assignError && (
+              <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-3 py-2 rounded text-sm">{assignError}</div>
+            )}
+
+            {vendorLoading ? (
+              <div className="flex items-center gap-2 text-sm text-gray-500">
+                <div className="w-4 h-4 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
+                Loading eligible vendors…
+              </div>
+            ) : eligibleVendors.length === 0 ? (
+              <p className="text-sm text-gray-400 italic">No eligible vendors found for this order's products and location.</p>
+            ) : (
+              <div className="space-y-3">
+                {order.items.map((item: any) => {
+                  const itemId = item._id?.toString()
+                  const productName = item.name || item.productId?.name || 'Product'
+                  const productCategoryId = item.productId?.categoryId?.toString()
+                  // Filter vendors that cover this product's category, or show all if no category info
+                  const itemVendors = eligibleVendors.length > 0 ? eligibleVendors : []
+                  return (
+                    <div key={itemId} className="flex items-center gap-3 bg-gray-50 rounded-xl px-4 py-3">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-semibold text-gray-900 truncate">{productName}</p>
+                        {item.sku && <p className="text-xs text-gray-400">SKU: {item.sku}</p>}
+                        <p className="text-xs text-gray-500">Qty: {item.quantity}</p>
+                      </div>
+                      <div className="relative min-w-[200px]">
+                        <select
+                          value={vendorAssignments[itemId] || ''}
+                          onChange={e => setVendorAssignments(prev => ({ ...prev, [itemId]: e.target.value }))}
+                          disabled={vendorConfirmed}
+                          className="w-full appearance-none border border-gray-200 rounded-lg px-3 py-2 pr-8 text-sm bg-white focus:ring-2 focus:ring-primary-500 focus:border-primary-500 disabled:bg-gray-50 disabled:text-gray-400 disabled:cursor-not-allowed"
+                        >
+                          <option value="">Select vendor…</option>
+                          {itemVendors.map((v: any) => (
+                            <option key={v.vendorId} value={v.vendorId}>
+                              {v.companyName} — Score: {v.scores?.total ?? '—'}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="w-3.5 h-3.5 text-gray-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </div>
+                    </div>
+                  )
+                })}
+
+                <div className="pt-2">
+                  <button
+                    onClick={handleConfirmAssignment}
+                    disabled={assigning || vendorConfirmed || Object.values(vendorAssignments).every(v => !v)}
+                    className="btn-primary text-sm disabled:opacity-50"
+                  >
+                    {assigning ? 'Saving…' : vendorConfirmed ? 'Vendor Confirmed ✓' : 'Confirm Vendor Assignment'}
+                  </button>
+                </div>
               </div>
             )}
           </div>

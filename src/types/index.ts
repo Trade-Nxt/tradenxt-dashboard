@@ -18,6 +18,8 @@ export interface User {
 export interface Customer {
   _id: string
   companyName: string
+  customerType: 'main_admin' | 'branch'
+  parentCustomerId?: { _id: string; companyName: string } | string | null
   gstNumber: string
   panNumber: string
   contactDetails: {

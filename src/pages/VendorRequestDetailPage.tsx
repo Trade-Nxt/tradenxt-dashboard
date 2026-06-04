@@ -154,6 +154,14 @@ export default function VendorRequestDetailPage() {
             <InfoRow label="PAN Number" value={request.companyInfo?.panNumber} />
             <InfoRow label="Year Established" value={request.companyInfo?.yearEstablished} />
             <InfoRow label="Website" value={request.companyInfo?.website} />
+            <div className="flex flex-col sm:flex-row sm:gap-4 py-2 border-b border-gray-100 last:border-0">
+              <span className="text-xs font-medium text-gray-500 uppercase tracking-wide sm:w-40 flex-shrink-0">Client (BYV)</span>
+              <span className="text-sm text-gray-900 mt-0.5 sm:mt-0">
+                {request.ownerClientId
+                  ? <span className="inline-flex px-2 py-0.5 text-xs font-semibold rounded-full bg-purple-100 text-purple-800">{request.ownerClientId.companyName}</span>
+                  : <span className="text-gray-400 italic">TradeNXT (no client)</span>}
+              </span>
+            </div>
           </div>
 
           {/* Contact */}
@@ -244,6 +252,12 @@ export default function VendorRequestDetailPage() {
               <div className="flex justify-between">
                 <span className="text-gray-500">Code</span>
                 <span className="font-mono font-medium text-gray-900">{request.requestCode}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Client</span>
+                {request.ownerClientId
+                  ? <span className="inline-flex px-2 py-0.5 text-xs font-semibold rounded-full bg-purple-100 text-purple-800">{request.ownerClientId.companyName}</span>
+                  : <span className="text-gray-400 text-xs italic">TradeNXT</span>}
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Submitted</span>

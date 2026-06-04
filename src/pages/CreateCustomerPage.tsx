@@ -15,6 +15,8 @@ interface CustomerData {
     companyName?: string
     gstNumber?: string
     panNumber?: string
+    customerType?: 'main_admin' | 'branch'
+    parentCustomerId?: string | null
     contactDetails?: {
       primaryContact?: string
       email?: string
@@ -104,6 +106,7 @@ export default function CreateCustomerPage() {
         if (!cd.contactDetails?.email?.trim()) { setStepError('Company email is required'); return }
         if (!cd.contactDetails?.phone?.trim()) { setStepError('Phone number is required'); return }
         if (!cd.contactDetails?.primaryContact?.trim()) { setStepError('Primary contact name is required'); return }
+        if (cd.customerType === 'branch' && !cd.parentCustomerId) { setStepError('Please select a parent main client for this branch'); return }
       }
       setCurrentStep(currentStep + 1)
     }
@@ -121,6 +124,8 @@ export default function CreateCustomerPage() {
         companyName: customerData.companyDetails.companyName,
         gstNumber: customerData.companyDetails.gstNumber,
         panNumber: customerData.companyDetails.panNumber,
+        customerType: customerData.companyDetails.customerType || 'main_admin',
+        parentCustomerId: customerData.companyDetails.parentCustomerId || null,
         contactDetails: customerData.companyDetails.contactDetails,
         addresses: customerData.addresses,
         locations: customerData.locations,

@@ -33,21 +33,15 @@ import VendorComparisonPage from './pages/VendorComparisonPage'
 import VendorsListPage from './pages/VendorsListPage'
 import CreateVendorPage from './pages/CreateVendorPage'
 import VendorCredentialsPage from './pages/VendorCredentialsPage'
+import VendorMappingPage from './pages/VendorMappingPage'
 import VendorRequestsPage from './pages/VendorRequestsPage'
 import VendorRequestDetailPage from './pages/VendorRequestDetailPage'
 import VendorCatalogUploadsPage from './pages/VendorCatalogUploadsPage'
-import ClientRateCardsPage from './pages/ClientRateCardsPage'
-import CreateClientRateCardPage from './pages/CreateClientRateCardPage'
 
 function App() {
-  const { isAuthenticated, user } = useAuthStore()
-  
-  // Debug: Log auth state
-  console.log('App render - isAuthenticated:', isAuthenticated, 'user:', user)
-  console.log('localStorage token:', localStorage.getItem('adminToken'))
+  const { isAuthenticated } = useAuthStore()
 
-  // If no token, show login immediately
-  if (!localStorage.getItem('adminToken')) {
+  if (!isAuthenticated) {
     return <LoginPage />
   }
 
@@ -97,12 +91,10 @@ function App() {
               <Route path="/vendors/create" element={<CreateVendorPage />} />
               <Route path="/vendors/edit/:id" element={<CreateVendorPage />} />
               <Route path="/vendors/:id/credentials" element={<VendorCredentialsPage />} />
+              <Route path="/vendors/:id/mapping" element={<VendorMappingPage />} />
               <Route path="/vendor-requests" element={<VendorRequestsPage />} />
               <Route path="/vendor-requests/:id" element={<VendorRequestDetailPage />} />
               <Route path="/vendor-catalog-uploads" element={<VendorCatalogUploadsPage />} />
-              <Route path="/client-rate-cards" element={<ClientRateCardsPage />} />
-              <Route path="/client-rate-cards/create" element={<CreateClientRateCardPage />} />
-              <Route path="/client-rate-cards/edit/:id" element={<CreateClientRateCardPage />} />
             </Routes>
           </DashboardLayout>
         } />

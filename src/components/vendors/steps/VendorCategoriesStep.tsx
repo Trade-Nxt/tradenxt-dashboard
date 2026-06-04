@@ -14,8 +14,14 @@ export default function VendorCategoriesStep({ data, onUpdate }: Props) {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    categoriesApi.getAll({ limit: 200 })
-      .then(res => setAvailableCategories(res.data?.categories || []))
+    categoriesApi.getAll({ limit: 1000 })
+      .then(res => {
+        const cats = res.data?.data?.categories || []
+        setAvailableCategories(cats.map((c: any) => ({
+          ...c,
+          fullLabel: [c.level1MainCategory, c.level2SubCategory, c.level3ProductType].filter(Boolean).join(' > '),
+        })))
+      })
       .catch(() => {})
       .finally(() => setLoading(false))
   }, [])
@@ -28,7 +34,7 @@ export default function VendorCategoriesStep({ data, onUpdate }: Props) {
     if (selected.find(s => s.categoryId === cat._id)) return
     setSelected([...selected, {
       categoryId: cat._id,
-      categoryName: cat.name || `${cat.level1MainCategory} > ${cat.level2SubCategory || ''} > ${cat.level3SubSubCategory || ''}`.replace(/ > $/g, ''),
+      categoryName: cat.fullLabel,
       leadTimeDays: 7,
       priceListUploaded: false,
     }])
@@ -48,7 +54,7 @@ export default function VendorCategoriesStep({ data, onUpdate }: Props) {
 
   const filtered = search.trim()
     ? availableCategories.filter(c =>
-        (c.name || c.level1MainCategory || '').toLowerCase().includes(search.toLowerCase())
+        c.fullLabel.toLowerCase().includes(search.toLowerCase())
       )
     : availableCategories
 
@@ -125,7 +131,7 @@ export default function VendorCategoriesStep({ data, onUpdate }: Props) {
                 return (
                   <div key={cat._id} className="flex items-center justify-between px-3 py-2 hover:bg-gray-50">
                     <span className="text-sm text-gray-900">
-                      {cat.name || `${cat.level1MainCategory} > ${cat.level2SubCategory || ''}`}
+                      {cat.fullLabel}
                     </span>
                     {isSelected ? (
                       <span className="text-xs text-green-600 font-medium">Added</span>

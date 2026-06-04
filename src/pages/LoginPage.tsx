@@ -5,7 +5,6 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useAuthStore } from '@/stores/authStore'
 import { Eye, EyeOff } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
 
 const loginSchema = z.object({
   email: z.string().email('Valid email is required'),
@@ -17,7 +16,6 @@ type LoginForm = z.infer<typeof loginSchema>
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const { login, isLoading } = useAuthStore()
-  const navigate = useNavigate()
 
   const {
     register,
@@ -33,9 +31,9 @@ export default function LoginPage() {
     setLoginError('')
     try {
       await login(data)
-      navigate('/orders')
+      // App.tsx will automatically show dashboard since isAuthenticated is now true
     } catch (error: any) {
-      setLoginError(error.response?.data?.message || 'Login failed')
+      setLoginError(error.response?.data?.message || error.response?.data?.error || 'Login failed. Check your credentials.')
     }
   }
 
