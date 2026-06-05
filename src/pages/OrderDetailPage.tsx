@@ -60,17 +60,19 @@ export default function OrderDetailPage() {
   const [assigning, setAssigning] = useState(false)
   const [assignSuccess, setAssignSuccess] = useState('')
   const [assignError, setAssignError] = useState('')
-  const [vendorConfirmed, setVendorConfirmed] = useState(false)
 
   useEffect(() => {
     if (id) { fetchOrder(); checkInvoice(); checkChallan() }
   }, [id])
 
+  // Derive vendorConfirmed from backend data — vendors already assigned
+  const vendorConfirmed = !!(order?.vendors && order.vendors.length > 0)
+
   useEffect(() => {
-    if (order && order.approvalStatus === 'pending' && order.orderType !== 'adhoc' && order.items?.length > 0) {
+    if (order && order.approvalStatus === 'pending' && order.orderType !== 'adhoc' && order.items?.length > 0 && !vendorConfirmed) {
       loadEligibleVendors()
     }
-  }, [order?._id, order?.approvalStatus])
+  }, [order?._id, order?.approvalStatus, vendorConfirmed])
 
   const loadEligibleVendors = async () => {
     setVendorLoading(true)
@@ -87,7 +89,6 @@ export default function OrderDetailPage() {
       const res = await routingApi.autoAssign(id!)
       if (res.data.success) {
         setAssignSuccess(`Auto-assigned to ${res.data.data?.[0]?.vendorName || 'vendor'} successfully`)
-        setVendorConfirmed(true)
         fetchOrder()
       } else {
         setAssignError(res.data.error || 'Auto-assignment failed')
@@ -116,7 +117,6 @@ export default function OrderDetailPage() {
         await routingApi.splitOrder(id!, assignments)
       }
       setAssignSuccess('Vendor(s) assigned successfully')
-      setVendorConfirmed(true)
       fetchOrder()
     } catch (e: any) {
       setAssignError(e.response?.data?.error || 'Assignment failed')
@@ -713,14 +713,16 @@ export default function OrderDetailPage() {
               <User className="w-4 h-4 text-gray-400" />
               <h2 className="font-semibold text-gray-900">Assign Vendor</h2>
             </div>
-            <button
-              onClick={handleAutoAssign}
-              disabled={assigning || vendorLoading || vendorConfirmed}
-              className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-primary-600 hover:bg-primary-700 text-white transition-colors disabled:opacity-50"
-            >
-              <Zap className="w-3.5 h-3.5" />
-              {assigning ? 'Assigning…' : 'Auto-Assign Best Vendor'}
-            </button>
+            {!vendorConfirmed && (
+              <button
+                onClick={handleAutoAssign}
+                disabled={assigning || vendorLoading}
+                className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-primary-600 hover:bg-primary-700 text-white transition-colors disabled:opacity-50"
+              >
+                <Zap className="w-3.5 h-3.5" />
+                {assigning ? 'Assigning…' : 'Auto-Assign Best Vendor'}
+              </button>
+            )}
           </div>
 
           <div className="p-5">
@@ -731,7 +733,23 @@ export default function OrderDetailPage() {
               <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-3 py-2 rounded text-sm">{assignError}</div>
             )}
 
-            {vendorLoading ? (
+            {/* Vendor already assigned — show name only */}
+            {vendorConfirmed ? (
+              <div className="space-y-3">
+                {order.vendors.map((v: any) => (
+                  <div key={v._id} className="flex items-center gap-3 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3">
+                    <div className="w-9 h-9 rounded-full bg-emerald-100 flex items-center justify-center">
+                      <CheckCircle className="w-4 h-4 text-emerald-600" />
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-sm font-semibold text-gray-900">{v.vendorName}</p>
+                      <p className="text-xs text-gray-500">{v.assignedItems?.length || 0} item(s) assigned • Status: {v.status}</p>
+                    </div>
+                    <span className="text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-1 rounded-full">Confirmed</span>
+                  </div>
+                ))}
+              </div>
+            ) : vendorLoading ? (
               <div className="flex items-center gap-2 text-sm text-gray-500">
                 <div className="w-4 h-4 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
                 Loading eligible vendors…
@@ -743,8 +761,6 @@ export default function OrderDetailPage() {
                 {order.items.map((item: any) => {
                   const itemId = item._id?.toString()
                   const productName = item.name || item.productId?.name || 'Product'
-                  const productCategoryId = item.productId?.categoryId?.toString()
-                  // Filter vendors that cover this product's category, or show all if no category info
                   const itemVendors = eligibleVendors.length > 0 ? eligibleVendors : []
                   return (
                     <div key={itemId} className="flex items-center gap-3 bg-gray-50 rounded-xl px-4 py-3">
@@ -757,8 +773,7 @@ export default function OrderDetailPage() {
                         <select
                           value={vendorAssignments[itemId] || ''}
                           onChange={e => setVendorAssignments(prev => ({ ...prev, [itemId]: e.target.value }))}
-                          disabled={vendorConfirmed}
-                          className="w-full appearance-none border border-gray-200 rounded-lg px-3 py-2 pr-8 text-sm bg-white focus:ring-2 focus:ring-primary-500 focus:border-primary-500 disabled:bg-gray-50 disabled:text-gray-400 disabled:cursor-not-allowed"
+                          className="w-full appearance-none border border-gray-200 rounded-lg px-3 py-2 pr-8 text-sm bg-white focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
                         >
                           <option value="">Select vendor…</option>
                           {itemVendors.map((v: any) => (
@@ -776,10 +791,10 @@ export default function OrderDetailPage() {
                 <div className="pt-2">
                   <button
                     onClick={handleConfirmAssignment}
-                    disabled={assigning || vendorConfirmed || Object.values(vendorAssignments).every(v => !v)}
+                    disabled={assigning || Object.values(vendorAssignments).every(v => !v)}
                     className="btn-primary text-sm disabled:opacity-50"
                   >
-                    {assigning ? 'Saving…' : vendorConfirmed ? 'Vendor Confirmed ✓' : 'Confirm Vendor Assignment'}
+                    {assigning ? 'Saving…' : 'Confirm Vendor Assignment'}
                   </button>
                 </div>
               </div>

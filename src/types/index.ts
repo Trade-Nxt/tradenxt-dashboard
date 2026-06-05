@@ -93,6 +93,7 @@ export interface Order {
   approvedBy?: string
   rejectionReason?: string
   vendorId?: string
+  vendors?: { _id: string; vendorId: string; vendorName: string; assignedItems: string[]; status: string }[]
   placedBy?: { firstName: string; lastName: string; role?: string; userType?: string }
   branchId?: { branchName: string }
   createdAt: string

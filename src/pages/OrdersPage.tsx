@@ -67,6 +67,11 @@ export default function OrdersPage() {
 
   const handleApproveOrder = async (orderId: string, e: React.MouseEvent) => {
     e.stopPropagation()
+    const order = orders.find(o => o._id === orderId)
+    if (order && order.orderType !== 'adhoc' && (!order.vendors || order.vendors.length === 0)) {
+      alert('Please assign a vendor before approving this order. Open the order detail page to assign.')
+      return
+    }
     setSelectedOrderId(orderId)
     setShowApproveDialog(true)
   }
@@ -82,8 +87,10 @@ export default function OrdersPage() {
       await ordersApi.approve(selectedOrderId, 'Approved from dashboard')
       setShowApproveDialog(false)
       fetchOrders()
-    } catch (error) {
-      console.error('Failed to approve order:', error)
+    } catch (error: any) {
+      const msg = error.response?.data?.error || 'Failed to approve order'
+      alert(msg)
+      console.error('Failed to approve order:', msg)
     }
   }
 
@@ -258,8 +265,9 @@ export default function OrdersPage() {
                           <>
                             <button 
                               onClick={(e) => handleApproveOrder(order._id, e)}
-                              className="text-green-600 hover:text-green-900 p-1"
-                              title="Approve Order"
+                              disabled={order.orderType !== 'adhoc' && (!order.vendors || order.vendors.length === 0)}
+                              className="text-green-600 hover:text-green-900 p-1 disabled:opacity-30 disabled:cursor-not-allowed"
+                              title={order.orderType !== 'adhoc' && (!order.vendors || order.vendors.length === 0) ? 'Assign a vendor first' : 'Approve Order'}
                             >
                               <Check className="h-4 w-4" />
                             </button>

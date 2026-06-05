@@ -160,13 +160,16 @@ export const ordersApi = {
 
 export const reportsApi = {
   getSalesReport: (params: { startDate: string; endDate: string; customerId?: string }) =>
-    api.get<ApiResponse<any>>('/admin/reports/sales', { params }),
+    api.get<ApiResponse<any>>('/reports/sales', { params }),
   
   getCustomerReport: (params: { startDate: string; endDate: string }) =>
-    api.get<ApiResponse<any>>('/admin/reports/customers', { params }),
+    api.get<ApiResponse<any>>('/reports/customers', { params }),
   
-  getProductReport: (params: { startDate: string; endDate: string }) =>
-    api.get<ApiResponse<any>>('/admin/reports/products', { params }),
+  getInventoryReport: () =>
+    api.get<ApiResponse<any>>('/reports/inventory'),
+  
+  getOrderStatusReport: (params: { startDate: string; endDate: string }) =>
+    api.get<ApiResponse<any>>('/reports/order-status', { params }),
 }
 
 export const categoriesApi = {
