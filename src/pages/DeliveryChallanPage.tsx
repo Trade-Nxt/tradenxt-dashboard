@@ -4,6 +4,7 @@ import { ArrowLeft, Printer, FileText } from 'lucide-react'
 import { challansApi } from '@/services/api'
 import { DeliveryChallan } from '@/types/deliveryChallan'
 import procuraiLogo from '@/assets/procurai-logo.png'
+import signatureImg from '@/assets/signature.png'
 
 export default function DeliveryChallanPage() {
   const { id, orderId } = useParams<{ id?: string; orderId?: string }>()
@@ -170,11 +171,9 @@ export default function DeliveryChallanPage() {
               </div>
             )}
             <div className="text-center w-52">
-              <div className="border border-gray-300 rounded h-16 mb-2 flex items-center justify-center">
-                <p className="text-xs text-gray-300 italic">Signature</p>
-              </div>
-              <p className="font-semibold text-gray-900 text-sm">{challan.authorizedSignatory}</p>
-              <p className="text-xs text-gray-500 mt-0.5">Authorized Signature</p>
+              <img src={signatureImg} alt="Signature" className="h-14 object-contain mx-auto mb-2" />
+              <p className="font-semibold text-gray-900 text-sm">Authorized Signature</p>
+              <p className="text-xs text-gray-500 mt-0.5">Director – Niladri Talukdar</p>
             </div>
           </div>
         </div>
