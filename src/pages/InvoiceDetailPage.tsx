@@ -65,13 +65,18 @@ export default function InvoiceDetailPage() {
       ? { name: invoice.customerId.companyName, street: invoice.customerId.addresses?.billing?.street, city: invoice.customerId.addresses?.billing?.city, state: invoice.customerId.addresses?.billing?.state, pincode: invoice.customerId.addresses?.billing?.pincode, country: 'India', gstin: '' }
       : null;
 
+  const rawSa = invoice.shippingAddress;
+  const resolvedShippingAddress = rawSa?.addressLine1
+    ? { name: '', street: rawSa.addressLine1, building: rawSa.addressLine2, city: rawSa.city, state: rawSa.state, pincode: rawSa.pincode, country: rawSa.country || 'India' }
+    : null;
+
   const printInvoice = {
     ...invoice,
     subject: invoice.subject || '',
     placeOfSupply: invoice.placeOfSupply || '',
     challanIds: (invoice.challans || []).map((c: any) => c.challanNumber).filter(Boolean),
     billingAddress: resolvedBillingAddress,
-    shippingAddress: null,
+    shippingAddress: resolvedShippingAddress,
     items: (invoice.items || []).map((item: any) => ({
       ...item,
       description: item.name,

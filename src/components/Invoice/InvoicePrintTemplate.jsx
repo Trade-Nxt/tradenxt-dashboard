@@ -75,7 +75,7 @@ export default function InvoicePrintTemplate({ invoice, company }) {
         .invoice-screen-preview #inv-root { display: block; }
       `}</style>
 
-      <div id="inv-root" style={{ fontFamily: 'Arial, Helvetica, sans-serif', fontSize: 11, color: '#222', background: '#fff', maxWidth: 800 }}>
+      <div id="inv-root" style={{ fontFamily: 'Arial, Helvetica, sans-serif', fontSize: 11, color: '#222', background: '#fff', width: '100%' }}>
 
         {/* ══ 1. HEADER — Logo left · TAX INVOICE right ══════════════════ */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', border, padding: '12px 16px' }}>
