@@ -162,14 +162,7 @@ export default function DeliveryChallanPage() {
               Items in Total: <span className="text-gray-900 font-bold">{challan.totalItemsCount}</span>
             </p>
           </div>
-          <div className="flex justify-between items-end">
-            {/* QR Code */}
-            {challan.qrCode && (
-              <div className="text-center">
-                <img src={challan.qrCode} alt="QR Code" className="w-28 h-28 border border-gray-200 rounded" />
-                <p className="text-[9px] text-gray-400 mt-1">Scan to verify</p>
-              </div>
-            )}
+          <div className="flex justify-end items-end">
             <div className="text-center w-52">
               <img src={signatureImg} alt="Signature" className="h-14 object-contain mx-auto mb-2" />
               <p className="font-semibold text-gray-900 text-sm">Authorized Signature</p>
