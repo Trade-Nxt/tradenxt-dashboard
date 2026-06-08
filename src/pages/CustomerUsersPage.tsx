@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { Plus, User, Mail, Phone, Shield, X, ArrowLeft } from 'lucide-react'
+import { User, ArrowLeft, Edit, Trash2 } from 'lucide-react'
 import { usersApi, customersApi } from '@/services/api'
-// import { userService, CustomerUser } from '@/services/userService'
 import { toast } from 'sonner'
 
-interface User {
+interface UserData {
   _id: string
   firstName: string
   lastName: string
   email: string
   phone: string
   role: string
+  userType: string
   isActive: boolean
   createdAt: string
 }
@@ -25,18 +25,12 @@ export default function CustomerUsersPage() {
   const { customerId } = useParams<{ customerId: string }>()
   const navigate = useNavigate()
   const [customer, setCustomer] = useState<Customer | null>(null)
-  const [users, setUsers] = useState<User[]>([])
+  const [users, setUsers] = useState<UserData[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  // const [showForm, setShowForm] = useState(false)
-  // const [editingUser, setEditingUser] = useState<CustomerUser | null>(null)
-  // const [formData, setFormData] = useState({
-  //   name: '',
-  //   email: '',
-  //   phone: '',
-  //   role: 'user',
-  //   branchIds: [] as string[]
-  // })
+  const [deleteUserId, setDeleteUserId] = useState<string | null>(null)
+  const [editingUser, setEditingUser] = useState<UserData | null>(null)
+  const [editForm, setEditForm] = useState({ firstName: '', lastName: '', email: '', phone: '', role: '', isActive: true })
 
   useEffect(() => {
     fetchData()
@@ -46,7 +40,7 @@ export default function CustomerUsersPage() {
     try {
       setLoading(true)
       const [usersResponse, customerResponse] = await Promise.all([
-        usersApi.getAll(), // Get all users from /users endpoint
+        usersApi.getAll({ customerId: customerId! }),
         customersApi.getById(customerId!)
       ])
       setUsers(usersResponse.data.users || [])
@@ -59,48 +53,42 @@ export default function CustomerUsersPage() {
     }
   }
 
-  // const handleSubmit = async (e: React.FormEvent) => {
-  //   e.preventDefault()
-  //   try {
-  //     if (editingUser) {
-  //       await userService.updateCustomerUser(customerId!, editingUser._id, formData)
-  //       toast.success('User updated successfully')
-  //     } else {
-  //       await userService.createCustomerUser(customerId!, formData)
-  //       toast.success('User created successfully')
-  //     }
-  //     setShowForm(false)
-  //     setEditingUser(null)
-  //     setFormData({ name: '', email: '', phone: '', role: 'user', branchIds: [] })
-  //     fetchData()
-  //   } catch (error: any) {
-  //     toast.error(error.response?.data?.message || 'Failed to save user')
-  //   }
-  // }
+  const handleDelete = async () => {
+    if (!deleteUserId) return
+    try {
+      await usersApi.delete(deleteUserId)
+      toast.success('User deleted successfully')
+      setDeleteUserId(null)
+      fetchData()
+    } catch (error: any) {
+      toast.error(error.response?.data?.error || 'Failed to delete user')
+    }
+  }
 
-  // const handleEdit = (user: CustomerUser) => {
-  //   setEditingUser(user)
-  //   setFormData({
-  //     name: user.name,
-  //     email: user.email,
-  //     phone: user.phone,
-  //     role: user.role,
-  //     branchIds: user.branchIds
-  //   })
-  //   setShowForm(true)
-  // }
+  const handleEditOpen = (user: UserData) => {
+    setEditingUser(user)
+    setEditForm({
+      firstName: user.firstName,
+      lastName: user.lastName,
+      email: user.email,
+      phone: user.phone,
+      role: user.role,
+      isActive: user.isActive
+    })
+  }
 
-  // const handleDelete = async (userId: string) => {
-  //   if (confirm('Are you sure you want to delete this user?')) {
-  //     try {
-  //       await userService.deleteCustomerUser(customerId!, userId)
-  //       toast.success('User deleted successfully')
-  //       fetchData()
-  //     } catch (error: any) {
-  //       toast.error(error.response?.data?.message || 'Failed to delete user')
-  //     }
-  //   }
-  // }
+  const handleEditSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingUser) return
+    try {
+      await usersApi.update(editingUser._id, editForm)
+      toast.success('User updated successfully')
+      setEditingUser(null)
+      fetchData()
+    } catch (error: any) {
+      toast.error(error.response?.data?.error || 'Failed to update user')
+    }
+  }
 
   if (loading) {
     return (
@@ -120,16 +108,11 @@ export default function CustomerUsersPage() {
           <ArrowLeft className="h-5 w-5" />
         </button>
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">All Users</h1>
-          <p className="text-gray-600">Users created in the system</p>
+          <h1 className="text-2xl font-bold text-gray-900">
+            Users — {customer?.companyName || 'Customer'}
+          </h1>
+          <p className="text-gray-600">Manage users for this customer</p>
         </div>
-        {/* <button
-          onClick={() => setShowForm(true)}
-          className="btn-primary flex items-center gap-2 ml-auto"
-        >
-          <Plus className="h-4 w-4" />
-          Add User
-        </button> */}
       </div>
 
       {error && (
@@ -148,18 +131,17 @@ export default function CustomerUsersPage() {
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Email</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Phone</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Role</th>
-                {/* <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Branches</th> */}
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Created</th>
-                {/* <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th> */}
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
               {users.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-8 text-center text-gray-500">
+                  <td colSpan={7} className="px-6 py-8 text-center text-gray-500">
                     <User className="h-12 w-12 mx-auto mb-2 text-gray-300" />
-                    <p>No users found.</p>
+                    <p>No users found for this customer.</p>
                   </td>
                 </tr>
               ) : (
@@ -177,9 +159,6 @@ export default function CustomerUsersPage() {
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       {user.role}
                     </td>
-                    {/* <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {user.branchIds.length} branches
-                    </td> */}
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
                         user.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
@@ -190,22 +169,24 @@ export default function CustomerUsersPage() {
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {new Date(user.createdAt).toLocaleDateString()}
                     </td>
-                    {/* <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                       <div className="flex justify-end gap-2">
                         <button
-                          onClick={() => handleEdit(user)}
+                          onClick={() => handleEditOpen(user)}
                           className="text-primary-600 hover:text-primary-900"
+                          title="Edit User"
                         >
                           <Edit className="h-4 w-4" />
                         </button>
                         <button
-                          onClick={() => handleDelete(user._id)}
+                          onClick={() => setDeleteUserId(user._id)}
                           className="text-red-600 hover:text-red-900"
+                          title="Delete User"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
-                    </td> */}
+                    </td>
                   </tr>
                 ))
               )}
@@ -214,30 +195,40 @@ export default function CustomerUsersPage() {
         </div>
       </div>
 
-      {/* User Form Modal */}
-      {/* {showForm && (
+      {/* Edit User Modal */}
+      {editingUser && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <h2 className="text-xl font-bold mb-4">
-              {editingUser ? 'Edit User' : 'Add New User'}
-            </h2>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
-                <input
-                  type="text"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
-                  required
-                />
+            <h2 className="text-xl font-bold mb-4 text-gray-900">Edit User</h2>
+            <form onSubmit={handleEditSubmit} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">First Name</label>
+                  <input
+                    type="text"
+                    value={editForm.firstName}
+                    onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Last Name</label>
+                  <input
+                    type="text"
+                    value={editForm.lastName}
+                    onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+                    required
+                  />
+                </div>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
                 <input
                   type="email"
-                  value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  value={editForm.email}
+                  onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
                   required
                 />
@@ -246,44 +237,75 @@ export default function CustomerUsersPage() {
                 <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
                 <input
                   type="tel"
-                  value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                  value={editForm.phone}
+                  onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
-                  required
                 />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Role</label>
                 <select
-                  value={formData.role}
-                  onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+                  value={editForm.role}
+                  onChange={(e) => setEditForm({ ...editForm, role: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
                 >
+                  <option value="central_admin">Central Admin</option>
+                  <option value="branch_admin">Branch Admin</option>
                   <option value="user">User</option>
-                  <option value="manager">Manager</option>
-                  <option value="admin">Admin</option>
                 </select>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  id="isActive"
+                  checked={editForm.isActive}
+                  onChange={(e) => setEditForm({ ...editForm, isActive: e.target.checked })}
+                  className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                />
+                <label htmlFor="isActive" className="text-sm font-medium text-gray-700">Active</label>
               </div>
               <div className="flex gap-4 pt-4">
                 <button
                   type="button"
-                  onClick={() => {
-                    setShowForm(false)
-                    setEditingUser(null)
-                    setFormData({ name: '', email: '', phone: '', role: 'user', branchIds: [] })
-                  }}
+                  onClick={() => setEditingUser(null)}
                   className="btn-secondary flex-1"
                 >
                   Cancel
                 </button>
                 <button type="submit" className="btn-primary flex-1">
-                  {editingUser ? 'Update' : 'Create'}
+                  Update
                 </button>
               </div>
             </form>
           </div>
         </div>
-      )} */}
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteUserId && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md">
+            <h2 className="text-xl font-bold mb-4 text-gray-900">Delete User</h2>
+            <p className="text-gray-600 mb-6">
+              Are you sure you want to delete this user? This action cannot be undone.
+            </p>
+            <div className="flex gap-4">
+              <button
+                onClick={() => setDeleteUserId(null)}
+                className="btn-secondary flex-1"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDelete}
+                className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg flex-1"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

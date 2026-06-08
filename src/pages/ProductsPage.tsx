@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Search, Edit, Trash2, Upload, Layers } from 'lucide-react'
+import { Plus, Search, Edit, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { productsApi } from '@/services/api'
 
@@ -116,10 +116,6 @@ export default function ProductsPage() {
             <Upload className="h-4 w-4" />
             Bulk Upload
           </button>
-          <button onClick={() => navigate('/combined-upload')} className="btn-secondary flex items-center gap-2">
-            <Layers className="h-4 w-4" />
-            Combined Bulk Upload
-          </button>
           <button onClick={() => navigate('/products/create')} className="btn-primary flex items-center gap-2">
             <Plus className="h-4 w-4" />
             Add Product
@@ -190,10 +186,7 @@ export default function ProductsPage() {
                   Category
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Base Price
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Unit
+                  Price
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Status
@@ -209,7 +202,7 @@ export default function ProductsPage() {
             <tbody className="bg-white divide-y divide-gray-200">
               {loading ? (
                 <tr>
-                  <td colSpan={9} className="px-6 py-4 text-center">
+                  <td colSpan={8} className="px-6 py-4 text-center">
                     <div className="flex justify-center">
                       <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-600"></div>
                     </div>
@@ -217,7 +210,7 @@ export default function ProductsPage() {
                 </tr>
               ) : products.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-6 py-4 text-center text-gray-500">
+                  <td colSpan={8} className="px-6 py-4 text-center text-gray-500">
                     No products found
                   </td>
                 </tr>
@@ -233,29 +226,18 @@ export default function ProductsPage() {
                         className="rounded border-gray-300 text-primary-600 focus:ring-primary-500 h-4 w-4"
                       />
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div>
-                        <div className="text-sm font-medium text-gray-900">
-                          {product.name}
-                        </div>
-                        <div className="text-sm text-gray-500 truncate max-w-xs">
-                          {product.description}
-                        </div>
-                      </div>
+                    <td className="px-6 py-4">
+                      <div className="text-sm font-medium text-gray-900">{product.name}</div>
+                      <div className="text-xs text-gray-500">{product.brand}</div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {product.sku}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {product.categoryId?.name || '-'}
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {product.categoryId?.level2SubCategory || product.categoryId?.level1MainCategory || '-'}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       ₹{product.pricing?.basePrice?.toFixed(2)}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {product.inventory?.packLabel && product.inventory?.packSize && product.inventory.packSize !== 1
-                        ? `${product.inventory.packLabel} (${product.inventory.packSize} ${product.inventory.unit})`
-                        : product.inventory?.unit}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${

@@ -1,7 +1,7 @@
 import { useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import * as XLSX from 'xlsx'
-import { Upload, Download, FileSpreadsheet, CheckCircle, XCircle, ArrowLeft } from 'lucide-react'
+import { Upload, Download, FileSpreadsheet, CheckCircle, XCircle, SkipForward, ArrowLeft } from 'lucide-react'
 import { productsApi } from '@/services/api'
 
 interface UploadResult {
@@ -9,6 +9,7 @@ interface UploadResult {
   totalRows: number
   results: {
     success: { row: number; sku: string; name: string }[]
+    skipped: { row: number; name: string; sku: string; reason: string }[]
     errors: { row: number; error: string; data: any }[]
   }
 }
@@ -109,11 +110,28 @@ export default function ProductBulkUploadPage() {
               <CheckCircle className="w-5 h-5" />
               <span className="font-medium">{result.results.success.length} added</span>
             </div>
+            <div className="flex items-center gap-2 text-yellow-600">
+              <SkipForward className="w-5 h-5" />
+              <span className="font-medium">{result.results.skipped?.length || 0} skipped</span>
+            </div>
             <div className="flex items-center gap-2 text-red-600">
               <XCircle className="w-5 h-5" />
               <span className="font-medium">{result.results.errors.length} failed</span>
             </div>
           </div>
+
+          {result.results.skipped?.length > 0 && (
+            <div className="mt-4">
+              <h3 className="text-sm font-semibold text-yellow-700 mb-2">Skipped (duplicates):</h3>
+              <div className="max-h-40 overflow-y-auto border rounded text-sm">
+                <div className="flex flex-wrap gap-2 p-3">
+                  {result.results.skipped.map((s, i) => (
+                    <span key={i} className="bg-yellow-50 text-yellow-700 px-2 py-1 rounded text-xs">{s.name}</span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
 
           {result.results.errors.length > 0 && (
             <div className="mt-4">

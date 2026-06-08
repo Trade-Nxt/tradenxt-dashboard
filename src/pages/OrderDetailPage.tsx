@@ -69,10 +69,26 @@ export default function OrderDetailPage() {
   const vendorConfirmed = !!(order?.vendors && order.vendors.length > 0)
 
   useEffect(() => {
-    if (order && order.approvalStatus === 'pending' && order.orderType !== 'adhoc' && order.items?.length > 0 && !vendorConfirmed) {
+    if (order && (order.approvalStatus === 'pending' || order.routingStatus === 'pending') && order.orderType !== 'adhoc' && order.items?.length > 0 && !vendorConfirmed) {
       loadEligibleVendors()
     }
-  }, [order?._id, order?.approvalStatus, vendorConfirmed])
+  }, [order?._id, order?.approvalStatus, order?.routingStatus, vendorConfirmed])
+
+  // Auto-select first vendor for each item when eligible vendors load
+  useEffect(() => {
+    if (eligibleVendors.length > 0 && order?.items?.length > 0 && !vendorConfirmed) {
+      const defaults: Record<string, string> = {}
+      for (const item of order.items) {
+        const itemId = item._id?.toString()
+        if (itemId && !vendorAssignments[itemId]) {
+          defaults[itemId] = eligibleVendors[0].vendorId
+        }
+      }
+      if (Object.keys(defaults).length > 0) {
+        setVendorAssignments(prev => ({ ...prev, ...defaults }))
+      }
+    }
+  }, [eligibleVendors, order?.items, vendorConfirmed])
 
   const loadEligibleVendors = async () => {
     setVendorLoading(true)
@@ -705,8 +721,35 @@ export default function OrderDetailPage() {
         </div>
       )}
 
+      {/* ── VENDOR REJECTION ALERT ── */}
+      {order.vendorRejections && order.vendorRejections.length > 0 && (
+        <div className="card overflow-hidden border border-red-200">
+          <div className="px-5 py-4 border-b border-red-100 bg-red-50 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-red-500" />
+            <h2 className="font-semibold text-red-700">Vendor Rejection(s)</h2>
+          </div>
+          <div className="p-5 space-y-3">
+            {order.vendorRejections.map((rej: any, i: number) => (
+              <div key={i} className="flex items-start gap-3 bg-red-50/50 border border-red-100 rounded-xl px-4 py-3">
+                <XCircle className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">{rej.vendorName} rejected this order</p>
+                  <p className="text-xs text-gray-600 mt-0.5">Reason: {rej.reason}{rej.details ? ` — ${rej.details}` : ''}</p>
+                  {rej.rejectedAt && <p className="text-xs text-gray-400 mt-1">{new Date(rej.rejectedAt).toLocaleString('en-IN')}</p>}
+                </div>
+              </div>
+            ))}
+            {order.routingStatus === 'pending' && (
+              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 font-medium">
+                ⚠️ Please re-assign a vendor below for this order.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* ── VENDOR ASSIGNMENT PANEL ── */}
-      {!isAdhoc && order.approvalStatus === 'pending' && (
+      {!isAdhoc && (order.approvalStatus === 'pending' || order.routingStatus === 'pending') && !(order.childOrderIds && order.childOrderIds.length > 0) && (
         <div className="card overflow-hidden">
           <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -775,7 +818,6 @@ export default function OrderDetailPage() {
                           onChange={e => setVendorAssignments(prev => ({ ...prev, [itemId]: e.target.value }))}
                           className="w-full appearance-none border border-gray-200 rounded-lg px-3 py-2 pr-8 text-sm bg-white focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
                         >
-                          <option value="">Select vendor…</option>
                           {itemVendors.map((v: any) => (
                             <option key={v.vendorId} value={v.vendorId}>
                               {v.companyName} — Score: {v.scores?.total ?? '—'}
@@ -800,6 +842,49 @@ export default function OrderDetailPage() {
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {/* ── CHILD ORDERS (split order) ── */}
+      {order.childOrderIds && order.childOrderIds.length > 0 && (
+        <div className="card overflow-hidden">
+          <div className="px-5 py-4 border-b border-gray-100 flex items-center gap-2">
+            <Package className="w-4 h-4 text-gray-400" />
+            <h2 className="font-semibold text-gray-900">Split Orders</h2>
+            <span className="text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full ml-1">{order.childOrderIds.length} vendor(s)</span>
+          </div>
+          <div className="p-5 space-y-3">
+            {order.childOrderIds.map((child: any) => {
+              const childCfg = STATUS_CONFIG[child.status] || STATUS_CONFIG['pending']
+              const ChildIcon = childCfg.icon
+              return (
+                <div key={child._id} className="flex items-center gap-4 bg-gray-50 rounded-xl px-4 py-3 hover:bg-gray-100 transition-colors cursor-pointer" onClick={() => navigate(`/orders/${child._id}`)}>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-gray-900">{child.orderNumber}</p>
+                    <p className="text-xs text-gray-500">Vendor: {child.assignedVendorName} • {child.items?.length || 0} item(s)</p>
+                  </div>
+                  <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full ${childCfg.classes}`}>
+                    <ChildIcon style={{ width: '10px', height: '10px' }} />
+                    {childCfg.label}
+                  </span>
+                  <span className="text-sm font-bold text-gray-900">{formatCurrency(child.totals?.grandTotal || 0)}</span>
+                  <ChevronRight className="w-4 h-4 text-gray-400" />
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ── PARENT ORDER LINK ── */}
+      {order.parentOrderId && (
+        <div className="card p-4 flex items-center gap-3 cursor-pointer hover:bg-gray-50" onClick={() => navigate(`/orders/${order.parentOrderId._id}`)}>
+          <ArrowLeft className="w-4 h-4 text-gray-400" />
+          <span className="text-sm text-gray-600">This is a child order split from</span>
+          <span className="text-sm font-semibold text-primary-600">{order.parentOrderId.orderNumber}</span>
+          {order.assignedVendorName && (
+            <span className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full ml-auto">Vendor: {order.assignedVendorName}</span>
+          )}
         </div>
       )}
 

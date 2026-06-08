@@ -33,7 +33,22 @@ export default function CustomersPage() {
       console.log('API Response:', response.data)
       
       const data = response.data
-      setCustomers(data.customers || [])
+      const raw = data.customers || []
+      // Group: main clients first, each followed by their branches
+      const mains = raw.filter((c: any) => c.customerType !== 'branch')
+      const branches = raw.filter((c: any) => c.customerType === 'branch')
+      const grouped: Customer[] = []
+      for (const main of mains) {
+        grouped.push(main)
+        grouped.push(...branches.filter((b: any) => {
+          const parentId = typeof b.parentCustomerId === 'object' ? b.parentCustomerId?._id : b.parentCustomerId
+          return parentId === main._id
+        }))
+      }
+      // Append orphan branches (no matching parent on this page)
+      const usedIds = new Set(grouped.map(c => c._id))
+      grouped.push(...branches.filter(b => !usedIds.has(b._id)))
+      setCustomers(grouped)
       setTotal(data.pagination?.total || 0)
       setPages(data.pagination?.pages || 0)
       // Clear selection when data reloads
@@ -297,7 +312,7 @@ export default function CustomersPage() {
                             </div>
                           )}
                           <div className="text-sm text-gray-500">
-                            {customer.addresses?.billing?.city || (customer as any).address?.city}, {customer.addresses?.billing?.state || (customer as any).address?.state}
+                            {(customer as any).billToAddress?.city || customer.addresses?.billing?.city || (customer as any).address?.city}, {(customer as any).billToAddress?.state || customer.addresses?.billing?.state || (customer as any).address?.state}
                           </div>
                         </div>
                       </td>

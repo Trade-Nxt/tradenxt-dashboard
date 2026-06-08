@@ -85,6 +85,12 @@ export const usersApi = {
   
   getById: (id: string) =>
     api.get<ApiResponse<User>>(`/users/${id}`),
+
+  update: (id: string, data: Partial<User>) =>
+    api.put<ApiResponse<User>>(`/users/${id}`, data),
+
+  delete: (id: string) =>
+    api.delete<ApiResponse<void>>(`/users/${id}`),
 }
 
 export const productsApi = {
