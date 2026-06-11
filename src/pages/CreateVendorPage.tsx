@@ -80,6 +80,18 @@ export default function CreateVendorPage() {
     if (isEditMode && id) fetchVendorData(id)
   }, [isEditMode, id])
 
+  const normalizePaymentTerms = (raw: string | undefined): string => {
+    if (!raw) return 'net_30'
+    const lower = raw.toLowerCase().replace(/\s+/g, '_')
+    if (lower === 'advance' || lower === 'immediate') return 'immediate'
+    if (lower === 'not_decided') return 'not_decided'
+    if (lower.includes('15')) return 'net_15'
+    if (lower.includes('30')) return 'net_30'
+    if (lower.includes('45')) return 'net_45'
+    if (lower.includes('60')) return 'net_60'
+    return 'net_30'
+  }
+
   const fetchVendorData = async (vendorId: string) => {
     try {
       setIsLoadingData(true)
@@ -128,8 +140,8 @@ export default function CreateVendorPage() {
         })),
         documents: v.documents || [],
         settings: {
-          paymentTerms: v.paymentTerms?.replace('Net ', 'net_') || 'net_30',
-          creditDays: parseInt(v.paymentTerms?.replace('Net ', '')) || 30,
+          paymentTerms: normalizePaymentTerms(v.paymentTerms),
+          creditDays: v.creditDays || parseInt(v.paymentTerms?.replace(/\D/g, '')) || 30,
           preferredDeliveryDays: v.preferredDeliveryDays || ['Mon','Tue','Wed','Thu','Fri'],
           isActive: v.isActive ?? true,
           portalAccess: v.portalAccess ?? false,
@@ -264,7 +276,7 @@ export default function CreateVendorPage() {
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
             </div>
           ) : (
-            <CurrentStepComponent data={vendorData} onUpdate={updateVendorData} />
+            <CurrentStepComponent data={vendorData} onUpdate={updateVendorData} isEditMode={isEditMode} />
           )}
         </div>
 

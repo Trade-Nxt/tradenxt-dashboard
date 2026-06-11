@@ -35,9 +35,6 @@ export default function OrderDetailPage() {
   const [challan, setChallan] = useState<any>(null)
   const [generatingChallan, setGeneratingChallan] = useState(false)
   const [loading, setLoading] = useState(true)
-  const [showInvoiceModal, setShowInvoiceModal] = useState(false)
-  const [invoiceData, setInvoiceData] = useState({ paymentTerms: 'Net 30', notes: '' })
-  const [generating, setGenerating] = useState(false)
   const [updatingStatus, setUpdatingStatus] = useState(false)
   const [showRejectModal, setShowRejectModal] = useState(false)
   const [rejectionReason, setRejectionReason] = useState('')
@@ -237,19 +234,6 @@ export default function OrderDetailPage() {
 
   const selectHsn = (h: any) => { setHsnResolved(h); setHsnInput(h.hsnCode); setHsnResults([]) }
 
-  const handleGenerateInvoice = async () => {
-    setGenerating(true)
-    try {
-      await invoiceService.generateInvoice(id!, invoiceData)
-      setShowInvoiceModal(false)
-      checkInvoice()
-    } catch (error: any) {
-      alert(error.response?.data?.error || 'Failed to generate invoice')
-    } finally {
-      setGenerating(false)
-    }
-  }
-
   const handleStatusChange = async (newStatus: string) => {
     setUpdatingStatus(true)
     try {
@@ -260,6 +244,16 @@ export default function OrderDetailPage() {
       }
       await fetchOrder()
       await checkChallan()
+      // Auto-generate invoice when marked as delivered
+      if (newStatus === 'delivered') {
+        try {
+          await invoiceService.generateInvoice(id!, {})
+          await checkInvoice()
+          notify.success('Order delivered & invoice generated automatically')
+        } catch (invErr: any) {
+          notify.error(invErr.response?.data?.error || 'Order delivered but invoice generation failed')
+        }
+      }
     } catch (error: any) {
       alert(error.response?.data?.error || 'Failed to update status')
     } finally {
@@ -315,7 +309,6 @@ export default function OrderDetailPage() {
 
   const cfg = STATUS_CONFIG[order.status] ?? STATUS_CONFIG['pending']
   const StatusIcon = cfg.icon
-  const canGenerateInvoice = (order.approvalStatus === 'approved' || order.approvalStatus === 'not_required') && !invoice
   const currentStepIndex = STATUS_STEPS.indexOf(order.status)
   const isTerminal = ['rejected', 'cancelled', 'quote_rejected'].includes(order.status)
   const isAdhoc = order.orderType === 'adhoc'
@@ -361,11 +354,6 @@ export default function OrderDetailPage() {
                   <XCircle className="w-4 h-4" /> Reject
                 </button>
               </>
-            )}
-            {canGenerateInvoice && (
-              <button onClick={() => setShowInvoiceModal(true)} className="btn-primary flex items-center gap-2 text-sm">
-                <FileText className="w-4 h-4" /> Outbound Invoice
-              </button>
             )}
             {invoice && (
               <button onClick={() => navigate(`/invoices/${invoice._id}`)} className="btn-secondary flex items-center gap-2 text-sm">
@@ -1055,45 +1043,6 @@ export default function OrderDetailPage() {
         </div>
       )}
 
-      {/* ── GENERATE INVOICE MODAL ── */}
-      {showInvoiceModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
-            <div className="w-12 h-12 bg-primary-50 rounded-2xl flex items-center justify-center mb-4">
-              <FileText className="w-6 h-6 text-primary-600" />
-            </div>
-            <h3 className="text-lg font-bold text-gray-900 mb-4">Outbound Invoice</h3>
-            <div className="space-y-4 mb-6">
-              <div>
-                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Payment Terms</label>
-                <select
-                  value={invoiceData.paymentTerms}
-                  onChange={e => setInvoiceData({ ...invoiceData, paymentTerms: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                >
-                  {['Net 15', 'Net 30', 'Net 45', 'Net 60'].map(t => <option key={t}>{t}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Notes (Optional)</label>
-                <textarea
-                  value={invoiceData.notes}
-                  onChange={e => setInvoiceData({ ...invoiceData, notes: e.target.value })}
-                  rows={3}
-                  placeholder="Add notes for the customer…"
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 resize-none"
-                />
-              </div>
-            </div>
-            <div className="flex gap-3">
-              <button onClick={() => setShowInvoiceModal(false)} className="flex-1 btn-secondary" disabled={generating}>Cancel</button>
-              <button onClick={handleGenerateInvoice} disabled={generating} className="flex-1 btn-primary disabled:opacity-50">
-                {generating ? 'Generating…' : 'Generate'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

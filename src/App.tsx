@@ -36,6 +36,8 @@ import VendorMappingPage from './pages/VendorMappingPage'
 import VendorRequestsPage from './pages/VendorRequestsPage'
 import VendorRequestDetailPage from './pages/VendorRequestDetailPage'
 import VendorCatalogUploadsPage from './pages/VendorCatalogUploadsPage'
+import InvoiceSettingsPage from './pages/InvoiceSettingsPage'
+import PaymentsPage from './pages/PaymentsPage'
 
 function App() {
   const { isAuthenticated } = useAuthStore()
@@ -93,6 +95,8 @@ function App() {
               <Route path="/vendor-requests" element={<VendorRequestsPage />} />
               <Route path="/vendor-requests/:id" element={<VendorRequestDetailPage />} />
               <Route path="/vendor-catalog-uploads" element={<VendorCatalogUploadsPage />} />
+              <Route path="/invoice-settings" element={<InvoiceSettingsPage />} />
+              <Route path="/payments" element={<PaymentsPage />} />
             </Routes>
           </DashboardLayout>
         } />

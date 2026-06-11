@@ -19,7 +19,9 @@ import {
   Building2,
   ClipboardList,
   Upload,
-  Zap
+  Zap,
+  Settings,
+  CreditCard
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { cn } from '@/lib/utils'
@@ -32,10 +34,12 @@ const navigation = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard },
   { name: 'Customers', href: '/customers', icon: Users },
   { name: 'Vendors', href: '/vendors', icon: Building2 },
+  { name: 'Invoice Settings', href: '/invoice-settings', icon: Settings },
   { name: 'Categories', href: '/categories', icon: FolderTree },
   { name: 'Products', href: '/products', icon: Package },
   { name: 'Orders', href: '/orders', icon: ShoppingCart },
   { name: 'Inbound Invoices', href: '/invoices', icon: FileText },
+  { name: 'Payments', href: '/payments', icon: CreditCard },
   { name: 'Challans', href: '/challans', icon: Truck },
   { name: 'Reports', href: '/reports', icon: BarChart3 },
   { name: 'HSN Codes', href: '/hsn', icon: Hash },

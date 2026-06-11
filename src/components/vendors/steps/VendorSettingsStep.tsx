@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { customersApi } from '@/services/api'
 
 const schema = z.object({
-  paymentTerms: z.enum(['advance', 'net_15', 'net_30', 'net_45', 'net_60']),
+  paymentTerms: z.enum(['advance', 'immediate', 'net_15', 'net_30', 'net_45', 'net_60', 'not_decided']),
   creditDays: z.number(),
   isActive: z.boolean(),
   portalAccess: z.boolean(),
@@ -14,7 +14,7 @@ const schema = z.object({
 type FormData = z.infer<typeof schema>
 
 const PAYMENT_TERMS_DAYS: Record<string, number> = {
-  advance: 0, net_15: 15, net_30: 30, net_45: 45, net_60: 60,
+  advance: 0, immediate: 0, net_15: 15, net_30: 30, net_45: 45, net_60: 60, not_decided: 0,
 }
 
 const DAYS_OF_WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -24,9 +24,20 @@ interface Client { _id: string; companyName: string; isActive?: boolean; byvEnab
 interface Props {
   data: any
   onUpdate: (data: any, key: string) => void
+  isEditMode?: boolean
 }
 
-export default function VendorSettingsStep({ data, onUpdate }: Props) {
+const PAYMENT_TERMS_LABELS: Record<string, string> = {
+  advance: 'Immediate Payment',
+  immediate: 'Immediate Payment',
+  net_15: 'Net 15 Days',
+  net_30: 'Net 30 Days',
+  net_45: 'Net 45 Days',
+  net_60: 'Net 60 Days',
+  not_decided: 'Not yet decided',
+}
+
+export default function VendorSettingsStep({ data, onUpdate, isEditMode }: Props) {
   const { register, watch, setValue } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -153,13 +164,30 @@ export default function VendorSettingsStep({ data, onUpdate }: Props) {
         {/* Payment Terms */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">Payment Terms *</label>
-          <select {...register('paymentTerms')} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500">
-            <option value="advance">Advance Payment</option>
-            <option value="net_15">Net 15 Days</option>
-            <option value="net_30">Net 30 Days</option>
-            <option value="net_45">Net 45 Days</option>
-            <option value="net_60">Net 60 Days</option>
-          </select>
+          {isEditMode ? (
+            <>
+              <p className="w-full px-3 py-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-700 text-sm">
+                {PAYMENT_TERMS_LABELS[watchedData.paymentTerms] || watchedData.paymentTerms}
+              </p>
+              <p className="text-xs text-gray-500 mt-1">Payment terms can only be changed from the <strong>Invoice Settings</strong> page.</p>
+            </>
+          ) : (
+            <>
+              <select {...register('paymentTerms')} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500">
+                <option value="immediate">Immediate Payment</option>
+                <option value="net_15">Net 15 Days</option>
+                <option value="net_30">Net 30 Days</option>
+                <option value="net_45">Net 45 Days</option>
+                <option value="net_60">Net 60 Days</option>
+                <option value="not_decided">Not yet decided</option>
+              </select>
+              {watchedData.paymentTerms === 'not_decided' && (
+                <p className="mt-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-3 py-2">
+                  ⚠️ This vendor cannot be used for order routing or invoicing until invoice settings are configured in <strong>Invoice Settings</strong> page.
+                </p>
+              )}
+            </>
+          )}
         </div>
 
         {/* Credit Days (auto) */}
