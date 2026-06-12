@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Plus, X, Save, MapPin, Package, Zap, Settings } from 'lucide-react'
-import { vendorsApi, categoriesApi } from '@/services/api'
+import { ArrowLeft, Plus, X, Save, MapPin, Package, Zap, Settings, Clock, CheckCircle } from 'lucide-react'
+import { vendorsApi, categoriesApi, api } from '@/services/api'
 import { useNotification } from '@/hooks/useNotification'
 
 const PRICING_TIERS = ['competitive', 'standard', 'premium']
@@ -44,6 +44,20 @@ export default function VendorMappingPage() {
   const [maxValuePerDay, setMaxValuePerDay] = useState(1000000)
   const [isActive, setIsActive] = useState(true)
 
+  // TAT state
+  const [tatRecords, setTatRecords] = useState<any[]>([])
+  const [tatRequests, setTatRequests] = useState<any[]>([])
+  const [tatLoading, setTatLoading] = useState(false)
+  const [showTatModal, setShowTatModal] = useState(false)
+  const [tatForm, setTatForm] = useState({ destinationCity: '', tatDays: '', vendorSpecific: true })
+  const [tatSaving, setTatSaving] = useState(false)
+  const [editTatId, setEditTatId] = useState<string | null>(null)
+  const [editTatDays, setEditTatDays] = useState('')
+  const [deactivateId, setDeactivateId] = useState<string | null>(null)
+  const [rejectModal, setRejectModal] = useState<{ id: string } | null>(null)
+  const [rejectNote, setRejectNote] = useState('')
+  const [reviewingId, setReviewingId] = useState<string | null>(null)
+
   useEffect(() => { if (id) loadAll() }, [id])
 
   const loadAll = async () => {
@@ -58,8 +72,6 @@ export default function VendorMappingPage() {
       setVendor(v)
       setMapping(m)
 
-      // Resolve category names — backend populates level fields via populate()
-      // If somehow still a raw ID, fetch individually
       const resolved = await Promise.all(
         (m.categories || []).map(async (c: any) => {
           const cat = c.categoryId
@@ -92,6 +104,24 @@ export default function VendorMappingPage() {
       notify.error(e.response?.data?.error || 'Failed to load mapping')
     } finally {
       setLoading(false)
+      loadTAT()
+    }
+  }
+
+  const loadTAT = async () => {
+    if (!id) return
+    setTatLoading(true)
+    try {
+      const [tatRes, reqRes] = await Promise.all([
+        api.get(`/tat/admin?vendorId=${id}`),
+        api.get(`/tat/admin/requests?vendorId=${id}`)
+      ])
+      setTatRecords(tatRes.data.data || [])
+      setTatRequests(reqRes.data.data || [])
+    } catch {
+      // silently ignore
+    } finally {
+      setTatLoading(false)
     }
   }
 
@@ -170,6 +200,80 @@ export default function VendorMappingPage() {
     }
   }
 
+  const handleTatAdd = async () => {
+    if (!tatForm.destinationCity.trim() || !tatForm.tatDays) return
+    setTatSaving(true)
+    try {
+      await api.post('/tat/admin', {
+        vendorId: tatForm.vendorSpecific ? id : null,
+        originCity: vendor?.warehouseAddress?.city || '',
+        destinationCity: tatForm.destinationCity.trim(),
+        tatDays: Number(tatForm.tatDays)
+      })
+      setShowTatModal(false)
+      setTatForm({ destinationCity: '', tatDays: '', vendorSpecific: true })
+      notify.success('TAT added successfully')
+      loadTAT()
+    } catch (e: any) {
+      notify.error(e.response?.data?.error || 'Failed to add TAT')
+    } finally {
+      setTatSaving(false)
+    }
+  }
+
+  const handleTatEdit = async (tatId: string) => {
+    if (!editTatDays) return
+    try {
+      await api.put(`/tat/admin/${tatId}`, { tatDays: Number(editTatDays) })
+      setEditTatId(null)
+      setEditTatDays('')
+      notify.success('TAT updated')
+      loadTAT()
+    } catch (e: any) {
+      notify.error(e.response?.data?.error || 'Failed to update TAT')
+    }
+  }
+
+  const handleTatDeactivate = async (tatId: string) => {
+    try {
+      await api.delete(`/tat/admin/${tatId}`)
+      setDeactivateId(null)
+      notify.success('TAT deactivated')
+      loadTAT()
+    } catch (e: any) {
+      notify.error(e.response?.data?.error || 'Failed to deactivate TAT')
+    }
+  }
+
+  const handleTatApprove = async (reqId: string) => {
+    setReviewingId(reqId)
+    try {
+      await api.put(`/tat/admin/requests/${reqId}/review`, { action: 'approve' })
+      notify.success('Request approved')
+      loadTAT()
+    } catch (e: any) {
+      notify.error(e.response?.data?.error || 'Failed to approve')
+    } finally {
+      setReviewingId(null)
+    }
+  }
+
+  const handleTatReject = async () => {
+    if (!rejectModal) return
+    setReviewingId(rejectModal.id)
+    try {
+      await api.put(`/tat/admin/requests/${rejectModal.id}/review`, { action: 'reject', reviewNote: rejectNote })
+      setRejectModal(null)
+      setRejectNote('')
+      notify.success('Request rejected')
+      loadTAT()
+    } catch (e: any) {
+      notify.error(e.response?.data?.error || 'Failed to reject')
+    } finally {
+      setReviewingId(null)
+    }
+  }
+
   if (loading) return (
     <div className="flex justify-center py-20">
       <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" />
@@ -227,7 +331,6 @@ export default function VendorMappingPage() {
         </div>
         <p className="text-xs text-gray-500">Only orders containing products from these categories will route to this vendor.</p>
 
-        {/* Search */}
         <div className="relative">
           <input
             value={catSearch}
@@ -259,7 +362,6 @@ export default function VendorMappingPage() {
           )}
         </div>
 
-        {/* Selected chips */}
         {selectedCategories.length === 0 ? (
           <p className="text-sm text-gray-400 italic">No categories added yet — search above or click Select All.</p>
         ) : (
@@ -353,6 +455,154 @@ export default function VendorMappingPage() {
         )}
       </div>
 
+      {/* ── City-wise TAT ── */}
+      <div className="card p-6 space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <Clock className="w-4 h-4 text-gray-400" />
+              <h2 className="font-semibold text-gray-900">City-wise TAT</h2>
+            </div>
+            <p className="text-xs text-gray-500 mt-0.5 ml-6">Set guaranteed delivery days from this vendor's warehouse to each destination city</p>
+          </div>
+          <button onClick={() => setShowTatModal(true)} className="btn-primary flex items-center gap-1.5 text-sm">
+            <Plus className="w-4 h-4" /> Add TAT
+          </button>
+        </div>
+
+        {tatLoading ? (
+          <div className="flex justify-center py-6"><div className="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-600" /></div>
+        ) : tatRecords.length === 0 ? (
+          <p className="text-sm text-gray-400 italic">No TAT configured for this vendor yet.</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-gray-100">
+                {['Destination City', 'TAT Days', 'Type', 'Actions'].map(h => (
+                  <th key={h} className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide pb-2 pr-4">{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {tatRecords.map(r => (
+                <tr key={r._id} className="border-b border-gray-50 last:border-0">
+                  <td className="py-2.5 pr-4 font-medium text-gray-800">{r.destinationCity}</td>
+                  <td className="py-2.5 pr-4">
+                    {editTatId === r._id ? (
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="number" min={1}
+                          value={editTatDays}
+                          onChange={e => setEditTatDays(e.target.value)}
+                          className="w-20 border border-gray-200 rounded px-2 py-1 text-sm focus:ring-2 focus:ring-primary-500"
+                        />
+                        <button onClick={() => handleTatEdit(r._id)} className="text-xs text-emerald-600 font-medium hover:text-emerald-800">Save</button>
+                        <button onClick={() => { setEditTatId(null); setEditTatDays('') }} className="text-xs text-gray-400 hover:text-gray-600">Cancel</button>
+                      </div>
+                    ) : (
+                      <span>{r.tatDays} day{r.tatDays !== 1 ? 's' : ''}</span>
+                    )}
+                  </td>
+                  <td className="py-2.5 pr-4">
+                    <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
+                      r.vendorId ? 'bg-blue-50 text-blue-700' : 'bg-gray-100 text-gray-600'
+                    }`}>
+                      {r.vendorId ? 'Vendor-specific' : 'Platform default'}
+                    </span>
+                  </td>
+                  <td className="py-2.5">
+                    {deactivateId === r._id ? (
+                      <div className="flex items-center gap-2 text-xs">
+                        <span className="text-gray-600">Confirm?</span>
+                        <button onClick={() => handleTatDeactivate(r._id)} className="text-red-600 font-medium hover:text-red-800">Yes</button>
+                        <button onClick={() => setDeactivateId(null)} className="text-gray-400 hover:text-gray-600">No</button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-3">
+                        <button
+                          onClick={() => { setEditTatId(r._id); setEditTatDays(String(r.tatDays)) }}
+                          className="text-xs text-primary-600 hover:text-primary-800 font-medium"
+                        >Edit</button>
+                        <button
+                          onClick={() => setDeactivateId(r._id)}
+                          className="text-xs text-red-500 hover:text-red-700 font-medium"
+                        >Deactivate</button>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {/* ── Vendor TAT Requests ── */}
+      <div className="card p-6 space-y-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <CheckCircle className="w-4 h-4 text-gray-400" />
+            <h2 className="font-semibold text-gray-900">Vendor TAT requests</h2>
+          </div>
+          <p className="text-xs text-gray-500 mt-0.5 ml-6">Review TAT requests submitted by this vendor</p>
+        </div>
+
+        {tatLoading ? (
+          <div className="flex justify-center py-6"><div className="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-600" /></div>
+        ) : tatRequests.length === 0 ? (
+          <p className="text-sm text-gray-400 italic">No TAT requests from this vendor.</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-gray-100">
+                {['Destination City', 'Origin City', 'Requested Days', 'Submitted On', 'Status', 'Actions'].map(h => (
+                  <th key={h} className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide pb-2 pr-4">{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {tatRequests.map(r => (
+                <tr key={r._id} className="border-b border-gray-50 last:border-0">
+                  <td className="py-2.5 pr-4 font-medium text-gray-800">{r.destinationCity}</td>
+                  <td className="py-2.5 pr-4 text-gray-600">{r.originCity}</td>
+                  <td className="py-2.5 pr-4">{r.requestedTatDays} day{r.requestedTatDays !== 1 ? 's' : ''}</td>
+                  <td className="py-2.5 pr-4 text-gray-500">{new Date(r.createdAt).toLocaleDateString('en-IN')}</td>
+                  <td className="py-2.5 pr-4">
+                    <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
+                      r.status === 'pending' ? 'bg-amber-100 text-amber-700' :
+                      r.status === 'approved' ? 'bg-emerald-100 text-emerald-700' :
+                      'bg-red-100 text-red-600'
+                    }`}>
+                      {r.status.charAt(0).toUpperCase() + r.status.slice(1)}
+                    </span>
+                  </td>
+                  <td className="py-2.5">
+                    {r.status === 'pending' && (
+                      <div className="flex items-center gap-3">
+                        <button
+                          onClick={() => handleTatApprove(r._id)}
+                          disabled={reviewingId === r._id}
+                          className="text-xs text-emerald-600 hover:text-emerald-800 font-medium disabled:opacity-50"
+                        >
+                          {reviewingId === r._id ? 'Working…' : 'Approve'}
+                        </button>
+                        <button
+                          onClick={() => { setRejectModal({ id: r._id }); setRejectNote('') }}
+                          disabled={reviewingId === r._id}
+                          className="text-xs text-red-500 hover:text-red-700 font-medium disabled:opacity-50"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
       {/* ── Routing Settings ── */}
       <div className="card p-6">
         <div className="flex items-center gap-2 mb-4">
@@ -427,6 +677,89 @@ export default function VendorMappingPage() {
           </div>
         )}
       </div>
+
+      {/* ── Add TAT Modal ── */}
+      {showTatModal && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-md space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold text-gray-900">Add TAT</h3>
+              <button onClick={() => setShowTatModal(false)}><X className="w-4 h-4 text-gray-400" /></button>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Destination City *</label>
+              <input
+                type="text"
+                value={tatForm.destinationCity}
+                onChange={e => setTatForm(f => ({ ...f, destinationCity: e.target.value }))}
+                placeholder="e.g. Mumbai"
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">TAT Days *</label>
+              <input
+                type="number" min={1}
+                value={tatForm.tatDays}
+                onChange={e => setTatForm(f => ({ ...f, tatDays: e.target.value }))}
+                placeholder="e.g. 3"
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500"
+              />
+            </div>
+            <label className="flex items-center gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={tatForm.vendorSpecific}
+                onChange={e => setTatForm(f => ({ ...f, vendorSpecific: e.target.checked }))}
+                className="w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+              />
+              <span className="text-sm text-gray-700">Vendor-specific (uncheck for platform default)</span>
+            </label>
+            <div className="flex justify-end gap-3 pt-2">
+              <button onClick={() => setShowTatModal(false)} className="px-4 py-2 text-sm text-gray-600 hover:text-gray-900">Cancel</button>
+              <button
+                onClick={handleTatAdd}
+                disabled={tatSaving || !tatForm.destinationCity.trim() || !tatForm.tatDays}
+                className="btn-primary text-sm disabled:opacity-50"
+              >
+                {tatSaving ? 'Saving…' : 'Save'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Reject Note Modal ── */}
+      {rejectModal && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-sm space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold text-gray-900">Reject Request</h3>
+              <button onClick={() => setRejectModal(null)}><X className="w-4 h-4 text-gray-400" /></button>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Reason (optional)</label>
+              <textarea
+                value={rejectNote}
+                onChange={e => setRejectNote(e.target.value)}
+                rows={3}
+                placeholder="Explain why this request is being rejected…"
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 resize-none"
+              />
+            </div>
+            <div className="flex justify-end gap-3">
+              <button onClick={() => setRejectModal(null)} className="px-4 py-2 text-sm text-gray-600 hover:text-gray-900">Cancel</button>
+              <button
+                onClick={handleTatReject}
+                disabled={reviewingId !== null}
+                className="px-4 py-2 text-sm bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50"
+              >
+                {reviewingId ? 'Rejecting…' : 'Reject'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

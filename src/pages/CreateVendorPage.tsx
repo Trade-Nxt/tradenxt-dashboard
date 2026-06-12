@@ -13,6 +13,7 @@ import VendorSettingsStep from '@/components/vendors/steps/VendorSettingsStep'
 interface VendorData {
   companyDetails: {
     companyName?: string
+    brandName?: string
     gstNumber?: string
     panNumber?: string
     contactDetails?: {
@@ -196,6 +197,7 @@ export default function CreateVendorPage() {
       setIsLoading(true)
       const payload = {
         companyName: vendorData.companyDetails.companyName,
+        brandName: vendorData.companyDetails.brandName || null,
         gstNumber: vendorData.companyDetails.gstNumber,
         panNumber: vendorData.companyDetails.panNumber,
         contactDetails: vendorData.companyDetails.contactDetails,
@@ -210,7 +212,21 @@ export default function CreateVendorPage() {
         await vendorsApi.update(id, payload)
         notify.success('Vendor updated successfully!')
       } else {
-        await vendorsApi.create(payload)
+        const res = await vendorsApi.create(payload)
+        const vendorId = res.data?.data?.vendor?.id
+        // Upload certifications sequentially after vendor creation
+        const certRows: { type: string; file: File }[] = (vendorData as any)._certifications || []
+        for (const cert of certRows) {
+          if (!cert.type || !cert.file || !vendorId) continue
+          try {
+            const fd = new FormData()
+            fd.append('type', cert.type)
+            fd.append('file', cert.file)
+            await vendorsApi.uploadDocument(vendorId, fd)
+          } catch {
+            notify.error(`Warning: certification upload failed for type "${cert.type}". You can upload it later from vendor management.`)
+          }
+        }
         const msg = vendorData.settings.portalAccess
           ? 'Vendor onboarded! Set credentials from Vendor Configurations.'
           : 'Vendor created successfully!'

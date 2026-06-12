@@ -5,6 +5,7 @@ import { useEffect } from 'react'
 
 const schema = z.object({
   companyName: z.string().min(1, 'Company name is required'),
+  brandName: z.string().optional(),
   gstNumber: z.string().regex(/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/, 'Invalid GST format').or(z.literal('')).optional(),
   panNumber: z.string().regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, 'Invalid PAN format').or(z.literal('')).optional(),
   primaryContact: z.string().min(1, 'Primary contact is required'),
@@ -29,6 +30,7 @@ export default function VendorCompanyDetailsStep({ data, onUpdate }: Props) {
     if (data.companyDetails?.companyName) {
       reset({
         companyName: data.companyDetails.companyName,
+        brandName: data.companyDetails.brandName || '',
         gstNumber: data.companyDetails.gstNumber || '',
         panNumber: data.companyDetails.panNumber || '',
         primaryContact: data.companyDetails.contactDetails?.primaryContact || '',
@@ -45,6 +47,7 @@ export default function VendorCompanyDetailsStep({ data, onUpdate }: Props) {
     if (!watchedData.companyName) return
     onUpdate({
       companyName: watchedData.companyName,
+      brandName: watchedData.brandName || null,
       gstNumber: watchedData.gstNumber,
       panNumber: watchedData.panNumber,
       contactDetails: {
@@ -54,7 +57,7 @@ export default function VendorCompanyDetailsStep({ data, onUpdate }: Props) {
         alternatePhone: watchedData.alternatePhone
       }
     }, 'companyDetails')
-  }, [watchedData.companyName, watchedData.gstNumber, watchedData.panNumber, watchedData.primaryContact, watchedData.email, watchedData.phone, watchedData.alternatePhone])
+  }, [watchedData.companyName, watchedData.brandName, watchedData.gstNumber, watchedData.panNumber, watchedData.primaryContact, watchedData.email, watchedData.phone, watchedData.alternatePhone])
 
   return (
     <div className="space-y-6">
@@ -68,6 +71,11 @@ export default function VendorCompanyDetailsStep({ data, onUpdate }: Props) {
           <label className="block text-sm font-medium text-gray-700 mb-2">Company Name *</label>
           <input {...register('companyName')} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500" placeholder="Enter company name" />
           {errors.companyName && <p className="text-sm text-red-600 mt-1">{errors.companyName.message}</p>}
+        </div>
+
+        <div className="md:col-span-2">
+          <label className="block text-sm font-medium text-gray-700 mb-2">Brand name</label>
+          <input {...register('brandName')} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500" placeholder="Enter brand or trade name (if different from business name)" />
         </div>
 
         <div>

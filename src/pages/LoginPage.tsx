@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -16,6 +17,7 @@ type LoginForm = z.infer<typeof loginSchema>
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const { login, isLoading } = useAuthStore()
+  const navigate = useNavigate()
 
   const {
     register,
@@ -31,6 +33,7 @@ export default function LoginPage() {
     setLoginError('')
     try {
       await login(data)
+      navigate('/', { replace: true })
     } catch (error: any) {
       setLoginError(error.response?.data?.message || error.response?.data?.error || 'Login failed. Check your credentials.')
     }

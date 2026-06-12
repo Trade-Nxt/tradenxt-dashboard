@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Upload, FileText, X } from 'lucide-react'
+import { Upload, FileText, X, Plus } from 'lucide-react'
 
 interface Props {
   data: any
@@ -13,12 +13,33 @@ const documentTypes = [
   { key: 'agreement', label: 'Vendor Agreement', required: false },
 ]
 
+const certificationOptions = [
+  { value: 'fssai', label: 'FSSAI' },
+  { value: 'iso', label: 'ISO' },
+  { value: 'trade_license', label: 'Trade license' },
+  { value: 'msme', label: 'MSME' },
+  { value: 'import_export_code', label: 'Import export code' },
+  { value: 'other_certification', label: 'Other certification' },
+]
+
+interface CertRow {
+  id: number
+  type: string
+  file: File | null
+}
+
 export default function VendorDocumentsStep({ data, onUpdate }: Props) {
   const [documents, setDocuments] = useState(data.documents || [])
+  const [certRows, setCertRows] = useState<CertRow[]>([{ id: Date.now(), type: '', file: null }])
 
   useEffect(() => {
     onUpdate(documents, 'documents')
   }, [documents])
+
+  // Push certifications up to parent via _certifications key so CreateVendorPage can access them
+  useEffect(() => {
+    onUpdate(certRows.filter(r => r.type && r.file), '_certifications')
+  }, [certRows])
 
   const handleFileUpload = (type: string, file: File) => {
     const newDoc = {
@@ -32,6 +53,18 @@ export default function VendorDocumentsStep({ data, onUpdate }: Props) {
 
   const removeDocument = (type: string) => {
     setDocuments(documents.filter((d: any) => d.type !== type))
+  }
+
+  const addCertRow = () => {
+    setCertRows(prev => [...prev, { id: Date.now(), type: '', file: null }])
+  }
+
+  const removeCertRow = (id: number) => {
+    setCertRows(prev => prev.filter(r => r.id !== id))
+  }
+
+  const updateCertRow = (id: number, field: 'type' | 'file', value: string | File) => {
+    setCertRows(prev => prev.map(r => r.id === id ? { ...r, [field]: value } : r))
   }
 
   return (
@@ -86,9 +119,75 @@ export default function VendorDocumentsStep({ data, onUpdate }: Props) {
         })}
       </div>
 
+      {/* Certifications section */}
+      <div className="border-t border-gray-200 pt-6">
+        <div className="mb-4">
+          <h3 className="text-base font-semibold text-gray-900">Certifications</h3>
+          <p className="text-sm text-gray-500 mt-0.5">Upload vendor certifications (FSSAI, ISO, Trade License, etc.)</p>
+        </div>
+
+        <div className="space-y-3">
+          {certRows.map(row => (
+            <div key={row.id} className="flex items-center gap-3 p-3 border border-gray-200 rounded-lg">
+              <select
+                value={row.type}
+                onChange={e => updateCertRow(row.id, 'type', e.target.value)}
+                className="flex-shrink-0 w-52 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+              >
+                <option value="">Select type</option>
+                {certificationOptions.map(o => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+
+              <div className="flex-1 min-w-0">
+                {row.file ? (
+                  <div className="flex items-center gap-2 px-3 py-2 bg-green-50 border border-green-200 rounded-lg">
+                    <FileText className="h-4 w-4 text-green-600 flex-shrink-0" />
+                    <span className="text-sm text-green-800 truncate">{row.file.name}</span>
+                  </div>
+                ) : (
+                  <div className="relative">
+                    <input
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png"
+                      onChange={e => { const f = e.target.files?.[0]; if (f) updateCertRow(row.id, 'file', f) }}
+                      className="hidden"
+                      id={`cert-upload-${row.id}`}
+                    />
+                    <label
+                      htmlFor={`cert-upload-${row.id}`}
+                      className="flex items-center gap-2 px-3 py-2 border border-dashed border-gray-300 rounded-lg cursor-pointer hover:border-primary-400 text-sm text-gray-500"
+                    >
+                      <Upload className="h-4 w-4" /> Choose file (PDF, JPG, PNG)
+                    </label>
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => removeCertRow(row.id)}
+                className="flex-shrink-0 text-gray-400 hover:text-red-500 transition-colors"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={addCertRow}
+          className="mt-3 flex items-center gap-2 text-sm text-primary-600 hover:text-primary-800 font-medium"
+        >
+          <Plus className="h-4 w-4" /> Add certification
+        </button>
+      </div>
+
       <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
         <p className="text-sm text-blue-800">
-          <strong>Note:</strong> Documents will be uploaded after vendor creation via the vendor management panel. This step stores metadata only.
+          <strong>Note:</strong> Standard documents (GST, PAN, Cheque) store metadata only and will be uploaded after vendor creation. Certifications selected above will be uploaded automatically after vendor creation.
         </p>
       </div>
     </div>

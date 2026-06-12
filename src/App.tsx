@@ -39,18 +39,28 @@ import VendorCatalogUploadsPage from './pages/VendorCatalogUploadsPage'
 import InvoiceSettingsPage from './pages/InvoiceSettingsPage'
 import PaymentsPage from './pages/PaymentsPage'
 
-function App() {
-  const { isAuthenticated } = useAuthStore()
-
+function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
   if (!isAuthenticated) {
-    return <LoginPage />
+    return <Navigate to="/login" replace />
   }
+  return <>{children}</>
+}
+
+function App() {
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
 
   return (
-    <>
-      <Routes>
-        <Route path="/login" element={<Navigate to="/" replace />} />
-        <Route path="/*" element={
+    <Routes>
+      {/* Public */}
+      <Route
+        path="/login"
+        element={isAuthenticated ? <Navigate to="/" replace /> : <LoginPage />}
+      />
+
+      {/* Protected — all wrapped in DashboardLayout */}
+      <Route path="/*" element={
+        <ProtectedRoute>
           <DashboardLayout>
             <Routes>
               <Route path="/" element={<DashboardPage />} />
@@ -99,9 +109,9 @@ function App() {
               <Route path="/payments" element={<PaymentsPage />} />
             </Routes>
           </DashboardLayout>
-        } />
-      </Routes>
-    </>
+        </ProtectedRoute>
+      } />
+    </Routes>
   )
 }
 
