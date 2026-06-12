@@ -3,19 +3,11 @@ import { ApiResponse, User, Customer, Product, Order, DashboardStats } from '@/t
 
 // Environment-based API URL configuration
 const getBaseURL = () => {
-  // Use environment variable if available (this will be set based on mode)
   if (import.meta.env.VITE_API_URL) {
     return import.meta.env.VITE_API_URL;
   }
-  
-  // Fallback logic
-  if (import.meta.env.DEV) {
-    // In development mode, use proxy
-    return '/api/v1';
-  }
-  
-  // Production fallback
-  return 'https://tradenxt-server.azurewebsites.net/api/v1';
+  // In dev mode or when no env var set, use proxy
+  return '/api/v1';
 }
 
 const api = axios.create({
