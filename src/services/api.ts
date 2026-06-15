@@ -324,6 +324,11 @@ export const vendorsApi = {
 
   updateMapping: (id: string, data: any) =>
     api.put<any>(`/vendors/${id}/mapping`, data),
+
+  uploadDocument: (id: string, formData: FormData) =>
+    api.post<any>(`/vendors/${id}/documents`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    }),
 }
 
 export const vendorComparisonApi = {
