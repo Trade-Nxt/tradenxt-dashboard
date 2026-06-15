@@ -11,7 +11,7 @@ export default defineConfig(({ mode }) => ({
   },
   server: {
     port: 3001,
-    proxy: mode === 'development' ? {
+    proxy: mode === 'localdev' ? {
       '/api': {
         target: 'http://localhost:5000',
         changeOrigin: true,

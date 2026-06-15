@@ -55,7 +55,7 @@ export type BulkUploadResult = {
 
 const API_BASE = import.meta.env.DEV
   ? '/api/v1'
-  : (import.meta.env.VITE_API_URL || 'https://tradenxt-server.azurewebsites.net/api/v1')
+  : (import.meta.env.VITE_API_URL || '/api/v1')
 
 export async function bulkCreateCustomers(customers: BulkCustomerPayload[]): Promise<BulkUploadResult> {
   const token = localStorage.getItem('adminToken')
