@@ -133,7 +133,7 @@ export default function VendorRequestsPage() {
                   <td className="px-4 py-3 text-sm text-gray-600">
                     {req.clientName
                       ? <span className="inline-flex px-2 py-0.5 text-xs font-medium rounded-full bg-purple-100 text-purple-800">{req.clientName}</span>
-                      : <span className="text-gray-400 text-xs">TradeNXT</span>}
+                      : <span className="text-gray-400 text-xs">TradeNXT ™</span>}
                   </td>
                   <td className="px-4 py-3 text-sm text-gray-600">{req.email}</td>
                   <td className="px-4 py-3 text-sm text-gray-600">{req.phone}</td>

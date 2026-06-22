@@ -55,7 +55,7 @@ export default function LoginPage() {
         {/* Logos */}
         <div className="text-center mb-8">
           <div className="flex items-center justify-center gap-4 mb-4">
-            <img src="/logo.png" alt="TradeNXT" className="h-12 object-contain drop-shadow-lg" />
+            <img src="/logo.png" alt="TradeNXT ™" className="h-12 object-contain drop-shadow-lg" />
             <div className="w-px h-8 bg-white/20" />
             <img src={procuraiLogo} alt="ProcurAI" className="h-10 object-contain drop-shadow-lg" />
           </div>

@@ -152,7 +152,7 @@ export default function VendorSettingsStep({ data, onUpdate, isEditMode }: Props
               {clientByvEnabled === false && (
                 <div className="bg-blue-50 border border-blue-200 rounded px-3 py-2">
                   <p className="text-sm text-blue-800 font-medium">BYV Not Enabled</p>
-                  <p className="text-xs text-blue-600 mt-0.5">This vendor will be managed by TradeNXT admin (feature-enabled for client).</p>
+                  <p className="text-xs text-blue-600 mt-0.5">This vendor will be managed by TradeNXT ™ admin (feature-enabled for client).</p>
                 </div>
               )}
             </div>

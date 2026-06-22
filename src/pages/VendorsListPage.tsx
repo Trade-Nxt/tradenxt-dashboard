@@ -122,7 +122,7 @@ export default function VendorsListPage() {
             className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500"
           >
             <option value="all">All Vendors</option>
-            <option value="tradenxt">TradeNXT-Managed</option>
+            <option value="tradenxt">TradeNXT ™-Managed</option>
             <option value="client">Client-Owned (BYV)</option>
           </select>
           <button type="submit" className="btn-primary">Search</button>
