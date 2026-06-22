@@ -38,6 +38,9 @@ import VendorRequestDetailPage from './pages/VendorRequestDetailPage'
 import VendorCatalogUploadsPage from './pages/VendorCatalogUploadsPage'
 import InvoiceSettingsPage from './pages/InvoiceSettingsPage'
 import PaymentsPage from './pages/PaymentsPage'
+import MarginsPage from './pages/MarginsPage'
+import WalletPage from './pages/WalletPage'
+import TransactionsPage from './pages/TransactionsPage'
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
@@ -107,6 +110,9 @@ function App() {
               <Route path="/vendor-catalog-uploads" element={<VendorCatalogUploadsPage />} />
               <Route path="/invoice-settings" element={<InvoiceSettingsPage />} />
               <Route path="/payments" element={<PaymentsPage />} />
+              <Route path="/margins" element={<MarginsPage />} />
+              <Route path="/wallet" element={<WalletPage />} />
+              <Route path="/transactions" element={<TransactionsPage />} />
             </Routes>
           </DashboardLayout>
         </ProtectedRoute>

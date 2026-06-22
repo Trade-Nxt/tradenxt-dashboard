@@ -21,7 +21,10 @@ import {
   Upload,
   Zap,
   Settings,
-  CreditCard
+  CreditCard,
+  Percent,
+  Wallet,
+  History
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { cn } from '@/lib/utils'
@@ -40,6 +43,9 @@ const navigation = [
   { name: 'Orders', href: '/orders', icon: ShoppingCart },
   { name: 'Inbound Invoices', href: '/invoices', icon: FileText },
   { name: 'Payments', href: '/payments', icon: CreditCard },
+  { name: 'Margins', href: '/margins', icon: Percent },
+  { name: 'Escrow Wallet', href: '/wallet', icon: Wallet },
+  { name: 'Transactions', href: '/transactions', icon: History },
   { name: 'Challans', href: '/challans', icon: Truck },
   { name: 'Reports', href: '/reports', icon: BarChart3 },
   { name: 'HSN Codes', href: '/hsn', icon: Hash },
