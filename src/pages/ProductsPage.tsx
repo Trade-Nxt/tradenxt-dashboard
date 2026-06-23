@@ -53,9 +53,10 @@ export default function ProductsPage() {
       setBulkDeleting(true)
       await Promise.all([...selectedIds].map(id => productsApi.delete(id)))
       toast.success(`${selectedIds.size} product${selectedIds.size > 1 ? 's' : ''} deleted successfully`)
+      setProducts(prev => prev.filter(p => !selectedIds.has(p._id)))
+      setTotal(prev => prev - selectedIds.size)
       setSelectedIds(new Set())
       setShowBulkDeleteConfirm(false)
-      fetchProducts()
     } catch (error: any) {
       toast.error(error.response?.data?.error || 'Failed to delete products')
     } finally {
@@ -68,7 +69,8 @@ export default function ProductsPage() {
       await productsApi.delete(productId)
       toast.success('Product deleted successfully')
       setDeleteProductId(null)
-      fetchProducts()
+      setProducts(prev => prev.filter(p => p._id !== productId))
+      setTotal(prev => prev - 1)
     } catch (error: any) {
       toast.error(error.response?.data?.error || 'Failed to delete product')
     }
