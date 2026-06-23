@@ -337,6 +337,18 @@ export const vendorComparisonApi = {
 
   compareForOrder: (data: { items: Array<{ productId: string; quantity: number }>; city?: string; state?: string; pincode?: string }) =>
     api.post<any>('/vendor-comparison/order', data),
+
+  compareByCategory: (params: { categoryId: string; city?: string; state?: string; pincode?: string }) =>
+    api.get<any>('/vendor-comparison/by-category', { params }),
+
+  compareByCity: (params: { city: string }) =>
+    api.get<any>('/vendor-comparison/by-city', { params }),
+
+  getCities: () =>
+    api.get<any>('/vendor-comparison/cities'),
+
+  downloadScoringPdf: () =>
+    api.get('/vendor-comparison/scoring-pdf', { responseType: 'blob' }),
 }
 
 export const vendorRateContractsApi = {
