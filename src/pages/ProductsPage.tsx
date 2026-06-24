@@ -2,15 +2,16 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Search, Edit, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
-import { productsApi } from '@/services/api'
+import { productsApi, api } from '@/services/api'
 
 interface Product {
   _id: string
   name: string
   sku: string
+  brand?: string
   description?: string
-  categoryId?: { name: string }
-  pricing: { basePrice: number }
+  categoryId?: { _id: string; name?: string; level1MainCategory?: string; level2SubCategory?: string }
+  pricing: { basePrice: number; mrp?: number }
   inventory: { unit: string; packLabel?: string; packSize?: number; inStock?: boolean }
   isActive: boolean
 }
@@ -28,6 +29,8 @@ export default function ProductsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false)
   const [bulkDeleting, setBulkDeleting] = useState(false)
+  const [categoryMargins, setCategoryMargins] = useState<Record<string, number>>({})
+  const [itemOverrides, setItemOverrides] = useState<Record<string, number>>({})
 
   const allSelected = products.length > 0 && products.every(p => selectedIds.has(p._id))
   const someSelected = selectedIds.size > 0
@@ -99,6 +102,27 @@ export default function ProductsPage() {
     setSelectedIds(new Set())
     fetchProducts()
   }, [page, search, category])
+
+  useEffect(() => {
+    api.get('/margins/category').then(res => {
+      const margins = res.data.data || []
+      const map: Record<string, number> = {}
+      margins.forEach((m: any) => {
+        if (m.categoryName) map[m.categoryName.toLowerCase()] = m.marginDefault
+      })
+      setCategoryMargins(map)
+    }).catch(() => {})
+
+    api.get('/margins/item-override').then(res => {
+      const overrides = res.data.data || []
+      const map: Record<string, number> = {}
+      overrides.forEach((o: any) => {
+        const pid = o.productId?._id || o.productId
+        if (pid) map[pid] = o.overrideMargin
+      })
+      setItemOverrides(map)
+    }).catch(() => {})
+  }, [])
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
@@ -188,7 +212,10 @@ export default function ProductsPage() {
                   Category
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Price
+                  Base Price
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Selling Price
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Status
@@ -204,7 +231,7 @@ export default function ProductsPage() {
             <tbody className="bg-white divide-y divide-gray-200">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-4 text-center">
+                  <td colSpan={9} className="px-6 py-4 text-center">
                     <div className="flex justify-center">
                       <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-600"></div>
                     </div>
@@ -212,7 +239,7 @@ export default function ProductsPage() {
                 </tr>
               ) : products.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-4 text-center text-gray-500">
+                  <td colSpan={9} className="px-6 py-4 text-center text-gray-500">
                     No products found
                   </td>
                 </tr>
@@ -240,6 +267,24 @@ export default function ProductsPage() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       ₹{product.pricing?.basePrice?.toFixed(2)}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      {(() => {
+                        const base = product.pricing?.basePrice || 0;
+                        const mrp = product.pricing?.mrp || 0;
+                        const level1 = product.categoryId?.level1MainCategory || '';
+                        const catMarginPct = categoryMargins[level1.toLowerCase()] || 0;
+                        const itemOverridePct = itemOverrides[product._id];
+                        const marginPct = itemOverridePct !== undefined ? itemOverridePct : catMarginPct;
+                        let selling = Math.ceil(Math.round(base * (1 + marginPct / 100) * 100) / 100);
+                        if (mrp > 0 && selling > Math.ceil(Math.round(mrp * 0.95 * 100) / 100)) {
+                          selling = Math.ceil(Math.round(mrp * 0.95 * 100) / 100);
+                        }
+                        const isOverride = itemOverridePct !== undefined;
+                        return marginPct > 0
+                          ? <span className={`font-medium ${isOverride ? 'text-amber-700' : 'text-green-700'}`}>₹{selling} <span className="text-xs text-gray-400">({marginPct}%{isOverride ? ' ⚠' : ''})</span></span>
+                          : <span className="text-gray-500">₹{base}</span>;
+                      })()}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${

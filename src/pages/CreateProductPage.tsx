@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Upload, X, Image as ImageIcon } from 'lucide-react'
 import { toast } from 'sonner'
-import { categoriesApi, productsApi } from '@/services/api'
+import { categoriesApi, productsApi, api } from '@/services/api'
 
 const UNITS = [
   {
@@ -93,6 +93,8 @@ export default function CreateProductPage() {
   const [imageFiles, setImageFiles] = useState<File[]>([])
   const [uploadingImages, setUploadingImages] = useState(false)
   const [fileInputKey, setFileInputKey] = useState(0)
+  const [categoryMargins, setCategoryMargins] = useState<Record<string, number>>({})
+  const [itemOverride, setItemOverride] = useState<{ overrideMargin: number; skipMrpCap: boolean } | null>(null)
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -113,8 +115,10 @@ export default function CreateProductPage() {
 
   useEffect(() => {
     fetchAllCategories()
+    fetchCategoryMargins()
     if (isEdit) {
       fetchProduct()
+      fetchItemOverride()
     }
   }, [id])
 
@@ -126,6 +130,31 @@ export default function CreateProductPage() {
     } catch (error) {
       console.error('Failed to fetch categories:', error)
       toast.error('Failed to load categories')
+    }
+  }
+
+  const fetchCategoryMargins = async () => {
+    try {
+      const response = await api.get('/margins/category')
+      const margins = response.data.data || []
+      const map: Record<string, number> = {}
+      margins.forEach((m: any) => {
+        if (m.categoryName) map[m.categoryName.toLowerCase()] = m.marginDefault
+      })
+      setCategoryMargins(map)
+    } catch (error) {
+      // Non-critical — margins just won't show
+    }
+  }
+
+  const fetchItemOverride = async () => {
+    try {
+      const response = await api.get('/margins/item-override')
+      const overrides = response.data.data || []
+      const match = overrides.find((o: any) => (o.productId?._id || o.productId) === id)
+      if (match) setItemOverride({ overrideMargin: match.overrideMargin, skipMrpCap: match.skipMrpCap })
+    } catch (error) {
+      // Non-critical
     }
   }
 
@@ -413,6 +442,40 @@ export default function CreateProductPage() {
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg"
               />
             </div>
+
+            {/* Selling Price Preview */}
+            {formData.basePrice && formData.categoryId && (() => {
+              const selectedCat = allCategories.find(c => c._id === formData.categoryId);
+              const level1 = selectedCat?.level1MainCategory || '';
+              const catMarginPct = categoryMargins[level1.toLowerCase()] || 0;
+              const hasItemOverride = itemOverride !== null;
+              const effectiveMarginPct = hasItemOverride ? itemOverride.overrideMargin : catMarginPct;
+              const base = parseFloat(formData.basePrice);
+              const mrp = formData.mrp ? parseFloat(formData.mrp) : 0;
+              let sellingPrice = Math.ceil(Math.round(base * (1 + effectiveMarginPct / 100) * 100) / 100);
+              const skipMrpCap = itemOverride?.skipMrpCap || false;
+              let capped = false;
+              if (mrp > 0 && !skipMrpCap && sellingPrice > Math.ceil(mrp * 0.95)) {
+                sellingPrice = Math.ceil(mrp * 0.95);
+                capped = true;
+              }
+              return (
+                <div className={`col-span-2 rounded-lg p-3 border ${hasItemOverride ? 'bg-amber-50 border-amber-200' : 'bg-blue-50 border-blue-200'}`}>
+                  <p className={`text-sm font-medium ${hasItemOverride ? 'text-amber-800' : 'text-blue-800'}`}>
+                    Selling Price ({hasItemOverride ? `${effectiveMarginPct}% item override` : `${effectiveMarginPct}% category margin`}): <span className="text-lg font-bold">₹{sellingPrice.toLocaleString('en-IN')}</span>
+                  </p>
+                  {capped && (
+                    <p className="text-xs text-red-600 mt-1">Capped at 95% of MRP (₹{mrp})</p>
+                  )}
+                  {effectiveMarginPct === 0 && !hasItemOverride && (
+                    <p className="text-xs text-blue-600 mt-1">No category margin configured — selling price equals base price.</p>
+                  )}
+                  {hasItemOverride && (
+                    <p className="text-xs text-amber-600 mt-1">Item-level margin override active (category default: {catMarginPct}%)</p>
+                  )}
+                </div>
+              );
+            })()}
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">GST Rate (%) *</label>

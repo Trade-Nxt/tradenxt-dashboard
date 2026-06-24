@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { api } from '@/services/api'
 import { formatCurrency, formatDate } from '@/lib/utils'
-import { Wallet, CheckCircle, XCircle, Plus, ArrowDownToLine, ArrowUpFromLine, Clock, Users, Building2, AlertTriangle } from 'lucide-react'
+import { Wallet, CheckCircle, XCircle, Plus, ArrowDownToLine, ArrowUpFromLine, Clock, Users, Building2, AlertTriangle, CreditCard } from 'lucide-react'
 
-type Tab = 'overview' | 'wallets' | 'approvals'
+type Tab = 'overview' | 'wallets' | 'approvals' | 'bank'
 
 export default function WalletPage() {
   const [tab, setTab] = useState<Tab>('overview')
@@ -21,6 +21,7 @@ export default function WalletPage() {
             { key: 'overview', label: 'Platform Overview' },
             { key: 'wallets', label: 'All Wallets' },
             { key: 'approvals', label: 'Pending Approvals' },
+            { key: 'bank', label: 'Bank Accounts' },
           ] as { key: Tab; label: string }[]).map(t => (
             <button key={t.key} onClick={() => setTab(t.key)} className={`pb-3 text-sm font-medium border-b-2 transition-colors ${tab === t.key ? 'border-primary-600 text-primary-700' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
               {t.label}
@@ -32,6 +33,7 @@ export default function WalletPage() {
       {tab === 'overview' && <PlatformOverviewTab />}
       {tab === 'wallets' && <AllWalletsTab />}
       {tab === 'approvals' && <PendingApprovalsTab />}
+      {tab === 'bank' && <PlatformBankTab />}
     </div>
   )
 }
@@ -42,13 +44,50 @@ function PlatformOverviewTab() {
   const [data, setData] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [showAddFunds, setShowAddFunds] = useState(false)
+  const [showWithdraw, setShowWithdraw] = useState(false)
+  const [amount, setAmount] = useState('')
+  const [ref, setRef] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [withdrawBankId, setWithdrawBankId] = useState('')
 
-  useEffect(() => {
+  const bankAccounts = data?.wallet?.bankAccounts || []
+
+  const fetch = () => {
     api.get('/wallet/admin/platform')
       .then(r => setData(r.data.data))
       .catch(e => setError(e.response?.data?.error || e.message || 'Failed to load'))
       .finally(() => setLoading(false))
-  }, [])
+  }
+
+  useEffect(() => { fetch() }, [])
+
+  const handleAddFunds = async () => {
+    if (!amount || +amount <= 0) return alert('Enter a valid amount')
+    setSubmitting(true)
+    try {
+      const walletId = data?.wallet?._id
+      await api.post('/wallet/admin/add-funds', { walletId, amount: +amount, description: 'Admin manual credit', paymentReference: ref || undefined })
+      setShowAddFunds(false); setAmount(''); setRef('')
+      fetch()
+    } catch (e: any) { alert(e.response?.data?.error || 'Failed') }
+    setSubmitting(false)
+  }
+
+  const handleWithdraw = async () => {
+    if (!amount || +amount <= 0) return alert('Enter a valid amount')
+    const balance = data?.wallet?.balance || 0
+    if (+amount > balance) return alert(`Insufficient balance. Available: ₹${balance.toFixed(2)}`)
+    if (!withdrawBankId && bankAccounts.length > 0) return alert('Select a bank account')
+    setSubmitting(true)
+    try {
+      const walletId = data?.wallet?._id
+      await api.post('/wallet/admin/withdraw', { walletId, amount: +amount, description: `Admin withdrawal`, paymentReference: ref || undefined, bankAccountId: withdrawBankId || undefined })
+      setShowWithdraw(false); setAmount(''); setRef(''); setWithdrawBankId('')
+      fetch()
+    } catch (e: any) { alert(e.response?.data?.error || 'Failed') }
+    setSubmitting(false)
+  }
 
   if (loading) return <Loader />
   if (error) return <div className="card p-8 text-center"><AlertTriangle className="w-10 h-10 text-amber-400 mx-auto mb-2" /><p className="text-gray-600 text-sm">{error}</p></div>
@@ -67,11 +106,54 @@ function PlatformOverviewTab() {
             <p className="text-4xl font-bold mt-1">{formatCurrency(wallet?.balance || 0)}</p>
             <p className="text-indigo-200 text-xs mt-2">Hold Amount: {formatCurrency(wallet?.holdAmount || 0)}</p>
           </div>
-          <div className="bg-white/10 p-4 rounded-xl">
-            <Wallet className="w-10 h-10 text-white" />
+          <div className="flex items-center gap-2">
+            <button onClick={() => { setShowAddFunds(true); setShowWithdraw(false) }} className="flex items-center gap-1 px-3 py-2 bg-white/20 hover:bg-white/30 rounded-lg text-sm font-medium backdrop-blur-sm transition-all">
+              <ArrowDownToLine className="w-4 h-4" /> Add Funds
+            </button>
+            <button onClick={() => { setShowWithdraw(true); setShowAddFunds(false) }} className="flex items-center gap-1 px-3 py-2 bg-white/20 hover:bg-white/30 rounded-lg text-sm font-medium backdrop-blur-sm transition-all">
+              <ArrowUpFromLine className="w-4 h-4" /> Withdraw
+            </button>
           </div>
         </div>
       </div>
+
+      {/* Add Funds / Withdraw Form */}
+      {(showAddFunds || showWithdraw) && (
+        <div className="card p-5 border border-primary-200 bg-primary-50 space-y-3">
+          <h3 className="text-sm font-semibold text-gray-900">{showAddFunds ? 'Add Funds to Platform Wallet' : 'Withdraw from Platform Wallet'}</h3>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">Amount (₹) *</label>
+              <input type="number" min="1" value={amount} onChange={e => setAmount(e.target.value)} className="w-full px-3 py-2 border rounded-lg text-sm" placeholder="0.00" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">Reference</label>
+              <input type="text" value={ref} onChange={e => setRef(e.target.value)} className="w-full px-3 py-2 border rounded-lg text-sm" placeholder="e.g. TXN12345" />
+            </div>
+            {showWithdraw && (
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Withdraw To</label>
+                {bankAccounts.length === 0 ? (
+                  <p className="text-xs text-amber-600 mt-1">No bank accounts. Add one in Bank Accounts tab.</p>
+                ) : (
+                  <select value={withdrawBankId} onChange={e => setWithdrawBankId(e.target.value)} className="w-full px-3 py-2 border rounded-lg text-sm">
+                    <option value="">Select account</option>
+                    {bankAccounts.map((acc: any) => (
+                      <option key={acc._id} value={acc._id}>{acc.bankName} — ****{acc.accountNumber.slice(-4)} {acc.isPrimary ? '(Primary)' : ''}</option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            )}
+            <div className="flex items-end gap-2">
+              <button onClick={showAddFunds ? handleAddFunds : handleWithdraw} disabled={submitting} className={`px-4 py-2 rounded-lg text-sm font-bold text-white ${showAddFunds ? 'bg-green-600 hover:bg-green-700' : 'bg-red-600 hover:bg-red-700'} disabled:opacity-50`}>
+                {submitting ? 'Processing...' : showAddFunds ? 'Credit' : 'Debit'}
+              </button>
+              <button onClick={() => { setShowAddFunds(false); setShowWithdraw(false); setAmount(''); setRef(''); setWithdrawBankId('') }} className="px-4 py-2 border rounded-lg text-sm">Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Recent Transactions */}
       <div className="card">
@@ -256,6 +338,141 @@ function PendingApprovalsTab() {
                 </button>
                 <button onClick={() => handleAction(txn._id, 'reject')} className="px-3 py-1.5 text-xs font-bold bg-red-500 text-white rounded-lg hover:bg-red-600">
                   <XCircle className="w-3.5 h-3.5 inline mr-1" />Reject
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ─── Platform Bank Accounts ───────────────────────────────────────────────────
+
+function PlatformBankTab() {
+  const [bankAccounts, setBankAccounts] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [showForm, setShowForm] = useState(false)
+  const [form, setForm] = useState({ accountName: '', accountNumber: '', ifscCode: '', bankName: '', branch: '', accountType: 'current' })
+  const [submitting, setSubmitting] = useState(false)
+
+  const fetch = () => {
+    setLoading(true)
+    api.get('/wallet/admin/platform')
+      .then(r => setBankAccounts(r.data.data?.wallet?.bankAccounts || []))
+      .catch(() => {})
+      .finally(() => setLoading(false))
+  }
+
+  useEffect(() => { fetch() }, [])
+
+  const handleSave = async () => {
+    if (!form.accountName || !form.accountNumber || !form.ifscCode || !form.bankName) return alert('Fill all required fields')
+    setSubmitting(true)
+    try {
+      await api.post('/wallet/admin/bank-account', form)
+      setShowForm(false)
+      setForm({ accountName: '', accountNumber: '', ifscCode: '', bankName: '', branch: '', accountType: 'current' })
+      fetch()
+    } catch (e: any) { alert(e.response?.data?.error || 'Failed') }
+    setSubmitting(false)
+  }
+
+  const handleRemove = async (id: string) => {
+    if (!confirm('Remove this bank account?')) return
+    try {
+      await api.delete(`/wallet/admin/bank-account/${id}`)
+      fetch()
+    } catch (e: any) { alert(e.response?.data?.error || 'Failed') }
+  }
+
+  const handleSetPrimary = async (id: string) => {
+    try {
+      await api.patch(`/wallet/admin/bank-account/${id}/primary`)
+      fetch()
+    } catch (e: any) { alert(e.response?.data?.error || 'Failed') }
+  }
+
+  if (loading) return <Loader />
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-gray-500">{bankAccounts.length} bank account{bankAccounts.length !== 1 ? 's' : ''} configured</p>
+        <button onClick={() => setShowForm(!showForm)} className="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 text-sm font-medium">
+          <Plus className="w-4 h-4" /> Add Bank Account
+        </button>
+      </div>
+
+      {showForm && (
+        <div className="card p-5 border border-primary-200 bg-primary-50 space-y-4">
+          <h3 className="text-sm font-semibold text-gray-900">Add Platform Bank Account</h3>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">Account Holder Name *</label>
+              <input type="text" value={form.accountName} onChange={e => setForm({ ...form, accountName: e.target.value })} className="w-full px-3 py-2 border rounded-lg text-sm" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">Account Number *</label>
+              <input type="text" value={form.accountNumber} onChange={e => setForm({ ...form, accountNumber: e.target.value })} className="w-full px-3 py-2 border rounded-lg text-sm" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">IFSC Code *</label>
+              <input type="text" value={form.ifscCode} onChange={e => setForm({ ...form, ifscCode: e.target.value.toUpperCase() })} className="w-full px-3 py-2 border rounded-lg text-sm" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">Bank Name *</label>
+              <input type="text" value={form.bankName} onChange={e => setForm({ ...form, bankName: e.target.value })} className="w-full px-3 py-2 border rounded-lg text-sm" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">Branch</label>
+              <input type="text" value={form.branch} onChange={e => setForm({ ...form, branch: e.target.value })} className="w-full px-3 py-2 border rounded-lg text-sm" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">Account Type</label>
+              <select value={form.accountType} onChange={e => setForm({ ...form, accountType: e.target.value })} className="w-full px-3 py-2 border rounded-lg text-sm">
+                <option value="current">Current</option>
+                <option value="savings">Savings</option>
+              </select>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <button onClick={handleSave} disabled={submitting} className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-bold disabled:opacity-50">
+              {submitting ? 'Saving...' : 'Save'}
+            </button>
+            <button onClick={() => setShowForm(false)} className="px-4 py-2 border rounded-lg text-sm">Cancel</button>
+          </div>
+        </div>
+      )}
+
+      {bankAccounts.length === 0 ? (
+        <div className="card p-12 text-center">
+          <CreditCard className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+          <p className="text-gray-500">No bank accounts added yet. Add one to track withdrawal destinations.</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {bankAccounts.map((acc: any) => (
+            <div key={acc._id} className="card p-4 flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center">
+                  <Building2 className="w-5 h-5 text-indigo-600" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-gray-900">{acc.bankName} {acc.isPrimary && <span className="text-xs bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full ml-2">Primary</span>}</p>
+                  <p className="text-xs text-gray-500">{acc.accountName} · ****{acc.accountNumber.slice(-4)} · {acc.ifscCode}</p>
+                  <p className="text-xs text-gray-400">{acc.accountType?.charAt(0).toUpperCase() + acc.accountType?.slice(1)} Account{acc.branch ? ` · ${acc.branch}` : ''}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {!acc.isPrimary && (
+                  <button onClick={() => handleSetPrimary(acc._id)} className="px-3 py-1 text-xs font-medium border border-gray-300 rounded hover:bg-gray-50">
+                    Set Primary
+                  </button>
+                )}
+                <button onClick={() => handleRemove(acc._id)} className="px-3 py-1 text-xs font-medium text-red-600 border border-red-200 rounded hover:bg-red-50">
+                  Remove
                 </button>
               </div>
             </div>
