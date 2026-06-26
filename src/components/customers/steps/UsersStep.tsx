@@ -27,22 +27,11 @@ export default function UsersStep({ data, onUpdate }: UsersStepProps) {
   const [formError, setFormError] = useState('')
   const initialized = useRef(false)
 
-  // Load existing users only once on mount (edit mode)
+  // Load existing users on mount from parent state
   useEffect(() => {
     if (!initialized.current && data.users && data.users.length > 0) {
       initialized.current = true
-      const existing = data.users
-        .filter((u: any) => u._id)
-        .map((u: any) => ({
-          _id: u._id,
-          firstName: u.firstName || '',
-          lastName: u.lastName || '',
-          email: u.email,
-          password: '',
-          role: u.role,
-          locationAccess: u.locationAccess || []
-        }))
-      if (existing.length > 0) setUsers(existing)
+      setUsers(data.users)
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 

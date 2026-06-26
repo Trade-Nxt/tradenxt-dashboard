@@ -40,10 +40,10 @@ export default function CustomerUsersPage() {
     try {
       setLoading(true)
       const [usersResponse, customerResponse] = await Promise.all([
-        usersApi.getAll({ customerId: customerId! }),
+        customersApi.getUsers(customerId!),
         customersApi.getById(customerId!)
       ])
-      setUsers(usersResponse.data.users || [])
+      setUsers(usersResponse.data.users || usersResponse.data || [])
       setCustomer(customerResponse.data)
     } catch (error) {
       console.error('Failed to fetch data:', error)
@@ -131,6 +131,7 @@ export default function CustomerUsersPage() {
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Email</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Phone</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Role</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Branch</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Created</th>
                 <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
@@ -139,7 +140,7 @@ export default function CustomerUsersPage() {
             <tbody className="bg-white divide-y divide-gray-200">
               {users.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-8 text-center text-gray-500">
+                  <td colSpan={8} className="px-6 py-8 text-center text-gray-500">
                     <User className="h-12 w-12 mx-auto mb-2 text-gray-300" />
                     <p>No users found for this customer.</p>
                   </td>
@@ -158,6 +159,9 @@ export default function CustomerUsersPage() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       {user.role}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      {(user as any).branchId?.branchName || <span className="text-gray-400 italic">—</span>}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${

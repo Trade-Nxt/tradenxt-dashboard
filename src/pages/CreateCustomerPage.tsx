@@ -72,6 +72,8 @@ export default function CreateCustomerPage() {
           companyName: customer.companyName || '',
           gstNumber: customer.gstNumber || '',
           panNumber: customer.panNumber || '',
+          customerType: customer.customerType || 'main_admin',
+          parentCustomerId: customer.parentCustomerId || null,
           contactDetails: {
             primaryContact: customer.contactDetails?.primaryContact || '',
             email: customer.contactDetails?.email || '',

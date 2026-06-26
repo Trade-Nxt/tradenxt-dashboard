@@ -29,6 +29,8 @@ export default function CompanyDetailsStep({ data, onUpdate }: CompanyDetailsSte
   const [customerType, setCustomerType] = useState<'main_admin' | 'branch'>(
     data.companyDetails?.customerType || 'main_admin'
   )
+  // Lock type if it was already set (edit mode or previously saved)
+  const isTypeLocked = !!data.companyDetails?.customerType
   const [parentCustomerId, setParentCustomerId] = useState<string>(
     data.companyDetails?.parentCustomerId || ''
   )
@@ -84,30 +86,36 @@ export default function CompanyDetailsStep({ data, onUpdate }: CompanyDetailsSte
       {/* Customer Type */}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-2">Customer Type *</label>
-        <div className="flex gap-4">
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input
-              type="radio"
-              value="main_admin"
-              checked={customerType === 'main_admin'}
-              onChange={() => { setCustomerType('main_admin'); setParentCustomerId('') }}
-              className="text-primary-600 focus:ring-primary-500"
-            />
-            <span className="text-sm font-medium text-gray-700">Main Client</span>
-            <span className="text-xs text-gray-400">(top-level company)</span>
-          </label>
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input
-              type="radio"
-              value="branch"
-              checked={customerType === 'branch'}
-              onChange={() => setCustomerType('branch')}
-              className="text-primary-600 focus:ring-primary-500"
-            />
-            <span className="text-sm font-medium text-gray-700">Branch</span>
-            <span className="text-xs text-gray-400">(belongs to a main client)</span>
-          </label>
-        </div>
+        {isTypeLocked ? (
+          <p className="text-sm font-semibold text-gray-900 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 inline-block">
+            {customerType === 'main_admin' ? 'Main Client' : 'Branch'}
+          </p>
+        ) : (
+          <div className="flex gap-4">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="radio"
+                value="main_admin"
+                checked={customerType === 'main_admin'}
+                onChange={() => { setCustomerType('main_admin'); setParentCustomerId('') }}
+                className="text-primary-600 focus:ring-primary-500"
+              />
+              <span className="text-sm font-medium text-gray-700">Main Client</span>
+              <span className="text-xs text-gray-400">(top-level company)</span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="radio"
+                value="branch"
+                checked={customerType === 'branch'}
+                onChange={() => setCustomerType('branch')}
+                className="text-primary-600 focus:ring-primary-500"
+              />
+              <span className="text-sm font-medium text-gray-700">Branch</span>
+              <span className="text-xs text-gray-400">(belongs to a main client)</span>
+            </label>
+          </div>
+        )}
       </div>
 
       {/* Parent client selector — only for branch */}

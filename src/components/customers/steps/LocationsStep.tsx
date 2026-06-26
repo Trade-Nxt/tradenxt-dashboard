@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Plus, Trash2, MapPin } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -23,15 +23,10 @@ interface LocationsStepProps {
 }
 
 export default function LocationsStep({ data, onUpdate }: LocationsStepProps) {
-  const [locations, setLocations] = useState([])
+  const [locations, setLocations] = useState(data.locations || [])
   const [showForm, setShowForm] = useState(false)
   const [editingIndex, setEditingIndex] = useState(-1)
-
-  useEffect(() => {
-    if (data.locations && data.locations.length > 0) {
-      setLocations(data.locations)
-    }
-  }, [])
+  const initialized = useRef(false)
 
   const { register, handleSubmit, formState: { errors }, reset } = useForm<LocationFormData>({
     resolver: zodResolver(locationSchema),
@@ -42,8 +37,12 @@ export default function LocationsStep({ data, onUpdate }: LocationsStepProps) {
   })
 
   useEffect(() => {
-    onUpdate(locations, 'locations')
-  }, [locations, onUpdate])
+    if (initialized.current) {
+      onUpdate(locations, 'locations')
+    } else {
+      initialized.current = true
+    }
+  }, [locations])
 
   const handleAddLocation = (formData: LocationFormData) => {
     const newLocation = {

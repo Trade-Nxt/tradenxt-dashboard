@@ -69,6 +69,9 @@ export const customersApi = {
 
   toggleBYV: (id: string, byvEnabled: boolean) =>
     api.patch<ApiResponse<{ byvEnabled: boolean }>>(`/customers/${id}/byv`, { byvEnabled }),
+
+  getUsers: (id: string) =>
+    api.get<ApiResponse<any>>(`/customers/${id}/users`),
 }
 
 export const usersApi = {
