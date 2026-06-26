@@ -104,6 +104,7 @@ export default function CreateCustomerPage() {
     if (currentStep < steps.length) {
       if (currentStep === 1) {
         const cd = customerData.companyDetails
+        if (!cd.customerType) { setStepError('Please select a customer type'); return }
         if (!cd.companyName?.trim()) { setStepError('Company name is required'); return }
         if (!cd.contactDetails?.email?.trim()) { setStepError('Company email is required'); return }
         if (!cd.contactDetails?.phone?.trim()) { setStepError('Phone number is required'); return }

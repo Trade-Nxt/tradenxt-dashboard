@@ -26,8 +26,8 @@ export default function CompanyDetailsStep({ data, onUpdate }: CompanyDetailsSte
     resolver: zodResolver(companySchema)
   })
 
-  const [customerType, setCustomerType] = useState<'main_admin' | 'branch'>(
-    data.companyDetails?.customerType || 'main_admin'
+  const [customerType, setCustomerType] = useState<'main_admin' | 'branch' | ''>(
+    data.companyDetails?.customerType || ''
   )
   // Lock type if it was already set (edit mode or previously saved)
   const isTypeLocked = !!data.companyDetails?.customerType
@@ -59,11 +59,12 @@ export default function CompanyDetailsStep({ data, onUpdate }: CompanyDetailsSte
   const watchedData = watch()
 
   useEffect(() => {
+    if (!customerType) return
     onUpdate({
       companyName: watchedData.companyName,
       gstNumber: watchedData.gstNumber,
       panNumber: watchedData.panNumber,
-      customerType,
+      customerType: customerType || undefined,
       parentCustomerId: customerType === 'branch' ? parentCustomerId : null,
       contactDetails: {
         primaryContact: watchedData.primaryContact,
