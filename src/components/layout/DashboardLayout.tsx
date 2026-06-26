@@ -58,6 +58,7 @@ const navigation = [
 
 const UPCOMING_FEATURES = [
   'Client Rate Cards',
+  'Audit Log',
 ]
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
