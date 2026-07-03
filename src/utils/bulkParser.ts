@@ -14,32 +14,32 @@ export type ParsedBulkData = {
 const GST_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-function buildLocation(row: Record<string, any>): BulkLocationEntry {
+function buildLocation(row: Record<string, any>, companyName: string, isHQ: boolean): BulkLocationEntry {
+  const rawName = String(row.location_name || '').trim()
+  const defaultName = companyName ? `${companyName} ${isHQ ? 'Headquarters' : 'Branch'}` : ''
   return {
-    name: String(row.location_name || '').trim(),
-    type: String(row.location_type || '').trim(),
+    name: rawName || defaultName,
+    type: 'office',
     address: {
       street: String(row.loc_street || '').trim(),
       city: String(row.loc_city || '').trim(),
       state: String(row.loc_state || '').trim(),
       pincode: String(row.loc_pincode || '').trim()
     },
-    monthlyBudget: Number(row.budget_amount) || 0,
-    budgetPeriod: String(row.budget_period || 'monthly').trim()
+    isActive: true
   }
 }
 
 function buildUser(row: Record<string, any>): BulkUserEntry {
-  const locationAccess = row.location_access
-    ? String(row.location_access).split(',').map((s: string) => s.trim()).filter(Boolean)
-    : []
+  const rawRole = String(row.user_role || '').trim()
+  const role: 'central_admin' | 'branch_admin' =
+    rawRole === 'central_admin' ? 'central_admin' : 'branch_admin'
   return {
     firstName: String(row.user_first_name || '').trim(),
     lastName: String(row.user_last_name || '').trim(),
     email: String(row.user_email || '').trim(),
     password: String(row.user_password || '').trim(),
-    role: String(row.user_role || '').trim(),
-    locationAccess
+    role
   }
 }
 
@@ -53,16 +53,26 @@ function buildGST(row: Record<string, any>): GSTEntry {
 function validateCustomer(c: BulkCustomerPayload, rowIndex: number): string[] {
   const errors: string[] = []
 
-  if (!c.companyName) errors.push('companyName is required')
+  if (!c.companyName) errors.push('company_name is required')
   if (!c.contactDetails.primaryContact) errors.push('primary_contact is required')
   if (!EMAIL_REGEX.test(c.contactDetails.email)) errors.push('email is invalid')
   const digits = c.contactDetails.phone.replace(/\D/g, '')
-  if (digits.length < 10) errors.push('phone must be at least 10 digits')
+  if (digits.length < 10) errors.push('phone must be 10 digits')
 
-  if (!c.addresses.billing.street) errors.push('billing_street is required')
-  if (!c.addresses.billing.city) errors.push('billing_city is required')
-  if (!c.addresses.billing.state) errors.push('billing_state is required')
-  if (!c.addresses.billing.pincode) errors.push('billing_pincode is required')
+  if (c.customerType === 'branch' && !c.parentCompanyName)
+    errors.push('parent_company_name is required for branch type')
+
+  // Bill To address
+  if (!c.billToAddress.addressLine1) errors.push('bill_to_address_line1 is required')
+  if (!c.billToAddress.city) errors.push('bill_to_city is required')
+  if (!c.billToAddress.state) errors.push('bill_to_state is required')
+  if (!c.billToAddress.pincode) errors.push('bill_to_pincode is required')
+
+  // Ship To address
+  if (!c.shipToAddress.addressLine1) errors.push('ship_to_address_line1 is required')
+  if (!c.shipToAddress.city) errors.push('ship_to_city is required')
+  if (!c.shipToAddress.state) errors.push('ship_to_state is required')
+  if (!c.shipToAddress.pincode) errors.push('ship_to_pincode is required')
 
   if (c.gstNumbers.length < 1) {
     errors.push('at least one gst_number is required')
@@ -77,13 +87,10 @@ function validateCustomer(c: BulkCustomerPayload, rowIndex: number): string[] {
   } else {
     c.locations.forEach((l, i) => {
       if (!l.name) errors.push(`location[${i}] name is required`)
-      if (!['plant', 'warehouse', 'office'].includes(l.type)) errors.push(`location[${i}] type must be plant/warehouse/office`)
       if (!l.address.street) errors.push(`location[${i}] loc_street is required`)
       if (!l.address.city) errors.push(`location[${i}] loc_city is required`)
       if (!l.address.state) errors.push(`location[${i}] loc_state is required`)
       if (!l.address.pincode) errors.push(`location[${i}] loc_pincode is required`)
-      if (!l.monthlyBudget && l.monthlyBudget !== 0) errors.push(`location[${i}] budget_amount is required`)
-      if (!['monthly', 'quarterly'].includes(l.budgetPeriod)) errors.push(`location[${i}] budget_period must be monthly/quarterly`)
     })
   }
 
@@ -93,10 +100,11 @@ function validateCustomer(c: BulkCustomerPayload, rowIndex: number): string[] {
     c.users.forEach((u, i) => {
       if (!u.firstName) errors.push(`user[${i}] user_first_name is required`)
       if (!u.lastName) errors.push(`user[${i}] user_last_name is required`)
-      if (!u.email) errors.push(`user[${i}] user_email is required`)
-      if (!u.password) errors.push(`user[${i}] user_password is required`)
-      else if (u.password.length < 8) errors.push(`user[${i}] password must be at least 8 characters`)
-      if (!['central_admin', 'branch_admin'].includes(u.role)) errors.push(`user[${i}] role must be central_admin/branch_admin`)
+      if (!EMAIL_REGEX.test(u.email)) errors.push(`user[${i}] user_email is invalid`)
+      // password is optional — blank means server will auto-generate
+      if (u.password && u.password.length < 8) errors.push(`user[${i}] password must be at least 8 characters`)
+      if (!['central_admin', 'branch_admin'].includes(u.role))
+        errors.push(`user[${i}] role must be central_admin or branch_admin`)
     })
   }
 
@@ -107,21 +115,27 @@ export function parseSheetRows(rows: Record<string, any>[]): ParsedBulkData {
   const customers: BulkCustomerPayload[] = []
   const validationErrors: RowValidationError[] = []
 
-  // Group rows into customer buckets
   type CustomerDraft = { rowIndex: number; payload: BulkCustomerPayload }
   const drafts: CustomerDraft[] = []
   let current: CustomerDraft | null = null
 
   rows.forEach((row, idx) => {
+    // Skip the notes row (row index 1 in the sheet = idx 0 here since sheet_to_json skips header)
+    // Detect it by checking if company_name is a known notes hint
     const companyName = String(row.company_name || '').trim()
+    if (companyName === 'Required' || companyName === 'Optional') return
     const isMainRow = companyName !== ''
 
     if (isMainRow) {
+      const rawType = String(row.customer_type || '').trim().toLowerCase()
+      const customerType: 'main_admin' | 'branch' = rawType === 'branch' ? 'branch' : 'main_admin'
+      const isHQ = customerType !== 'branch'
+
       const gstNumbers: GSTEntry[] = []
       if (String(row.gst_number || '').trim()) gstNumbers.push(buildGST(row))
 
       const locations: BulkLocationEntry[] = []
-      if (String(row.location_name || '').trim()) locations.push(buildLocation(row))
+      if (String(row.loc_street || '').trim()) locations.push(buildLocation(row, companyName, isHQ))
 
       const users: BulkUserEntry[] = []
       if (String(row.user_email || '').trim()) users.push(buildUser(row))
@@ -131,9 +145,32 @@ export function parseSheetRows(rows: Record<string, any>[]): ParsedBulkData {
         ? accessModesRaw.split(',').map((s: string) => s.trim()).filter(Boolean)
         : ['web']
 
+      const billTo = {
+        addressLine1: String(row.bill_to_address_line1 || '').trim(),
+        addressLine2: String(row.bill_to_address_line2 || '').trim(),
+        city: String(row.bill_to_city || '').trim(),
+        state: String(row.bill_to_state || '').trim(),
+        pincode: String(row.bill_to_pincode || '').trim(),
+        country: 'India'
+      }
+
+      // Ship To — default to Bill To if not provided
+      const shipLine1 = String(row.ship_to_address_line1 || '').trim()
+      const shipTo = {
+        addressLine1: shipLine1 || billTo.addressLine1,
+        addressLine2: String(row.ship_to_address_line2 || '').trim() || billTo.addressLine2,
+        city: String(row.ship_to_city || '').trim() || billTo.city,
+        state: String(row.ship_to_state || '').trim() || billTo.state,
+        pincode: String(row.ship_to_pincode || '').trim() || billTo.pincode,
+        country: 'India'
+      }
+
       const payload: BulkCustomerPayload = {
         companyName,
+        customerType,
+        parentCompanyName: customerType === 'branch' ? String(row.parent_company_name || '').trim() : undefined,
         panNumber: String(row.pan_number || '').trim(),
+        gstNumber: gstNumbers[0]?.number || '',
         gstNumbers,
         contactDetails: {
           primaryContact: String(row.primary_contact || '').trim(),
@@ -141,12 +178,14 @@ export function parseSheetRows(rows: Record<string, any>[]): ParsedBulkData {
           phone: String(row.phone || '').trim(),
           alternatePhone: String(row.alternate_phone || '').trim()
         },
+        billToAddress: billTo,
+        shipToAddress: shipTo,
         addresses: {
           billing: {
-            street: String(row.billing_street || '').trim(),
-            city: String(row.billing_city || '').trim(),
-            state: String(row.billing_state || '').trim(),
-            pincode: String(row.billing_pincode || '').trim(),
+            street: billTo.addressLine1,
+            city: billTo.city,
+            state: billTo.state,
+            pincode: billTo.pincode,
             country: 'India'
           },
           shipping: []
@@ -155,32 +194,22 @@ export function parseSheetRows(rows: Record<string, any>[]): ParsedBulkData {
         settings: {
           accessModes,
           paymentTerms: String(row.payment_terms || 'net_30').trim(),
-          approvalRequired: row.require_approval === 'true' || row.require_approval === true,
-          maxOrderValue: Number(row.max_order_value) || 1000000,
-          autoApprovalLimit: Number(row.auto_approval_limit) || 50000
+          approvalRequired: true
         },
         users
       }
 
-      current = { rowIndex: idx + 2, payload } // +2 because row 1 is header
+      current = { rowIndex: idx + 2, payload }
       drafts.push(current)
     } else {
-      // Extra row — append to current customer
       if (!current) return
-
-      if (String(row.gst_number || '').trim()) {
-        current.payload.gstNumbers.push(buildGST(row))
-      }
-      if (String(row.location_name || '').trim()) {
-        current.payload.locations.push(buildLocation(row))
-      }
-      if (String(row.user_email || '').trim()) {
-        current.payload.users.push(buildUser(row))
-      }
+      const isHQ = current.payload.customerType !== 'branch'
+      if (String(row.gst_number || '').trim()) current.payload.gstNumbers.push(buildGST(row))
+      if (String(row.loc_street || '').trim()) current.payload.locations.push(buildLocation(row, current.payload.companyName, isHQ))
+      if (String(row.user_email || '').trim()) current.payload.users.push(buildUser(row))
     }
   })
 
-  // Validate each draft
   drafts.forEach(({ rowIndex, payload }) => {
     const errors = validateCustomer(payload, rowIndex)
     if (errors.length > 0) {

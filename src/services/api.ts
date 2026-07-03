@@ -40,7 +40,7 @@ export { api }
 
 export const authApi = {
   login: (credentials: { email: string; password: string }) =>
-    api.post<ApiResponse<{ accessToken: string; user: User }>>('/auth/login', credentials),
+    api.post<ApiResponse<{ accessToken: string; user: User }>>('/auth/admin/login', credentials),
   
   getProfile: () =>
     api.get<ApiResponse<User>>('/auth/me'),
@@ -69,6 +69,9 @@ export const customersApi = {
 
   toggleBYV: (id: string, byvEnabled: boolean) =>
     api.patch<ApiResponse<{ byvEnabled: boolean }>>(`/customers/${id}/byv`, { byvEnabled }),
+
+  exportAll: () =>
+    api.get<ApiResponse<{ customers: any[] }>>('/customers', { params: { limit: 1000, page: 1 } }),
 
   getUsers: (id: string) =>
     api.get<ApiResponse<any>>(`/customers/${id}/users`),

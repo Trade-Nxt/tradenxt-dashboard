@@ -29,6 +29,7 @@ interface CatalogEntry {
 export default function CustomerCatalogPage() {
   const { customerId } = useParams()
   const navigate = useNavigate()
+  const [customerName, setCustomerName] = useState('')
   const [catalog, setCatalog] = useState<CatalogEntry[]>([])
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
@@ -45,6 +46,11 @@ export default function CustomerCatalogPage() {
   useEffect(() => {
     fetchCatalog()
     fetchProducts()
+    if (customerId) {
+      api.get(`/customers/${customerId}`)
+        .then(r => setCustomerName(r.data.companyName || ''))
+        .catch(() => {})
+    }
   }, [customerId])
 
   const fetchCatalog = async () => {
@@ -156,7 +162,12 @@ export default function CustomerCatalogPage() {
       </button>
 
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Customer Product Catalog</h1>
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Product Catalog</h1>
+          {customerName && (
+            <p className="text-sm text-gray-500 mt-0.5">for <span className="font-medium text-gray-700">{customerName}</span></p>
+          )}
+        </div>
         <button
           onClick={() => setShowAddModal(true)}
           className="btn-primary flex items-center gap-2"

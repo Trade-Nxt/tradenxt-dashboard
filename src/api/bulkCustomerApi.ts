@@ -2,10 +2,9 @@ export type GSTEntry = { number: string; state: string }
 
 export type BulkLocationEntry = {
   name: string
-  type: string
+  type: 'office'
   address: { street: string; city: string; state: string; pincode: string }
-  monthlyBudget: number
-  budgetPeriod: string
+  isActive: true
 }
 
 export type BulkUserEntry = {
@@ -13,15 +12,20 @@ export type BulkUserEntry = {
   lastName: string
   email: string
   password: string
-  role: string
-  locationAccess: string[]
+  role: 'central_admin' | 'branch_admin'
 }
 
 export type BulkCustomerPayload = {
   companyName: string
+  customerType: 'main_admin' | 'branch'
+  parentCompanyName?: string          // resolved to parentCustomerId server-side
   panNumber: string
+  gstNumber?: string                  // primary GST (first entry)
   gstNumbers: GSTEntry[]
   contactDetails: { primaryContact: string; email: string; phone: string; alternatePhone: string }
+  billToAddress: { addressLine1: string; addressLine2: string; city: string; state: string; pincode: string; country: string }
+  shipToAddress: { addressLine1: string; addressLine2: string; city: string; state: string; pincode: string; country: string }
+  // legacy compat
   addresses: {
     billing: { street: string; city: string; state: string; pincode: string; country: string }
     shipping: []
@@ -30,9 +34,7 @@ export type BulkCustomerPayload = {
   settings: {
     accessModes: string[]
     paymentTerms: string
-    approvalRequired: boolean
-    maxOrderValue: number
-    autoApprovalLimit: number
+    approvalRequired: true
   }
   users: BulkUserEntry[]
 }
@@ -68,8 +70,6 @@ export async function bulkCreateCustomers(customers: BulkCustomerPayload[]): Pro
     body: JSON.stringify({ customers })
   })
   const data = await res.json()
-  if (!res.ok) {
-    throw new Error(data.error || 'Bulk upload failed')
-  }
+  if (!res.ok) throw new Error(data.error || 'Bulk upload failed')
   return data as BulkUploadResult
 }
