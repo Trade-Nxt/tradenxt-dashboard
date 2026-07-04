@@ -40,7 +40,7 @@ export { api }
 
 export const authApi = {
   login: (credentials: { email: string; password: string }) =>
-    api.post<ApiResponse<{ accessToken: string; user: User }>>('/auth/admin/login', credentials),
+    api.post<ApiResponse<{ accessToken: string; user: User }>>('/auth/login', credentials),
   
   getProfile: () =>
     api.get<ApiResponse<User>>('/auth/me'),
