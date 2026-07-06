@@ -245,7 +245,7 @@ export default function CreateVendorPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       {NotificationBanner}
-      <div className="max-w-6xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
+      <div className="space-y-6">
         <div className="mb-8">
           <button onClick={() => navigate('/vendors')} className="flex items-center text-gray-600 hover:text-gray-900 mb-4">
             <ArrowLeft className="h-4 w-4 mr-2" />

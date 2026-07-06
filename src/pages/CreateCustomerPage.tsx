@@ -278,7 +278,7 @@ export default function CreateCustomerPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       {NotificationBanner}
-      <div className="max-w-5xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
+      <div className="space-y-6">
 
         {/* Header */}
         <div className="mb-6">

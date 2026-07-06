@@ -299,7 +299,7 @@ export default function CreateProductPage() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto py-6 px-4">
+    <div className="space-y-6">
       <button
         onClick={() => navigate('/products')}
         className="flex items-center text-gray-600 hover:text-gray-900 mb-4"
