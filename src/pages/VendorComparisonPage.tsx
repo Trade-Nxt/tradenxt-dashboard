@@ -245,13 +245,20 @@ export default function VendorComparisonPage() {
             <div className="space-y-4">
               {vendors.map((v, idx) => (
                 <div key={v.vendor._id} className={`card p-6 ${idx === 0 ? 'ring-2 ring-green-300' : ''}`}>
-                  <div className="flex items-start justify-between mb-4">
+                    <div className="flex items-start justify-between mb-4">
                     <div className="flex items-center gap-3">
                       {idx === 0 && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold bg-green-100 text-green-800 rounded-full">
                           <Trophy className="h-3 w-3" /> Best Match
                         </span>
                       )}
+                      <div className="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shrink-0 overflow-hidden">
+                        {(v as any).vendor?.profileImage ? (
+                          <img src={(v as any).vendor.profileImage} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <span className="text-xs font-bold text-white">{v.vendor.companyName?.charAt(0)}</span>
+                        )}
+                      </div>
                       <div>
                         <h3 className="text-lg font-semibold text-gray-900">{v.vendor.companyName}</h3>
                         <p className="text-sm text-gray-500">{v.vendor.vendorCode} • {v.vendor.city}{v.vendor.state ? `, ${v.vendor.state}` : ''}</p>

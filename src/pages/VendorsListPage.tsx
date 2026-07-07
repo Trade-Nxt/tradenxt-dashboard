@@ -161,13 +161,24 @@ export default function VendorsListPage() {
                 vendors.map(vendor => (
                   <tr key={vendor._id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm font-medium text-gray-900">{vendor.companyName}</div>
-                      <div className="text-sm text-gray-500">{vendor.address?.city}, {vendor.address?.state}</div>
-                      {vendorInvoiceStatus[vendor._id] === false && (
-                        <span className="inline-flex items-center mt-1 px-2 py-0.5 text-xs font-medium rounded-full bg-red-100 text-red-700">
-                          Invoice settings are not configured
-                        </span>
-                      )}
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shrink-0 overflow-hidden">
+                          {vendor.profileImage ? (
+                            <img src={vendor.profileImage} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            <span className="text-[10px] font-bold text-white">{vendor.companyName?.charAt(0)}</span>
+                          )}
+                        </div>
+                        <div>
+                          <div className="text-sm font-medium text-gray-900">{vendor.companyName}</div>
+                          <div className="text-sm text-gray-500">{vendor.address?.city}, {vendor.address?.state}</div>
+                          {vendorInvoiceStatus[vendor._id] === false && (
+                            <span className="inline-flex items-center mt-1 px-2 py-0.5 text-xs font-medium rounded-full bg-red-100 text-red-700">
+                              Invoice settings are not configured
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center gap-2">

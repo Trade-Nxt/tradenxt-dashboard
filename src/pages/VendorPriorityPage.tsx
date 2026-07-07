@@ -164,9 +164,20 @@ export default function VendorPriorityPage() {
                       </span>
                     </td>
                     <td className="px-3 py-3">
-                      <p className="text-sm font-medium text-gray-900">{v.companyName}</p>
-                      <p className="text-xs text-gray-500">{v.vendorCode} • {v.city}{v.state ? `, ${v.state}` : ''}</p>
-                      <p className="text-xs text-gray-400">{v.client}</p>
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shrink-0 overflow-hidden">
+                          {(v as any).profileImage ? (
+                            <img src={(v as any).profileImage} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            <span className="text-[10px] font-bold text-white">{v.companyName?.charAt(0)}</span>
+                          )}
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium text-gray-900">{v.companyName}</p>
+                          <p className="text-xs text-gray-500">{v.vendorCode} • {v.city}{v.state ? `, ${v.state}` : ''}</p>
+                          <p className="text-xs text-gray-400">{v.client}</p>
+                        </div>
+                      </div>
                     </td>
                     <td className="px-3 py-3">
                       <div className="flex items-center gap-2">
