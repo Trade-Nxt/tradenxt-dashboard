@@ -10,6 +10,8 @@ export interface User {
   userType?: 'central_admin' | 'branch_admin'
   customerId?: string
   branchId?: string
+  profileImage?: string | null
+  phone?: string
   isActive: boolean
   createdAt: string
   updatedAt: string

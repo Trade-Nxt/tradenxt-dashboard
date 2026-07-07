@@ -192,6 +192,15 @@ export default function CreateCustomerPage() {
 
   // Save/Update on current step
   const handleStepSave = async () => {
+    // Auto-save open sub-forms first
+    if (currentStep === 3 && locationsStepRef.current) {
+      const ok = await locationsStepRef.current.tryAutoSave()
+      if (!ok) { setStepError('Please complete all required location fields before saving.'); return }
+    }
+    if (currentStep === 4 && usersStepRef.current) {
+      const ok = await usersStepRef.current.tryAutoSave()
+      if (!ok) { setStepError('Please complete all required user fields before saving.'); return }
+    }
     const err = validateStep()
     if (err) { setStepError(err); return }
     setStepError('')
@@ -248,6 +257,15 @@ export default function CreateCustomerPage() {
   }
 
   const handleFinish = async () => {
+    // Auto-save open sub-forms first
+    if (currentStep === 3 && locationsStepRef.current) {
+      const ok = await locationsStepRef.current.tryAutoSave()
+      if (!ok) { setStepError('Please complete all required location fields before saving.'); return }
+    }
+    if (currentStep === 4 && usersStepRef.current) {
+      const ok = await usersStepRef.current.tryAutoSave()
+      if (!ok) { setStepError('Please complete all required user fields before saving.'); return }
+    }
     setIsSaving(true)
     try {
       if (savedCustomerId) {

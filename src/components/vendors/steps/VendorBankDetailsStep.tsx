@@ -6,7 +6,7 @@ import { useEffect } from 'react'
 const schema = z.object({
   accountHolderName: z.string().min(1, 'Account holder name is required'),
   bankName: z.string().min(1, 'Bank name is required'),
-  accountNumber: z.string().min(1, 'Account number is required'),
+  accountNumber: z.string().min(9, 'Account number must be at least 9 digits').max(18, 'Account number cannot exceed 18 digits').regex(/^[0-9]+$/, 'Account number must contain only digits'),
   confirmAccountNumber: z.string().min(1, 'Please confirm account number'),
   ifscCode: z.string().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'Invalid IFSC format (e.g. SBIN0001234)'),
   accountType: z.enum(['savings', 'current']),

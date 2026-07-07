@@ -164,8 +164,12 @@ export default function CustomerUsersPage() {
               return (
                 <div key={user._id} className="grid grid-cols-[2fr_2fr_1.2fr_1.2fr_0.8fr_0.8fr_auto] gap-4 px-4 py-3 items-center hover:bg-slate-50/60 transition-colors">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shrink-0">
-                      <span className="text-[10px] font-bold text-white">{initials}</span>
+                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shrink-0 overflow-hidden">
+                      {(user as any).profileImage ? (
+                        <img src={(user as any).profileImage} alt="" className="w-full h-full object-cover" />
+                      ) : (
+                        <span className="text-[10px] font-bold text-white">{initials}</span>
+                      )}
                     </div>
                     <p className="text-sm font-semibold text-slate-900 truncate">{user.firstName} {user.lastName}</p>
                   </div>
@@ -209,10 +213,14 @@ export default function CustomerUsersPage() {
             {/* Header */}
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 bg-gradient-to-br from-indigo-500 to-violet-600 rounded-lg flex items-center justify-center">
-                  <span className="text-white text-xs font-bold">
-                    {editingUser.firstName?.charAt(0)}{editingUser.lastName?.charAt(0)}
-                  </span>
+                <div className="w-9 h-9 bg-gradient-to-br from-indigo-500 to-violet-600 rounded-lg flex items-center justify-center overflow-hidden">
+                  {(editingUser as any).profileImage ? (
+                    <img src={(editingUser as any).profileImage} alt="" className="w-full h-full object-cover" />
+                  ) : (
+                    <span className="text-white text-xs font-bold">
+                      {editingUser.firstName?.charAt(0)}{editingUser.lastName?.charAt(0)}
+                    </span>
+                  )}
                 </div>
                 <div>
                   <p className="text-sm font-bold text-slate-900">{editingUser.firstName} {editingUser.lastName}</p>

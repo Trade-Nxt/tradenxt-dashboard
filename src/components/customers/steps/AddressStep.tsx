@@ -9,7 +9,7 @@ const addressBlockSchema = z.object({
   addressLine2: z.string().optional(),
   city: z.string().min(1, 'City is required'),
   state: z.string().min(1, 'State is required'),
-  pincode: z.string().min(6, 'Pincode must be 6 digits'),
+  pincode: z.string().regex(/^[1-9][0-9]{5}$/, 'Pincode must be a valid 6-digit number'),
 })
 
 const addressSchema = z.object({

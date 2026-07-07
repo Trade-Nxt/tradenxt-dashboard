@@ -51,7 +51,7 @@ const UsersStep = forwardRef<UsersStepHandle, UsersStepProps>(({ data, onUpdate 
       const schema = editingIndexRef.current >= 0 ? baseSchema : newUserSchema
       return zodResolver(schema)(values, ctx, opts)
     },
-    defaultValues: { role: isHQ ? 'central_admin' : 'branch_admin', phone: '' }
+    defaultValues: { role: 'central_admin', phone: '' }
   })
 
   const rawLocationName = data.locations?.[0]?.name || ''
@@ -69,6 +69,7 @@ const UsersStep = forwardRef<UsersStepHandle, UsersStepProps>(({ data, onUpdate 
   const handleAddUser = (formData: UserFormData) => {
     const existing = editingIndex >= 0 ? users[editingIndex] : null
     const newUser = {
+      ...(existing?._id ? { _id: existing._id } : {}),
       ...formData,
       password: (formData.password?.trim()) ? formData.password : existing?.password,
       locationAccess: locationName
@@ -85,7 +86,7 @@ const UsersStep = forwardRef<UsersStepHandle, UsersStepProps>(({ data, onUpdate 
     } else {
       updateUsers([...users, newUser])
     }
-    reset({ role: isHQ ? 'central_admin' : 'branch_admin', phone: '' })
+    reset({ role: 'central_admin', phone: '' })
     setShowForm(false)
   }
 
@@ -236,7 +237,7 @@ const UsersStep = forwardRef<UsersStepHandle, UsersStepProps>(({ data, onUpdate 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Role *</label>
               <select {...register('role')} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 text-sm">
-                {isHQ && <option value="central_admin">Central Admin — Full access, can approve orders</option>}
+                <option value="central_admin">Central Admin — Full access, can approve orders</option>
                 <option value="branch_admin">Branch Admin — View and place orders</option>
               </select>
             </div>
