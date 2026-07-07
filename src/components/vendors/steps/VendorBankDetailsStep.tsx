@@ -9,6 +9,7 @@ const schema = z.object({
   accountNumber: z.string().min(9, 'Account number must be at least 9 digits').max(18, 'Account number cannot exceed 18 digits').regex(/^[0-9]+$/, 'Account number must contain only digits'),
   confirmAccountNumber: z.string().min(1, 'Please confirm account number'),
   ifscCode: z.string().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'Invalid IFSC format (e.g. SBIN0001234)'),
+  branch: z.string().min(1, 'Branch name is required'),
   accountType: z.enum(['savings', 'current']),
 }).refine(d => d.accountNumber === d.confirmAccountNumber, {
   message: 'Account numbers do not match',
@@ -36,6 +37,7 @@ export default function VendorBankDetailsStep({ data, onUpdate }: Props) {
         accountNumber: data.bankDetails.accountNumber || '',
         confirmAccountNumber: data.bankDetails.accountNumber || '',
         ifscCode: data.bankDetails.ifscCode || '',
+        branch: data.bankDetails.branch || '',
         accountType: data.bankDetails.accountType || 'current',
       })
     }
@@ -50,9 +52,10 @@ export default function VendorBankDetailsStep({ data, onUpdate }: Props) {
       bankName: watchedData.bankName,
       accountNumber: watchedData.accountNumber,
       ifscCode: watchedData.ifscCode,
+      branch: watchedData.branch,
       accountType: watchedData.accountType,
     }, 'bankDetails')
-  }, [watchedData.accountHolderName, watchedData.bankName, watchedData.accountNumber, watchedData.ifscCode, watchedData.accountType])
+  }, [watchedData.accountHolderName, watchedData.bankName, watchedData.accountNumber, watchedData.ifscCode, watchedData.branch, watchedData.accountType])
 
   return (
     <div className="space-y-6">
@@ -78,6 +81,12 @@ export default function VendorBankDetailsStep({ data, onUpdate }: Props) {
           <label className="block text-sm font-medium text-gray-700 mb-2">IFSC Code *</label>
           <input {...register('ifscCode')} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 uppercase" placeholder="SBIN0001234" />
           {errors.ifscCode && <p className="text-sm text-red-600 mt-1">{errors.ifscCode.message}</p>}
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Branch Name *</label>
+          <input {...register('branch')} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500" placeholder="Main Branch, Mumbai" />
+          {errors.branch && <p className="text-sm text-red-600 mt-1">{errors.branch.message}</p>}
         </div>
 
         <div>

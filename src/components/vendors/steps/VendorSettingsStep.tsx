@@ -1,8 +1,7 @@
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { useEffect, useState } from 'react'
-import { customersApi } from '@/services/api'
+import { useEffect } from 'react'
 
 const schema = z.object({
   paymentTerms: z.enum(['advance', 'immediate', 'net_15', 'net_30', 'net_45', 'net_60', 'not_decided']),
@@ -18,8 +17,6 @@ const PAYMENT_TERMS_DAYS: Record<string, number> = {
 }
 
 const DAYS_OF_WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-
-interface Client { _id: string; companyName: string; isActive?: boolean; byvEnabled?: boolean }
 
 interface Props {
   data: any
@@ -49,26 +46,8 @@ export default function VendorSettingsStep({ data, onUpdate, isEditMode }: Props
     }
   })
 
-  const [clients, setClients] = useState<Client[]>([])
-  const [activeClients, setActiveClients] = useState<Client[]>([])
-  const [ownerClientId, setOwnerClientId] = useState<string>(data.ownerClientId || '')
-  const [clientByvEnabled, setClientByvEnabled] = useState<boolean | null>(null)
-
   const preferredDays: string[] = data.settings?.preferredDeliveryDays || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
   const watchedData = watch()
-
-  useEffect(() => {
-    customersApi.getAll({ limit: 500, customerType: 'main_admin' })
-      .then(r => {
-        const all = (r.data?.customers || r.data?.data?.customers || []).map((c: any) => ({
-          ...c,
-          byvEnabled: !!c.settings?.byvEnabled,
-        }))
-        setClients(all)
-        setActiveClients(all.filter((c: Client & { isActive?: boolean }) => c.isActive !== false))
-      })
-      .catch(() => { setClients([]); setActiveClients([]) })
-  }, [])
 
   useEffect(() => {
     const days = PAYMENT_TERMS_DAYS[watchedData.paymentTerms] ?? 30
@@ -84,19 +63,6 @@ export default function VendorSettingsStep({ data, onUpdate, isEditMode }: Props
       portalAccess: watchedData.portalAccess,
     }, 'settings')
   }, [watchedData.paymentTerms, watchedData.creditDays, watchedData.isActive, watchedData.portalAccess])
-
-  useEffect(() => {
-    const isClient = !!ownerClientId
-    onUpdate(isClient ? 'client' : 'tradenxt', 'ownerType')
-    onUpdate(ownerClientId, 'ownerClientId')
-    // Update BYV status for selected client
-    if (ownerClientId) {
-      const selected = clients.find(c => c._id === ownerClientId)
-      setClientByvEnabled(selected?.byvEnabled ?? null)
-    } else {
-      setClientByvEnabled(null)
-    }
-  }, [ownerClientId, clients])
 
   const handleDayToggle = (day: string, checked: boolean) => {
     const updated = checked ? [...preferredDays, day] : preferredDays.filter(d => d !== day)
@@ -117,50 +83,6 @@ export default function VendorSettingsStep({ data, onUpdate, isEditMode }: Props
       </div>
 
       <div className="space-y-6">
-        {/* Client Assignment */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Client <span className="text-red-500">*</span>
-          </label>
-          <p className="text-xs text-gray-500 mb-2">Select the client this vendor exclusively works for.</p>
-          <select
-            value={ownerClientId}
-            onChange={e => setOwnerClientId(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-          >
-            <option value="">-- Select a Client --</option>
-            {activeClients.map(c => (
-              <option key={c._id} value={c._id}>{c.companyName}</option>
-            ))}
-          </select>
-          {ownerClientId ? (
-            <div className="mt-2 space-y-2">
-              <div className="bg-gray-50 border border-gray-200 rounded px-3 py-2">
-                <p className="text-xs text-gray-500">Username will be generated as:</p>
-                <p className="text-sm font-mono font-semibold text-gray-800 mt-0.5">
-                  {clients.find(c => c._id === ownerClientId)?.companyName
-                    .split(' ')[0].toLowerCase().replace(/[^a-z0-9]/g, '')}-ven####
-                </p>
-                <p className="text-xs text-gray-400 mt-0.5">(#### = sequential number assigned on creation)</p>
-              </div>
-              {clientByvEnabled === true && (
-                <div className="bg-purple-50 border border-purple-200 rounded px-3 py-2">
-                  <p className="text-sm text-purple-800 font-medium">BYV Enabled Client</p>
-                  <p className="text-xs text-purple-600 mt-0.5">This vendor will be <strong>read-only</strong> on admin dashboard and managed by the client's central admin.</p>
-                </div>
-              )}
-              {clientByvEnabled === false && (
-                <div className="bg-blue-50 border border-blue-200 rounded px-3 py-2">
-                  <p className="text-sm text-blue-800 font-medium">BYV Not Enabled</p>
-                  <p className="text-xs text-blue-600 mt-0.5">This vendor will be managed by TradeNXT ™ admin (feature-enabled for client).</p>
-                </div>
-              )}
-            </div>
-          ) : (
-            <p className="text-xs text-amber-600 mt-1">A client must be selected for this vendor</p>
-          )}
-        </div>
-
         {/* Payment Terms */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">Payment Terms *</label>

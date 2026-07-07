@@ -6,7 +6,6 @@ import { vendorsApi } from '@/services/api'
 import VendorCompanyDetailsStep from '@/components/vendors/steps/VendorCompanyDetailsStep'
 import VendorBankDetailsStep from '@/components/vendors/steps/VendorBankDetailsStep'
 import VendorAddressStep from '@/components/vendors/steps/VendorAddressStep'
-import VendorCategoriesStep from '@/components/vendors/steps/VendorCategoriesStep'
 import VendorDocumentsStep from '@/components/vendors/steps/VendorDocumentsStep'
 import VendorSettingsStep from '@/components/vendors/steps/VendorSettingsStep'
 
@@ -28,6 +27,7 @@ interface VendorData {
     ifscCode?: string
     bankName?: string
     accountHolderName?: string
+    branch?: string
     accountType?: string
   }
   addresses: {
@@ -52,9 +52,8 @@ const STEPS = [
   { id: 1, name: 'Company Details', component: VendorCompanyDetailsStep },
   { id: 2, name: 'Bank Details', component: VendorBankDetailsStep },
   { id: 3, name: 'Address', component: VendorAddressStep },
-  { id: 4, name: 'Categories', component: VendorCategoriesStep },
-  { id: 5, name: 'Documents', component: VendorDocumentsStep },
-  { id: 6, name: 'Settings & Portal', component: VendorSettingsStep },
+  { id: 4, name: 'Documents', component: VendorDocumentsStep },
+  { id: 5, name: 'Settings & Portal', component: VendorSettingsStep },
 ]
 
 const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/
@@ -82,6 +81,7 @@ export default function CreateVendorPage() {
     ownerType: 'tradenxt',
     ownerClientId: ''
   })
+  // Note: Categories step removed — vendor mapping with all categories is auto-created on backend
 
   useEffect(() => {
     if (isEditMode && id) fetchVendorData(id)
@@ -122,6 +122,7 @@ export default function CreateVendorPage() {
           bankName: v.bankDetails?.bankName || '',
           accountNumber: v.bankDetails?.accountNumber || '',
           ifscCode: v.bankDetails?.ifscCode || '',
+          branch: v.bankDetails?.branch || '',
           accountType: v.bankDetails?.accountType || 'current',
         },
         addresses: {
@@ -140,12 +141,7 @@ export default function CreateVendorPage() {
             country: v.warehouseAddress?.country || 'India',
           }
         },
-        categories: (v.categories || []).map((c: any) => ({
-          categoryId: c._id || c,
-          categoryName: c.name || '',
-          leadTimeDays: v.leadTimeDays || 7,
-          priceListUploaded: false,
-        })),
+        categories: [],
         documents: v.documents || [],
         settings: {
           paymentTerms: normalizePaymentTerms(v.paymentTerms),
@@ -171,6 +167,7 @@ export default function CreateVendorPage() {
 
   const validateStep = (): string => {
     if (currentStep === 1) {
+      if (!vendorData.ownerClientId) return 'Please select a client for this vendor'
       const cd = vendorData.companyDetails
       if (!cd.companyName?.trim()) return 'Company name is required'
       if (!cd.contactDetails?.primaryContact?.trim()) return 'Primary contact is required'
@@ -187,6 +184,7 @@ export default function CreateVendorPage() {
       if (!bd.accountNumber?.trim()) return 'Account number is required'
       if (!/^[0-9]{9,18}$/.test(bd.accountNumber || '')) return 'Account number must be 9-18 digits'
       if (!bd.ifscCode?.trim() || !IFSC_REGEX.test(bd.ifscCode.toUpperCase())) return 'Valid IFSC code is required (e.g. SBIN0001234)'
+      if (!bd.branch?.trim()) return 'Branch name is required'
     }
     if (currentStep === 3) {
       const addr = vendorData.addresses.registered
@@ -206,7 +204,6 @@ export default function CreateVendorPage() {
     contactDetails: vendorData.companyDetails.contactDetails,
     bankDetails: vendorData.bankDetails,
     addresses: vendorData.addresses,
-    categories: vendorData.categories,
     settings: vendorData.settings,
     ownerType: vendorData.ownerType || 'tradenxt',
     ownerClientId: vendorData.ownerClientId || null,
@@ -275,10 +272,6 @@ export default function CreateVendorPage() {
   }
 
   const handleFinish = async () => {
-    if (!vendorData.ownerClientId) {
-      setStepError('Please select a client for this vendor')
-      return
-    }
     setIsSaving(true)
     try {
       if (savedVendorId) {
@@ -387,7 +380,7 @@ export default function CreateVendorPage() {
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" />
             </div>
           ) : (
-            <CurrentStepComponent data={vendorData} onUpdate={updateVendorData} />
+            <CurrentStepComponent data={vendorData} onUpdate={updateVendorData} isEditMode={isEditMode} />
           )}
         </div>
 

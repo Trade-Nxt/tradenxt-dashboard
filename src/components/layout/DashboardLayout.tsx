@@ -24,7 +24,8 @@ import {
   CreditCard,
   Percent,
   Wallet,
-  History
+  History,
+  Trophy
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { cn } from '@/lib/utils'
@@ -52,6 +53,7 @@ const navigation = [
   { name: 'Vendor Rate Cards', href: '/vendor-rate-cards', icon: IndianRupee },
   { name: 'Rate Contracts', href: '/vendor-rate-contracts', icon: ScrollText },
   { name: 'Vendor Compare', href: '/vendor-comparison', icon: GitCompare },
+  { name: 'Vendor Priority', href: '/vendor-priority', icon: Trophy },
   { name: 'Onboarding Requests', href: '/vendor-requests', icon: ClipboardList },
   { name: 'Catalog Uploads', href: '/vendor-catalog-uploads', icon: Upload },
 ]

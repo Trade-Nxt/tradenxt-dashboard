@@ -29,6 +29,7 @@ import VendorRateContractsPage from './pages/VendorRateContractsPage'
 import CreateVendorRateContractPage from './pages/CreateVendorRateContractPage'
 import VendorRateContractDetailPage from './pages/VendorRateContractDetailPage'
 import VendorComparisonPage from './pages/VendorComparisonPage'
+import VendorPriorityPage from './pages/VendorPriorityPage'
 import VendorsListPage from './pages/VendorsListPage'
 import CreateVendorPage from './pages/CreateVendorPage'
 import VendorCredentialsPage from './pages/VendorCredentialsPage'
@@ -104,6 +105,7 @@ function App() {
               <Route path="/vendor-rate-contracts/revise/:id" element={<CreateVendorRateContractPage />} />
               <Route path="/vendor-rate-contracts/:id" element={<VendorRateContractDetailPage />} />
               <Route path="/vendor-comparison" element={<VendorComparisonPage />} />
+              <Route path="/vendor-priority" element={<VendorPriorityPage />} />
               <Route path="/vendors" element={<VendorsListPage />} />
               <Route path="/vendors/create" element={<CreateVendorPage />} />
               <Route path="/vendors/edit/:id" element={<CreateVendorPage />} />
