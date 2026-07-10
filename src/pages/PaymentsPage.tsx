@@ -114,8 +114,10 @@ function ClientReceivablesTab() {
           <table className="min-w-full text-sm">
             <thead className="bg-gray-50">
               <tr>
+                <th className="px-4 py-3 text-left font-medium text-gray-500">Payment ID</th>
                 <th className="px-4 py-3 text-left font-medium text-gray-500">Client</th>
                 <th className="px-4 py-3 text-left font-medium text-gray-500">Order</th>
+                <th className="px-4 py-3 text-left font-medium text-gray-500">Placed By</th>
                 <th className="px-4 py-3 text-right font-medium text-gray-500">Vendor Price</th>
                 <th className="px-4 py-3 text-right font-medium text-gray-500">Margin</th>
                 <th className="px-4 py-3 text-right font-medium text-gray-500">TradeNXT Price</th>
@@ -127,8 +129,17 @@ function ClientReceivablesTab() {
             <tbody className="divide-y divide-gray-200">
               {payments.map(p => (
                 <tr key={p._id} className="hover:bg-gray-50">
+                  <td className="px-4 py-3 font-semibold text-primary-600">{p.paymentNumber || '—'}</td>
                   <td className="px-4 py-3 font-medium text-gray-900">{p.customerId?.companyName || '—'}</td>
                   <td className="px-4 py-3 text-gray-700">{p.orderId?.orderNumber || '—'}</td>
+                  <td className="px-4 py-3">
+                    {p.orderId?.placedBy ? (
+                      <div>
+                        <p className="text-sm text-gray-900">{p.orderId.placedBy.firstName} {p.orderId.placedBy.lastName}</p>
+                        <p className="text-[10px] text-gray-400 uppercase">{p.orderId.placedBy.userType?.replace('_', ' ')}</p>
+                      </div>
+                    ) : <span className="text-xs text-gray-400">—</span>}
+                  </td>
                   <td className="px-4 py-3 text-right text-gray-600">{formatCurrency(p.vendorPrice)}</td>
                   <td className="px-4 py-3 text-right text-green-600 font-medium">{formatCurrency(p.marginApplied)}</td>
                   <td className="px-4 py-3 text-right font-medium">{formatCurrency(p.tradeNxtPrice)}</td>
@@ -208,6 +219,7 @@ function VendorPayablesTab() {
           <table className="min-w-full text-sm">
             <thead className="bg-gray-50">
               <tr>
+                <th className="px-4 py-3 text-left font-medium text-gray-500">Settlement ID</th>
                 <th className="px-4 py-3 text-left font-medium text-gray-500">Vendor</th>
                 <th className="px-4 py-3 text-left font-medium text-gray-500">Order</th>
                 <th className="px-4 py-3 text-right font-medium text-gray-500">Vendor Price</th>
@@ -221,6 +233,7 @@ function VendorPayablesTab() {
             <tbody className="divide-y divide-gray-200">
               {payments.map(p => (
                 <tr key={p._id} className="hover:bg-gray-50">
+                  <td className="px-4 py-3 font-semibold text-primary-600">{p.settlementNumber || '—'}</td>
                   <td className="px-4 py-3 font-medium text-gray-900">{p.vendorId?.companyName || '—'}</td>
                   <td className="px-4 py-3 text-gray-700">{p.orderId?.orderNumber || '—'}</td>
                   <td className="px-4 py-3 text-right text-gray-800">{formatCurrency(p.vendorPrice)}</td>

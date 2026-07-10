@@ -103,11 +103,15 @@ export interface Order {
 }
 
 export interface OrderItem {
-  productId: string
+  _id?: string
+  productId: string | { _id: string; name: string }
   product?: Product
+  name?: string
+  sku?: string
   quantity: number
   unitPrice: number
   total: number
+  totalAmount?: number
 }
 
 export interface DashboardStats {

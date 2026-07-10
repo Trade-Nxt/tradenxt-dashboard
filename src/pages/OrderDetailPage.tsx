@@ -17,7 +17,7 @@ const STATUS_CONFIG: Record<string, { label: string; classes: string; icon: any;
   pending:          { label: 'Pending',    classes: 'bg-amber-50 text-amber-700 border border-amber-200',   icon: Clock,        color: 'text-amber-500' },
   pending_approval: { label: 'Pending',    classes: 'bg-amber-50 text-amber-700 border border-amber-200',   icon: Clock,        color: 'text-amber-500' },
   approved:         { label: 'Approved',   classes: 'bg-sky-50 text-sky-700 border border-sky-200',         icon: CheckCircle,  color: 'text-sky-500' },
-  pending_quote_approval: { label: 'Quote Review', classes: 'bg-purple-50 text-purple-700 border border-purple-200', icon: Clock, color: 'text-purple-500' },
+  pending_quote_approval: { label: 'Acknowledged', classes: 'bg-purple-50 text-purple-700 border border-purple-200', icon: CheckCircle, color: 'text-purple-500' },
   quote_rejected:   { label: 'Quote Rejected', classes: 'bg-red-50 text-red-700 border border-red-200', icon: XCircle, color: 'text-red-500' },
   processing:       { label: 'Processing', classes: 'bg-blue-50 text-blue-700 border border-blue-200',      icon: RotateCcw,    color: 'text-blue-500' },
   shipped:          { label: 'Shipped',    classes: 'bg-indigo-50 text-indigo-700 border border-indigo-200',icon: Truck,        color: 'text-indigo-500' },
@@ -33,7 +33,6 @@ export default function OrderDetailPage() {
   const [order, setOrder] = useState<any>(null)
   const [invoice, setInvoice] = useState<any>(null)
   const [challan, setChallan] = useState<any>(null)
-  const [generatingChallan, setGeneratingChallan] = useState(false)
   const [loading, setLoading] = useState(true)
   const [updatingStatus, setUpdatingStatus] = useState(false)
   const [showRejectModal, setShowRejectModal] = useState(false)
@@ -62,8 +61,8 @@ export default function OrderDetailPage() {
     if (id) { fetchOrder(); checkInvoice(); checkChallan() }
   }, [id])
 
-  // Derive vendorConfirmed from backend data — vendors already assigned
-  const vendorConfirmed = !!(order?.vendors && order.vendors.length > 0)
+  // Derive vendorConfirmed from backend data — vendors already assigned or auto-assigned
+  const vendorConfirmed = !!(order?.vendors && order.vendors.length > 0) || autoAssigned
 
   useEffect(() => {
     if (order && (order.approvalStatus === 'pending' || order.routingStatus === 'pending') && order.orderType !== 'adhoc' && order.items?.length > 0 && !vendorConfirmed) {
@@ -96,11 +95,14 @@ export default function OrderDetailPage() {
     finally { setVendorLoading(false) }
   }
 
+  const [autoAssigned, setAutoAssigned] = useState(false)
+
   const handleAutoAssign = async () => {
     setAssigning(true); setAssignError(''); setAssignSuccess('')
     try {
       const res = await routingApi.autoAssign(id!)
       if (res.data.success) {
+        setAutoAssigned(true)
         setAssignSuccess(`Auto-assigned to ${res.data.data?.[0]?.vendorName || 'vendor'} successfully`)
         fetchOrder()
       } else {
@@ -162,19 +164,7 @@ export default function OrderDetailPage() {
     } catch { /* no challan yet */ }
   }
 
-  const handleGenerateChallan = async () => {
-    setGeneratingChallan(true)
-    try {
-      const { challansApi } = await import('@/services/api')
-      const res = await challansApi.generate(id!)
-      setChallan(res.data.data)
-      notify.success(`Delivery Challan ${res.data.data.challanNumber} generated successfully.`)
-    } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to generate challan')
-    } finally {
-      setGeneratingChallan(false)
-    }
-  }
+
 
   const handleApprove = async () => {
     try {
@@ -237,22 +227,12 @@ export default function OrderDetailPage() {
   const handleStatusChange = async (newStatus: string) => {
     setUpdatingStatus(true)
     try {
-      const res = await ordersApi.updateStatus(id!, newStatus, `Status changed to ${newStatus}`)
-      if (newStatus === 'shipped' && res.data.deliveryChallanNumber) {
-        await checkChallan()
-        notify.success(`Order marked as shipped. Delivery Challan ${res.data.deliveryChallanNumber} has been generated.`)
-      }
+      await ordersApi.updateStatus(id!, newStatus, `Status changed to ${newStatus}`)
       await fetchOrder()
       await checkChallan()
-      // Auto-generate invoice when marked as delivered
       if (newStatus === 'delivered') {
-        try {
-          await invoiceService.generateInvoice(id!, {})
-          await checkInvoice()
-          notify.success('Order delivered & invoice generated automatically')
-        } catch (invErr: any) {
-          notify.error(invErr.response?.data?.error || 'Order delivered but invoice generation failed')
-        }
+        await checkInvoice()
+        notify.success('Order delivered \u2014 challan & invoice generated automatically')
       }
     } catch (error: any) {
       alert(error.response?.data?.error || 'Failed to update status')
@@ -309,7 +289,10 @@ export default function OrderDetailPage() {
 
   const cfg = STATUS_CONFIG[order.status] ?? STATUS_CONFIG['pending']
   const StatusIcon = cfg.icon
-  const currentStepIndex = STATUS_STEPS.indexOf(order.status)
+  // Determine effective step: if order is 'approved' but vendors have acknowledged, treat as 'pending_quote_approval' (Acknowledged)
+  const vendorAcknowledged = order.vendorOrderStatuses?.some((s: string) => ['acknowledged', 'accepted', 'packing', 'dispatched', 'delivered'].includes(s))
+  const effectiveStatus = order.status === 'approved' && vendorAcknowledged ? 'pending_quote_approval' : (order.status === 'pending_approval' ? 'pending' : order.status)
+  const currentStepIndex = STATUS_STEPS.indexOf(effectiveStatus)
   const isTerminal = ['rejected', 'cancelled', 'quote_rejected'].includes(order.status)
   const isAdhoc = order.orderType === 'adhoc'
   const subtotal = isAdhoc
@@ -367,29 +350,45 @@ export default function OrderDetailPage() {
       {/* ── STATUS TIMELINE ── */}
       {!isTerminal && (
         <div className="card p-5">
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-4">Order Progress</p>
-          <div className="flex items-center gap-0">
+          <p className="text-sm font-bold text-gray-900 uppercase tracking-widest mb-4">Order Tracking</p>
+          <div className="relative flex justify-between">
+            {/* Lines between steps */}
+            <div className="absolute top-[19px] left-[22px] right-[22px] flex items-center" style={{ zIndex: 0 }}>
+              {STATUS_STEPS.map((step, i) => {
+                if (i === STATUS_STEPS.length - 1) return null
+                const active = i === currentStepIndex
+                const nextDone = (i + 1) <= currentStepIndex
+                if (active && !nextDone) {
+                  return (
+                    <div key={i} className="flex-1 flex items-center">
+                      <div className="w-1/2 h-[6px] bg-emerald-400 rounded-full" />
+                      <div className="w-1/2 border-t-[3px] border-dashed border-gray-300" />
+                    </div>
+                  )
+                }
+                return (
+                  <div key={i} className={`flex-1 ${
+                    nextDone ? 'h-[6px] bg-emerald-400 rounded-full' : 'border-t-[3px] border-dashed border-gray-300'
+                  }`} />
+                )
+              })}
+            </div>
             {STATUS_STEPS.map((step, i) => {
-              const done = i <= currentStepIndex
+              const done = i < currentStepIndex
               const active = i === currentStepIndex
               const StepIcon = STATUS_CONFIG[step]?.icon || Clock
               return (
-                <div key={step} className="flex items-center flex-1 last:flex-none">
-                  <div className="flex flex-col items-center">
-                    <div className={`w-9 h-9 rounded-full flex items-center justify-center border-2 transition-all ${
-                      active ? 'bg-primary-600 border-primary-600 shadow-lg shadow-primary-200' :
-                      done   ? 'bg-emerald-500 border-emerald-500' :
-                               'bg-white border-gray-200'
-                    }`}>
-                      <StepIcon className={`w-4 h-4 ${done || active ? 'text-white' : 'text-gray-300'}`} />
-                    </div>
-                    <p className={`text-[10px] font-semibold mt-1.5 capitalize ${active ? 'text-primary-600' : done ? 'text-emerald-600' : 'text-gray-400'}`}>
-                      {step}
-                    </p>
+                <div key={step} className="flex flex-col items-center relative z-10">
+                  <div className={`w-11 h-11 rounded-full flex items-center justify-center transition-all ${
+                    active ? 'bg-emerald-500 ring-[5px] ring-emerald-100' :
+                    done   ? 'bg-emerald-500' :
+                             'bg-gray-100'
+                  }`}>
+                    <StepIcon className="w-[22px] h-[22px] text-black" strokeWidth={2.5} />
                   </div>
-                  {i < STATUS_STEPS.length - 1 && (
-                    <div className={`flex-1 h-0.5 mx-1 mb-4 ${i < currentStepIndex ? 'bg-emerald-400' : 'bg-gray-200'}`} />
-                  )}
+                  <p className={`text-[10px] font-semibold mt-1.5 text-center capitalize ${active || done ? 'text-emerald-600' : 'text-gray-400'}`}>
+                    {STATUS_CONFIG[step]?.label || step}
+                  </p>
                 </div>
               )
             })}
@@ -413,6 +412,43 @@ export default function OrderDetailPage() {
             <p className="text-sm font-bold text-gray-900 capitalize">{c.value}</p>
           </div>
         ))}
+      </div>
+
+      {/* ── PLACED BY & BRANCH INFO ── */}
+      <div className="card p-5">
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
+          <div className="flex items-center gap-2">
+            <User className="w-4 h-4 text-gray-400" />
+            <span className="text-xs text-gray-400 font-medium uppercase tracking-wide">Placed By</span>
+            <span className="text-sm font-semibold text-gray-900 ml-1">
+              {order.placedBy ? `${order.placedBy.firstName} ${order.placedBy.lastName}` : '—'}
+            </span>
+            {order.placedBy?.role && (
+              <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
+                order.placedBy.role === 'branch_admin' ? 'bg-purple-50 text-purple-700 border-purple-200' : 'bg-blue-50 text-blue-700 border-blue-200'
+              }`}>
+                {order.placedBy.role === 'branch_admin' ? 'Branch Admin' : order.placedBy.role === 'central_admin' ? 'Central Admin' : order.placedBy.role.replace('_', ' ')}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <Building2 className="w-4 h-4 text-gray-400" />
+            <span className="text-xs text-gray-400 font-medium uppercase tracking-wide">Branch</span>
+            {(order.branchId as any)?.branchName ? (
+              <span className="text-[11px] font-semibold bg-violet-100 text-violet-700 px-2 py-0.5 rounded border border-violet-200 ml-1">
+                {(order.branchId as any).branchName}
+              </span>
+            ) : (
+              <span className="text-[11px] font-semibold bg-sky-100 text-sky-700 px-2 py-0.5 rounded border border-sky-200 ml-1">HQ</span>
+            )}
+          </div>
+          {order.placedBy?.email && (
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-gray-400">✉</span>
+              <span className="text-sm text-gray-600">{order.placedBy.email}</span>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* ── BILL TO / SHIP TO ── */}
@@ -808,7 +844,7 @@ export default function OrderDetailPage() {
                         >
                           {itemVendors.map((v: any) => (
                             <option key={v.vendorId} value={v.vendorId}>
-                              {v.companyName} — Score: {v.scores?.total ?? '—'}
+                              {v.companyName} — Score: {Math.round(v.priorityScore ?? v.scores?.total ?? 0)}
                             </option>
                           ))}
                         </select>
@@ -917,52 +953,35 @@ export default function OrderDetailPage() {
       )}
 
       {/* ── DELIVERY CHALLAN CARD ── */}
-      {['shipped', 'delivered'].includes(order.status) && (
-        <div className={`card p-5 border ${ challan ? 'border-indigo-200' : 'border-amber-200' }`}>
+      {challan && (
+        <div className="card p-5 border border-indigo-200">
           <div className="flex items-center gap-3 mb-4">
-            <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${ challan ? 'bg-indigo-50' : 'bg-amber-50' }`}>
-              <Truck className={`w-4 h-4 ${ challan ? 'text-indigo-600' : 'text-amber-500' }`} />
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-indigo-50">
+              <Truck className="w-4 h-4 text-indigo-600" />
             </div>
             <div className="flex-1">
               <h2 className="font-semibold text-gray-900">Delivery Challan</h2>
               <p className="text-xs text-gray-400">
-                {challan
-                  ? `Generated on ${new Date(challan.challanDate).toLocaleDateString('en-IN')}`
-                  : 'No challan generated yet for this order'}
+                Generated on {new Date(challan.challanDate).toLocaleDateString('en-IN')}
               </p>
             </div>
-            {challan && (
-              <span className="font-mono font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-3 py-1 rounded-full text-sm">
-                {challan.challanNumber}
-              </span>
-            )}
+            <span className="font-mono font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-3 py-1 rounded-full text-sm">
+              {challan.challanNumber}
+            </span>
           </div>
           <div className="flex gap-3">
-            {challan ? (
-              <>
-                <button
-                  onClick={() => navigate(`/challans/${challan._id}`)}
-                  className="btn-primary flex items-center gap-2 text-sm"
-                >
-                  <FileText className="w-4 h-4" /> View Challan
-                </button>
-                <button
-                  onClick={() => { navigate(`/challans/${challan._id}`); setTimeout(() => window.print(), 800); }}
-                  className="btn-secondary flex items-center gap-2 text-sm"
-                >
-                  🖨 Print Challan
-                </button>
-              </>
-            ) : (
-              <button
-                onClick={handleGenerateChallan}
-                disabled={generatingChallan}
-                className="btn-primary flex items-center gap-2 text-sm disabled:opacity-50"
-              >
-                <FileText className="w-4 h-4" />
-                {generatingChallan ? 'Generating…' : 'Generate Delivery Challan'}
-              </button>
-            )}
+            <button
+              onClick={() => navigate(`/challans/${challan._id}`)}
+              className="btn-primary flex items-center gap-2 text-sm"
+            >
+              <FileText className="w-4 h-4" /> View Challan
+            </button>
+            <button
+              onClick={() => { navigate(`/challans/${challan._id}`); setTimeout(() => window.print(), 800); }}
+              className="btn-secondary flex items-center gap-2 text-sm"
+            >
+              🖨 Print Challan
+            </button>
           </div>
         </div>
       )}

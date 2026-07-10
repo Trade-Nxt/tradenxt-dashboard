@@ -84,7 +84,7 @@ export default function VendorComparisonPage() {
         <div className="w-16 h-1.5 bg-gray-200 rounded-full overflow-hidden">
           <div className={`h-full rounded-full ${color}`} style={{ width: `${pct}%` }} />
         </div>
-        <span className="text-xs text-gray-600 w-8">{score}</span>
+        <span className="text-xs text-gray-600 w-8">{Math.round(score)}</span>
       </div>
     )
   }
@@ -265,7 +265,7 @@ export default function VendorComparisonPage() {
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="text-2xl font-bold text-gray-900">{v.scores.total}</p>
+                      <p className="text-2xl font-bold text-gray-900">{Math.round(v.scores.total)}</p>
                       <p className="text-xs text-gray-500">Overall Score</p>
                     </div>
                   </div>

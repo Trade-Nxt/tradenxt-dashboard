@@ -102,7 +102,7 @@ export default function VendorPriorityPage() {
         <div className="card p-4">
           <p className="text-xs text-gray-500">Avg Score</p>
           <p className="text-2xl font-bold text-gray-900">
-            {vendors.length > 0 ? (vendors.reduce((s, v) => s + v.scores.total, 0) / vendors.length).toFixed(1) : '0'}
+            {vendors.length > 0 ? Math.round(vendors.reduce((s, v) => s + v.scores.total, 0) / vendors.length) : '0'}
           </p>
         </div>
         <div className="card p-4">

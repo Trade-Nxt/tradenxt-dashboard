@@ -75,7 +75,10 @@ export default function TransactionsPage() {
           <table className="min-w-full text-sm">
             <thead className="bg-gray-50">
               <tr>
+                <th className="px-4 py-3 text-left font-medium text-gray-500">Txn ID</th>
                 <th className="px-4 py-3 text-left font-medium text-gray-500">Date</th>
+                <th className="px-4 py-3 text-left font-medium text-gray-500">Order</th>
+                <th className="px-4 py-3 text-left font-medium text-gray-500">Placed By</th>
                 <th className="px-4 py-3 text-left font-medium text-gray-500">Wallet</th>
                 <th className="px-4 py-3 text-left font-medium text-gray-500">Description</th>
                 <th className="px-4 py-3 text-center font-medium text-gray-500">Type</th>
@@ -87,7 +90,17 @@ export default function TransactionsPage() {
             <tbody className="divide-y divide-gray-100">
               {filtered.map(txn => (
                 <tr key={txn._id} className="hover:bg-gray-50">
+                  <td className="px-4 py-3 text-xs font-semibold text-primary-600 whitespace-nowrap">{txn.transactionNumber || '—'}</td>
                   <td className="px-4 py-3 text-gray-600 text-xs whitespace-nowrap">{formatDate(txn.createdAt)}</td>
+                  <td className="px-4 py-3 text-xs font-medium text-gray-900">{txn.referenceId?.orderNumber || '—'}</td>
+                  <td className="px-4 py-3">
+                    {txn.referenceId?.placedBy ? (
+                      <div>
+                        <p className="text-xs text-gray-900">{txn.referenceId.placedBy.firstName} {txn.referenceId.placedBy.lastName}</p>
+                        <p className="text-[10px] text-gray-400 uppercase">{txn.referenceId.placedBy.userType?.replace('_', ' ')}</p>
+                      </div>
+                    ) : <span className="text-xs text-gray-400">—</span>}
+                  </td>
                   <td className="px-4 py-3">
                     <span className="font-medium text-gray-900 text-xs">{txn.walletOwnerName || '—'}</span>
                     <span className={`ml-2 px-1.5 py-0.5 rounded text-[10px] font-medium ${txn.walletOwnerType === 'client' ? 'bg-blue-100 text-blue-700' : txn.walletOwnerType === 'vendor' ? 'bg-violet-100 text-violet-700' : 'bg-indigo-100 text-indigo-700'}`}>
