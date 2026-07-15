@@ -120,7 +120,11 @@ export default function InvoicesPage() {
                       {invoice.invoiceNumber}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      {invoice.invoiceType === 'combined' ? (
+                      {invoice.invoiceType === 'consolidated' ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                          NET ({invoice.orderIds?.length || 0} Orders)
+                        </span>
+                      ) : invoice.invoiceType === 'combined' ? (
                         <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
                           Combined ({invoice.challans?.length || 0} DCs)
                         </span>
@@ -129,7 +133,9 @@ export default function InvoicesPage() {
                       )}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {invoice.invoiceType === 'combined'
+                      {invoice.invoiceType === 'consolidated'
+                        ? `${invoice.orderIds?.length || 0} orders · ${invoice.billingPeriod?.startDate ? new Date(invoice.billingPeriod.startDate).toLocaleDateString('en-IN', {day:'numeric',month:'short'}) : ''} – ${invoice.billingPeriod?.endDate ? new Date(invoice.billingPeriod.endDate).toLocaleDateString('en-IN', {day:'numeric',month:'short'}) : ''}`
+                        : invoice.invoiceType === 'combined'
                         ? invoice.billingAddress?.branchName || invoice.billingAddress?.gstTradeName || '—'
                         : invoice.orderId?.orderNumber || '—'}
                     </td>

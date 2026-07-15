@@ -76,5 +76,21 @@ export const invoiceService = {
       headers: getAuthHeader()
     });
     return response.data;
+  },
+
+  // Trigger consolidated NET invoice generation manually
+  triggerConsolidatedInvoicing: async () => {
+    const response = await axios.post(`${API_URL}/invoices/trigger-consolidated`, {}, {
+      headers: getAuthHeader()
+    });
+    return response.data;
+  },
+
+  // Get orders covered by a consolidated invoice
+  getConsolidatedOrders: async (invoiceId: string) => {
+    const response = await axios.get(`${API_URL}/invoices/${invoiceId}/orders`, {
+      headers: getAuthHeader()
+    });
+    return response.data;
   }
 };
