@@ -61,6 +61,8 @@ export default function OrderDetailPage() {
     if (id) { fetchOrder(); checkInvoice(); checkChallan() }
   }, [id])
 
+  const [autoAssigned, setAutoAssigned] = useState(false)
+
   // Derive vendorConfirmed from backend data — vendors already assigned or auto-assigned
   const vendorConfirmed = !!(order?.vendors && order.vendors.length > 0) || autoAssigned
 
@@ -94,8 +96,6 @@ export default function OrderDetailPage() {
     } catch { /* non-fatal */ }
     finally { setVendorLoading(false) }
   }
-
-  const [autoAssigned, setAutoAssigned] = useState(false)
 
   const handleAutoAssign = async () => {
     setAssigning(true); setAssignError(''); setAssignSuccess('')

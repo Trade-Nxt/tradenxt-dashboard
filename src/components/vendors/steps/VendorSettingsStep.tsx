@@ -4,17 +4,12 @@ import { z } from 'zod'
 import { useEffect } from 'react'
 
 const schema = z.object({
-  paymentTerms: z.enum(['advance', 'immediate', 'net_15', 'net_30', 'net_45', 'net_60', 'not_decided']),
-  creditDays: z.number(),
+  creditDays: z.number().min(0).max(120),
   isActive: z.boolean(),
   portalAccess: z.boolean(),
 })
 
 type FormData = z.infer<typeof schema>
-
-const PAYMENT_TERMS_DAYS: Record<string, number> = {
-  advance: 0, immediate: 0, net_15: 15, net_30: 30, net_45: 45, net_60: 60, not_decided: 0,
-}
 
 const DAYS_OF_WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -24,25 +19,13 @@ interface Props {
   isEditMode?: boolean
 }
 
-const PAYMENT_TERMS_LABELS: Record<string, string> = {
-  advance: 'Immediate Payment',
-  immediate: 'Immediate Payment',
-  net_15: 'Net 15 Days',
-  net_30: 'Net 30 Days',
-  net_45: 'Net 45 Days',
-  net_60: 'Net 60 Days',
-  not_decided: 'Not yet decided',
-}
-
 export default function VendorSettingsStep({ data, onUpdate, isEditMode }: Props) {
-  const { register, watch, setValue } = useForm<FormData>({
+  const { register, watch } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: {
-      paymentTerms: 'net_30',
-      creditDays: 30,
-      isActive: true,
-      portalAccess: true,
-      ...data.settings,
+      creditDays: data.settings?.creditDays ?? 30,
+      isActive: data.settings?.isActive !== false,
+      portalAccess: data.settings?.portalAccess !== false,
     }
   })
 
@@ -50,24 +33,17 @@ export default function VendorSettingsStep({ data, onUpdate, isEditMode }: Props
   const watchedData = watch()
 
   useEffect(() => {
-    const days = PAYMENT_TERMS_DAYS[watchedData.paymentTerms] ?? 30
-    setValue('creditDays', days)
-  }, [watchedData.paymentTerms])
-
-  useEffect(() => {
     onUpdate({
-      paymentTerms: watchedData.paymentTerms,
       creditDays: watchedData.creditDays,
       preferredDeliveryDays: preferredDays,
       isActive: watchedData.isActive,
       portalAccess: watchedData.portalAccess,
     }, 'settings')
-  }, [watchedData.paymentTerms, watchedData.creditDays, watchedData.isActive, watchedData.portalAccess])
+  }, [watchedData.creditDays, watchedData.isActive, watchedData.portalAccess])
 
   const handleDayToggle = (day: string, checked: boolean) => {
     const updated = checked ? [...preferredDays, day] : preferredDays.filter(d => d !== day)
     onUpdate({
-      paymentTerms: watchedData.paymentTerms,
       creditDays: watchedData.creditDays,
       preferredDeliveryDays: updated,
       isActive: watchedData.isActive,
@@ -83,45 +59,17 @@ export default function VendorSettingsStep({ data, onUpdate, isEditMode }: Props
       </div>
 
       <div className="space-y-6">
-        {/* Payment Terms */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Payment Terms *</label>
-          {isEditMode ? (
-            <>
-              <p className="w-full px-3 py-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-700 text-sm">
-                {PAYMENT_TERMS_LABELS[watchedData.paymentTerms] || watchedData.paymentTerms}
-              </p>
-              <p className="text-xs text-gray-500 mt-1">Payment terms can only be changed from the <strong>Invoice Settings</strong> page.</p>
-            </>
-          ) : (
-            <>
-              <select {...register('paymentTerms')} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500">
-                <option value="immediate">Immediate Payment</option>
-                <option value="net_15">Net 15 Days</option>
-                <option value="net_30">Net 30 Days</option>
-                <option value="net_45">Net 45 Days</option>
-                <option value="net_60">Net 60 Days</option>
-                <option value="not_decided">Not yet decided</option>
-              </select>
-              {watchedData.paymentTerms === 'not_decided' && (
-                <p className="mt-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-3 py-2">
-                  ⚠️ This vendor cannot be used for order routing or invoicing until invoice settings are configured in <strong>Invoice Settings</strong> page.
-                </p>
-              )}
-            </>
-          )}
-        </div>
-
-        {/* Credit Days (auto) */}
+        {/* Credit Days */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">Credit Days</label>
           <input
             {...register('creditDays', { valueAsNumber: true })}
             type="number"
-            readOnly
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-50 text-gray-600"
+            min={0}
+            max={120}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
           />
-          <p className="text-xs text-gray-500 mt-1">Auto-set based on payment terms</p>
+          <p className="text-xs text-gray-500 mt-1">Number of days credit extended to/from this vendor</p>
         </div>
 
         {/* Preferred Delivery Days */}

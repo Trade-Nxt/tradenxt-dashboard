@@ -5,7 +5,7 @@ import { useEffect } from 'react'
 
 const settingsSchema = z.object({
   accessModes: z.array(z.enum(['web', 'mobile'])).min(1, 'Select at least one access mode'),
-  paymentTerms: z.enum(['net_15', 'net_30', 'net_45', 'advance']),
+  paymentTerms: z.enum(['net_15', 'net_30', 'net_45', 'net_60', 'advance']),
 })
 
 type SettingsFormData = z.infer<typeof settingsSchema>
@@ -83,9 +83,10 @@ export default function SettingsStep({ data, onUpdate }: SettingsStepProps) {
             <option value="net_15">Net 15 Days</option>
             <option value="net_30">Net 30 Days</option>
             <option value="net_45">Net 45 Days</option>
+            <option value="net_60">Net 60 Days</option>
           </select>
           {errors.paymentTerms && <p className="text-xs text-red-600 mt-2">{errors.paymentTerms.message}</p>}
-          <p className="text-xs text-gray-400 mt-2">Payment due period after invoice generation.</p>
+          <p className="text-xs text-gray-400 mt-2">Payment due period after invoice generation. This creates the invoice setting for this client.</p>
         </div>
       </div>
 
