@@ -3,16 +3,28 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useEffect, useState } from 'react'
 
+const INDIAN_STATES = [
+  'Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat',
+  'Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh',
+  'Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab',
+  'Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh',
+  'Uttarakhand','West Bengal','Andaman and Nicobar Islands','Chandigarh',
+  'Dadra and Nagar Haveli and Daman and Diu','Delhi','Jammu and Kashmir',
+  'Ladakh','Lakshadweep','Puducherry',
+];
+
+const PINCODE_REGEX = /^[1-9][0-9]{5}$/;
+
 const schema = z.object({
-  regStreet: z.string().optional(),
-  regCity: z.string().optional(),
-  regState: z.string().optional(),
-  regPincode: z.string().optional(),
+  regStreet: z.string().min(1, 'Street address is required'),
+  regCity: z.string().min(1, 'City is required'),
+  regState: z.string().min(1, 'State is required'),
+  regPincode: z.string().regex(PINCODE_REGEX, 'Pincode must be a valid 6-digit number'),
   regCountry: z.string().optional(),
   whStreet: z.string().optional(),
   whCity: z.string().optional(),
   whState: z.string().optional(),
-  whPincode: z.string().optional(),
+  whPincode: z.string().regex(PINCODE_REGEX, 'Pincode must be a valid 6-digit number').or(z.literal('')).optional(),
   whCountry: z.string().optional(),
 })
 
@@ -26,7 +38,7 @@ interface Props {
 export default function VendorAddressStep({ data, onUpdate }: Props) {
   const [sameAsRegistered, setSameAsRegistered] = useState(false)
 
-  const { register, watch, reset, setValue } = useForm<FormData>({
+  const { register, watch, reset, setValue, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: {
       regCountry: 'India',
@@ -85,21 +97,36 @@ export default function VendorAddressStep({ data, onUpdate }: Props) {
   const addressFields = (prefix: 'reg' | 'wh', disabled = false) => (
     <div className="space-y-4">
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-2">Street Address</label>
+        <label className="block text-sm font-medium text-gray-700 mb-2">
+          Street Address {prefix === 'reg' && <span className="text-red-500">*</span>}
+        </label>
         <input {...register(`${prefix}Street` as any)} disabled={disabled} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 disabled:bg-gray-100" placeholder="123 Business Street" />
+        {(errors as any)[`${prefix}Street`] && <p className="text-sm text-red-600 mt-1">{(errors as any)[`${prefix}Street`].message}</p>}
       </div>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">City</label>
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            City {prefix === 'reg' && <span className="text-red-500">*</span>}
+          </label>
           <input {...register(`${prefix}City` as any)} disabled={disabled} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 disabled:bg-gray-100" placeholder="Mumbai" />
+          {(errors as any)[`${prefix}City`] && <p className="text-sm text-red-600 mt-1">{(errors as any)[`${prefix}City`].message}</p>}
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">State</label>
-          <input {...register(`${prefix}State` as any)} disabled={disabled} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 disabled:bg-gray-100" placeholder="Maharashtra" />
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            State {prefix === 'reg' && <span className="text-red-500">*</span>}
+          </label>
+          <select {...register(`${prefix}State` as any)} disabled={disabled} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 disabled:bg-gray-100">
+            <option value="">Select state</option>
+            {INDIAN_STATES.map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
+          {(errors as any)[`${prefix}State`] && <p className="text-sm text-red-600 mt-1">{(errors as any)[`${prefix}State`].message}</p>}
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Pincode</label>
-          <input {...register(`${prefix}Pincode` as any)} disabled={disabled} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 disabled:bg-gray-100" placeholder="400001" />
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Pincode {prefix === 'reg' && <span className="text-red-500">*</span>}
+          </label>
+          <input {...register(`${prefix}Pincode` as any)} disabled={disabled} maxLength={6} inputMode="numeric" className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 disabled:bg-gray-100" placeholder="400001" />
+          {(errors as any)[`${prefix}Pincode`] && <p className="text-sm text-red-600 mt-1">{(errors as any)[`${prefix}Pincode`].message}</p>}
         </div>
       </div>
     </div>

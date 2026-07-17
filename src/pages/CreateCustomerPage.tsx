@@ -1,12 +1,13 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Save } from 'lucide-react'
+
 import { useNotification } from '@/hooks/useNotification'
 import { customersApi } from '@/services/api'
 import CompanyDetailsStep from '@/components/customers/steps/CompanyDetailsStep'
 import AddressStep from '@/components/customers/steps/AddressStep'
-import LocationsStep from '@/components/customers/steps/LocationsStep'
-import UsersStep from '@/components/customers/steps/UsersStep'
+import LocationsStep, { LocationsStepHandle } from '@/components/customers/steps/LocationsStep'
+import UsersStep, { UsersStepHandle } from '@/components/customers/steps/UsersStep'
 import DocumentsStep from '@/components/customers/steps/DocumentsStep'
 import SettingsStep from '@/components/customers/steps/SettingsStep'
 
@@ -25,19 +26,21 @@ interface CustomerData {
     }
   }
   addresses: any
+  billToAddress: any
+  shipToAddress: any
   locations: any[]
   users: any[]
   documents: any[]
   settings: any
 }
 
-const steps = [
-  { id: 1, name: 'Company Details', component: CompanyDetailsStep },
-  { id: 2, name: 'Address Information', component: AddressStep },
-  { id: 3, name: 'Location Setup', component: LocationsStep },
-  { id: 4, name: 'User Creation', component: UsersStep },
-  { id: 5, name: 'Document Upload', component: DocumentsStep },
-  { id: 6, name: 'Settings Configuration', component: SettingsStep },
+const STEPS = [
+  { id: 1, name: 'Company Details', key: 'companyDetails' },
+  { id: 2, name: 'Address', key: 'addresses' },
+  { id: 3, name: 'Location Setup', key: 'locations' },
+  { id: 4, name: 'User Creation', key: 'users' },
+  { id: 5, name: 'Documents', key: 'documents' },
+  { id: 6, name: 'Settings', key: 'settings' },
 ]
 
 export default function CreateCustomerPage() {
@@ -46,12 +49,18 @@ export default function CreateCustomerPage() {
   const { id } = useParams()
   const isEditMode = !!id
   const [currentStep, setCurrentStep] = useState(1)
-  const [isLoading, setIsLoading] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
   const [isLoadingData, setIsLoadingData] = useState(isEditMode)
   const [stepError, setStepError] = useState('')
+  const [savedCustomerId, setSavedCustomerId] = useState<string | null>(id || null)
+  const locationsStepRef = useRef<LocationsStepHandle>(null)
+  const usersStepRef = useRef<UsersStepHandle>(null)
+
   const [customerData, setCustomerData] = useState<CustomerData>({
     companyDetails: {},
     addresses: {},
+    billToAddress: undefined as any,
+    shipToAddress: undefined as any,
     locations: [],
     users: [],
     documents: [],
@@ -66,26 +75,30 @@ export default function CreateCustomerPage() {
     try {
       setIsLoadingData(true)
       const response = await customersApi.getById(customerId)
-      const customer = response.data
+      const c = response.data as any
       setCustomerData({
         companyDetails: {
-          companyName: customer.companyName || '',
-          gstNumber: customer.gstNumber || '',
-          panNumber: customer.panNumber || '',
+          companyName: c.companyName || '',
+          gstNumber: c.gstNumber || c.gstin || '',
+          panNumber: c.panNumber || '',
+          customerType: c.customerType || 'main_admin',
+          parentCustomerId: c.parentCustomerId || null,
           contactDetails: {
-            primaryContact: customer.contactDetails?.primaryContact || '',
-            email: customer.contactDetails?.email || '',
-            phone: customer.contactDetails?.phone || '',
-            alternatePhone: customer.contactDetails?.alternatePhone || ''
+            primaryContact: c.contactDetails?.primaryContact || '',
+            email: c.contactDetails?.email || '',
+            phone: c.contactDetails?.phone || '',
+            alternatePhone: c.contactDetails?.alternatePhone || ''
           }
         },
-        addresses: customer.addresses || {},
-        locations: customer.locations || [],
-        users: customer.users || [],
-        documents: customer.documents || [],
-        settings: customer.settings || {}
+        addresses: c.addresses || {},
+        billToAddress: c.billToAddress,
+        shipToAddress: c.shipToAddress,
+        locations: c.locations || [],
+        users: c.users || [],
+        documents: c.documents || [],
+        settings: c.settings || {}
       })
-    } catch (error) {
+    } catch {
       notify.error('Failed to load customer data')
       navigate('/customers')
     } finally {
@@ -97,125 +110,310 @@ export default function CreateCustomerPage() {
     setCustomerData(prev => ({ ...prev, [stepKey]: stepData }))
   }
 
-  const handleNext = () => {
-    setStepError('')
-    if (currentStep < steps.length) {
-      if (currentStep === 1) {
-        const cd = customerData.companyDetails
-        if (!cd.companyName?.trim()) { setStepError('Company name is required'); return }
-        if (!cd.contactDetails?.email?.trim()) { setStepError('Company email is required'); return }
-        if (!cd.contactDetails?.phone?.trim()) { setStepError('Phone number is required'); return }
-        if (!cd.contactDetails?.primaryContact?.trim()) { setStepError('Primary contact name is required'); return }
-        if (cd.customerType === 'branch' && !cd.parentCustomerId) { setStepError('Please select a parent main client for this branch'); return }
+  const validateStep = (): string => {
+    if (currentStep === 1) {
+      const cd = customerData.companyDetails
+      if (!cd.customerType) return 'Please select a customer type'
+      if (!cd.companyName?.trim()) return 'Company name is required'
+      if (!cd.contactDetails?.email?.trim()) return 'Company email is required'
+      if (!cd.contactDetails?.phone?.trim()) return 'Phone number is required'
+      if (!cd.contactDetails?.primaryContact?.trim()) return 'Primary contact name is required'
+      if (cd.customerType === 'branch' && !cd.parentCustomerId) return 'Please select a parent main client for this branch'
+    }
+    if (currentStep === 2) {
+      const bt = customerData.billToAddress
+      const st = customerData.shipToAddress
+      if (!bt?.addressLine1?.trim()) return 'Bill To address line 1 is required'
+      if (!bt?.city?.trim()) return 'Bill To city is required'
+      if (!bt?.state?.trim()) return 'Bill To state is required'
+      if (!bt?.pincode?.trim()) return 'Bill To pincode is required'
+      if (!st?.addressLine1?.trim()) return 'Ship To address line 1 is required'
+      if (!st?.city?.trim()) return 'Ship To city is required'
+      if (!st?.state?.trim()) return 'Ship To state is required'
+      if (!st?.pincode?.trim()) return 'Ship To pincode is required'
+    }
+    return ''
+  }
+
+  // Persist current data to backend silently (no success toast)
+  // NOTE: users are excluded from auto-save to prevent duplicates — only sent on final submit
+  const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/
+
+  const persistData = async (data: CustomerData): Promise<boolean> => {
+    const rawGst = data.companyDetails.gstNumber?.trim().toUpperCase() || ''
+    const payload: any = {
+      companyName: data.companyDetails.companyName,
+      gstNumber: rawGst || undefined,
+      gstin: GSTIN_REGEX.test(rawGst) ? rawGst : undefined,
+      panNumber: data.companyDetails.panNumber,
+      customerType: data.companyDetails.customerType || 'main_admin',
+      parentCustomerId: data.companyDetails.parentCustomerId || null,
+      contactDetails: data.companyDetails.contactDetails,
+      addresses: data.addresses,
+      billToAddress: data.billToAddress,
+      shipToAddress: data.shipToAddress,
+      locations: data.locations,
+      settings: { ...data.settings, approvalRequired: true },
+      // users intentionally omitted — sent only on final submit
+    }
+    try {
+      if (savedCustomerId) {
+        await customersApi.update(savedCustomerId, payload)
+      } else {
+        const res = await customersApi.create(payload)
+        const resData = res.data as any
+        const newId = resData?.customer?.id || resData?.id
+        if (newId) setSavedCustomerId(newId)
       }
-      setCurrentStep(currentStep + 1)
+      return true
+    } catch {
+      return false
     }
   }
 
-  const handlePrevious = () => {
+  const buildPayload = (): any => {
+    const rawGst = customerData.companyDetails.gstNumber?.trim().toUpperCase() || ''
+    return {
+      companyName: customerData.companyDetails.companyName,
+      gstNumber: rawGst || undefined,
+      gstin: GSTIN_REGEX.test(rawGst) ? rawGst : undefined,
+      panNumber: customerData.companyDetails.panNumber,
+      customerType: customerData.companyDetails.customerType || 'main_admin',
+      parentCustomerId: customerData.companyDetails.parentCustomerId || null,
+      contactDetails: customerData.companyDetails.contactDetails,
+      addresses: customerData.addresses,
+      billToAddress: customerData.billToAddress,
+      shipToAddress: customerData.shipToAddress,
+      locations: customerData.locations,
+      settings: { ...customerData.settings, approvalRequired: true },
+      users: customerData.users
+    }
+  }
+
+  // Save/Update on current step
+  const handleStepSave = async () => {
+    // Auto-save open sub-forms first
+    if (currentStep === 3 && locationsStepRef.current) {
+      const ok = await locationsStepRef.current.tryAutoSave()
+      if (!ok) { setStepError('Please complete all required location fields before saving.'); return }
+    }
+    if (currentStep === 4 && usersStepRef.current) {
+      const ok = await usersStepRef.current.tryAutoSave()
+      if (!ok) { setStepError('Please complete all required user fields before saving.'); return }
+    }
+    const err = validateStep()
+    if (err) { setStepError(err); return }
     setStepError('')
+    setIsSaving(true)
+    try {
+      if (savedCustomerId) {
+        await customersApi.update(savedCustomerId, buildPayload())
+        notify.success('Customer updated successfully!')
+        navigate('/customers')
+      } else {
+        const res = await customersApi.create(buildPayload())
+        const resData = res.data as any
+        const newId = resData?.customer?.id || resData?.id
+        if (newId) setSavedCustomerId(newId)
+        notify.success('Customer saved')
+      }
+    } catch (error: any) {
+      notify.error(error.response?.data?.message || error.response?.data?.error || 'Failed to save')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  const handleNext = async () => {
+    // Auto-save open sub-forms first
+    if (currentStep === 3 && locationsStepRef.current) {
+      const ok = await locationsStepRef.current.tryAutoSave()
+      if (!ok) { setStepError('Please complete all required location fields before proceeding.'); return }
+    }
+    if (currentStep === 4 && usersStepRef.current) {
+      const ok = await usersStepRef.current.tryAutoSave()
+      if (!ok) { setStepError('Please complete all required user fields before proceeding.'); return }
+    }
+    const err = validateStep()
+    if (err) { setStepError(err); return }
+    setStepError('')
+    // Auto-persist on every Next (skip step 1 if company name not yet set)
+    if (customerData.companyDetails.companyName?.trim()) {
+      setIsSaving(true)
+      const saved = await persistData(customerData)
+      setIsSaving(false)
+      if (!saved) { setStepError('Auto-save failed. Please try again.'); return }
+    }
+    if (currentStep < STEPS.length) setCurrentStep(currentStep + 1)
+  }
+
+  const handlePrevious = async () => {
+    setStepError('')
+    // Persist current data silently before going back
+    if (customerData.companyDetails.companyName?.trim()) {
+      await persistData(customerData)
+    }
     if (currentStep > 1) setCurrentStep(currentStep - 1)
   }
 
-  const handleSubmit = async () => {
+  const handleFinish = async () => {
+    // Auto-save open sub-forms first
+    if (currentStep === 3 && locationsStepRef.current) {
+      const ok = await locationsStepRef.current.tryAutoSave()
+      if (!ok) { setStepError('Please complete all required location fields before saving.'); return }
+    }
+    if (currentStep === 4 && usersStepRef.current) {
+      const ok = await usersStepRef.current.tryAutoSave()
+      if (!ok) { setStepError('Please complete all required user fields before saving.'); return }
+    }
+    setIsSaving(true)
     try {
-      setIsLoading(true)
-      const payload = {
-        companyName: customerData.companyDetails.companyName,
-        gstNumber: customerData.companyDetails.gstNumber,
-        panNumber: customerData.companyDetails.panNumber,
-        customerType: customerData.companyDetails.customerType || 'main_admin',
-        parentCustomerId: customerData.companyDetails.parentCustomerId || null,
-        contactDetails: customerData.companyDetails.contactDetails,
-        addresses: customerData.addresses,
-        locations: customerData.locations,
-        settings: customerData.settings,
-        users: customerData.users
-      }
-      if (isEditMode && id) {
-        await customersApi.update(id, payload)
-        notify.success('Customer updated successfully!')
+      if (savedCustomerId) {
+        await customersApi.update(savedCustomerId, buildPayload())
+        notify.success(isEditMode ? 'Customer updated successfully!' : 'Customer created successfully!')
       } else {
-        await customersApi.create(payload)
+        await customersApi.create(buildPayload())
         notify.success('Customer created successfully!')
       }
       navigate('/customers')
     } catch (error: any) {
-      notify.error(error.response?.data?.message || `Failed to ${isEditMode ? 'update' : 'create'} customer`)
+      notify.error(error.response?.data?.message || error.response?.data?.error || 'Failed to save customer')
     } finally {
-      setIsLoading(false)
+      setIsSaving(false)
     }
   }
 
-  const CurrentStepComponent = steps[currentStep - 1].component
+  const stepComponents: Record<number, any> = {
+    1: CompanyDetailsStep,
+    2: AddressStep,
+    3: LocationsStep,
+    4: UsersStep,
+    5: DocumentsStep,
+    6: SettingsStep,
+  }
+  const CurrentStepComponent = stepComponents[currentStep]
 
   return (
     <div className="min-h-screen bg-gray-50">
       {NotificationBanner}
-      <div className="max-w-6xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
-        <div className="mb-8">
-          <button onClick={() => navigate('/customers')} className="flex items-center text-gray-600 hover:text-gray-900 mb-4">
-            <ArrowLeft className="h-4 w-4 mr-2" />
+      <div className="space-y-6">
+
+        {/* Header */}
+        <div className="mb-6">
+          <button onClick={() => navigate('/customers')} className="flex items-center text-sm text-gray-500 hover:text-gray-800 mb-3 transition-colors">
+            <ArrowLeft className="h-4 w-4 mr-1.5" />
             Back to Customers
           </button>
           <h1 className="text-2xl font-bold text-gray-900">
             {isEditMode ? 'Edit Customer' : 'Create New Customer'}
           </h1>
+          {savedCustomerId && !isEditMode && (
+            <p className="text-xs text-green-600 mt-1">Draft saved — you can navigate between steps freely.</p>
+          )}
         </div>
 
-        <div className="mb-8">
-          <div className="flex items-center justify-between">
-            {steps.map((step, index) => (
-              <div key={step.id} className="flex items-center">
-                <div className={`flex items-center justify-center w-8 h-8 rounded-full border-2 ${
-                  currentStep > step.id
-                    ? 'bg-green-500 border-green-500 text-white'
-                    : currentStep === step.id
-                    ? 'bg-primary-500 border-primary-500 text-white'
-                    : 'bg-white border-gray-300 text-gray-500'
-                }`}>
-                  {currentStep > step.id ? <Check className="h-4 w-4" /> : <span className="text-sm font-medium">{step.id}</span>}
-                </div>
-                <span className={`ml-2 text-sm font-medium ${currentStep >= step.id ? 'text-gray-900' : 'text-gray-500'}`}>
-                  {step.name}
-                </span>
-                {index < steps.length - 1 && (
-                  <div className={`w-12 h-0.5 mx-4 ${currentStep > step.id ? 'bg-green-500' : 'bg-gray-300'}`} />
+        {/* Stepper */}
+        <div className="mb-6 bg-white border border-gray-200 rounded-xl px-6 py-4 shadow-sm">
+          <div className="flex items-center">
+            {STEPS.map((step, index) => (
+              <div key={step.id} className="flex items-center flex-1 last:flex-none">
+                <button
+                  onClick={async () => {
+                    setStepError('')
+                    if (customerData.companyDetails.companyName?.trim()) {
+                      await persistData(customerData)
+                    }
+                    setCurrentStep(step.id)
+                  }}
+                  className="flex items-center gap-2 group"
+                >
+                  <div className={`flex items-center justify-center w-7 h-7 rounded-full border-2 transition-all text-xs font-semibold ${
+                    currentStep > step.id
+                      ? 'bg-green-500 border-green-500 text-white'
+                      : currentStep === step.id
+                      ? 'bg-primary-600 border-primary-600 text-white'
+                      : 'bg-white border-gray-300 text-gray-400 group-hover:border-gray-400'
+                  }`}>
+                    {currentStep > step.id ? <Check className="h-3.5 w-3.5" /> : step.id}
+                  </div>
+                  <span className={`text-xs font-medium hidden sm:block ${
+                    currentStep === step.id ? 'text-primary-700' : currentStep > step.id ? 'text-green-700' : 'text-gray-400'
+                  }`}>
+                    {step.name}
+                  </span>
+                </button>
+                {index < STEPS.length - 1 && (
+                  <div className={`flex-1 h-0.5 mx-3 ${currentStep > step.id ? 'bg-green-400' : 'bg-gray-200'}`} />
                 )}
               </div>
             ))}
           </div>
         </div>
 
+        {/* Error */}
         {stepError && (
           <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
             {stepError}
           </div>
         )}
 
-        <div className="card p-8 mb-6 min-h-[600px]">
+        {/* Step content */}
+        <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-8 mb-5 min-h-[500px]">
           {isLoadingData ? (
             <div className="flex items-center justify-center h-64">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" />
             </div>
+          ) : currentStep === 3 ? (
+            <LocationsStep ref={locationsStepRef} data={customerData} onUpdate={updateCustomerData} />
+          ) : currentStep === 4 ? (
+            <UsersStep ref={usersStepRef} data={customerData} onUpdate={updateCustomerData} />
+          ) : currentStep === 5 ? (
+            <DocumentsStep data={{ ...customerData, _id: savedCustomerId }} onUpdate={updateCustomerData} />
           ) : (
             <CurrentStepComponent data={customerData} onUpdate={updateCustomerData} />
           )}
         </div>
 
-        <div className="flex justify-between">
-          <button onClick={handlePrevious} disabled={currentStep === 1} className="btn-secondary disabled:opacity-50 disabled:cursor-not-allowed">
+        {/* Navigation */}
+        <div className="flex items-center justify-between">
+          <button
+            onClick={handlePrevious}
+            disabled={currentStep === 1}
+            className="btn-secondary disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2 text-sm"
+          >
+            <ArrowLeft className="h-4 w-4" />
             Previous
           </button>
-          {currentStep === steps.length ? (
-            <button onClick={handleSubmit} disabled={isLoading} className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed">
-              {isLoading ? 'Saving...' : (isEditMode ? 'Update Customer' : 'Create Customer')}
-            </button>
-          ) : (
-            <button onClick={handleNext} className="btn-primary flex items-center">
-              Next <ArrowRight className="h-4 w-4 ml-2" />
-            </button>
-          )}
+
+          <div className="flex items-center gap-3">
+            {/* Per-step save — edit mode only */}
+            {isEditMode && (
+              <button
+                onClick={handleStepSave}
+                disabled={isSaving}
+                className="flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 transition-colors"
+              >
+                <Save className="h-4 w-4" />
+                {isSaving ? 'Saving...' : 'Save'}
+              </button>
+            )}
+
+            {currentStep === STEPS.length ? (
+              <button
+                onClick={handleFinish}
+                disabled={isSaving}
+                className="btn-primary flex items-center gap-2 text-sm disabled:opacity-50"
+              >
+                <Check className="h-4 w-4" />
+                {isSaving ? 'Saving...' : isEditMode ? 'Update Customer' : 'Create Customer'}
+              </button>
+            ) : (
+              <button onClick={handleNext} className="btn-primary flex items-center gap-2 text-sm">
+                Next
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

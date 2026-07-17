@@ -85,6 +85,7 @@ export default function InvoicesPage() {
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Invoice #</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Order / Branch</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Placed By</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Due Date</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
@@ -95,7 +96,7 @@ export default function InvoicesPage() {
             <tbody className="bg-white divide-y divide-gray-200">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-4 text-center">
+                  <td colSpan={9} className="px-6 py-4 text-center">
                     <div className="flex justify-center">
                       <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-600"></div>
                     </div>
@@ -103,7 +104,7 @@ export default function InvoicesPage() {
                 </tr>
               ) : invoices.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-4 text-center">
+                  <td colSpan={9} className="px-6 py-4 text-center">
                     <FileText className="h-12 w-12 text-gray-300 mx-auto mb-2" />
                     <p className="text-gray-500">No invoices found</p>
                   </td>
@@ -119,7 +120,11 @@ export default function InvoicesPage() {
                       {invoice.invoiceNumber}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      {invoice.invoiceType === 'combined' ? (
+                      {invoice.invoiceType === 'consolidated' ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                          NET ({invoice.orderIds?.length || 0} Orders)
+                        </span>
+                      ) : invoice.invoiceType === 'combined' ? (
                         <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
                           Combined ({invoice.challans?.length || 0} DCs)
                         </span>
@@ -128,9 +133,19 @@ export default function InvoicesPage() {
                       )}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {invoice.invoiceType === 'combined'
+                      {invoice.invoiceType === 'consolidated'
+                        ? `${invoice.orderIds?.length || 0} orders · ${invoice.billingPeriod?.startDate ? new Date(invoice.billingPeriod.startDate).toLocaleDateString('en-IN', {day:'numeric',month:'short'}) : ''} – ${invoice.billingPeriod?.endDate ? new Date(invoice.billingPeriod.endDate).toLocaleDateString('en-IN', {day:'numeric',month:'short'}) : ''}`
+                        : invoice.invoiceType === 'combined'
                         ? invoice.billingAddress?.branchName || invoice.billingAddress?.gstTradeName || '—'
                         : invoice.orderId?.orderNumber || '—'}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      {invoice.orderId?.placedBy ? (
+                        <div>
+                          <p className="text-sm text-gray-900">{invoice.orderId.placedBy.firstName} {invoice.orderId.placedBy.lastName}</p>
+                          <p className="text-[10px] text-gray-400 uppercase">{invoice.orderId.placedBy.userType?.replace('_', ' ')}</p>
+                        </div>
+                      ) : <span className="text-xs text-gray-400">—</span>}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       {formatCurrency(invoice.totals?.grandTotal || invoice.amount || 0)}

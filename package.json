@@ -5,10 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite --mode localdev",
-    "start": "vite --mode production",
-    "build": "vite build",
+    "build": "node ./build.mjs",
     "build:dev": "vite build --mode development",
-    "build:prod": "tsc && vite build --mode production",
+    "build:uat": "vite build --mode uat",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "preview": "vite preview"
   },

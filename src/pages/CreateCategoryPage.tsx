@@ -101,7 +101,7 @@ export default function CreateCategoryPage() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto py-6 px-4">
+    <div className="space-y-6">
       {NotificationBanner}
       <button
         onClick={() => navigate('/categories')}

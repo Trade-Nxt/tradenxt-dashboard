@@ -29,6 +29,7 @@ import VendorRateContractsPage from './pages/VendorRateContractsPage'
 import CreateVendorRateContractPage from './pages/CreateVendorRateContractPage'
 import VendorRateContractDetailPage from './pages/VendorRateContractDetailPage'
 import VendorComparisonPage from './pages/VendorComparisonPage'
+import VendorPriorityPage from './pages/VendorPriorityPage'
 import VendorsListPage from './pages/VendorsListPage'
 import CreateVendorPage from './pages/CreateVendorPage'
 import VendorCredentialsPage from './pages/VendorCredentialsPage'
@@ -38,10 +39,18 @@ import VendorRequestDetailPage from './pages/VendorRequestDetailPage'
 import VendorCatalogUploadsPage from './pages/VendorCatalogUploadsPage'
 import InvoiceSettingsPage from './pages/InvoiceSettingsPage'
 import PaymentsPage from './pages/PaymentsPage'
+import MarginsPage from './pages/MarginsPage'
+import BulkImageUploadPage from './pages/BulkImageUploadPage'
+import WalletPage from './pages/WalletPage'
+import TransactionsPage from './pages/TransactionsPage'
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
+  const { isAuthenticated, user } = useAuthStore((state) => ({ isAuthenticated: state.isAuthenticated, user: state.user }))
   if (!isAuthenticated) {
+    return <Navigate to="/login" replace />
+  }
+  if (user && user.role !== 'super_admin') {
+    useAuthStore.getState().logout()
     return <Navigate to="/login" replace />
   }
   return <>{children}</>
@@ -77,6 +86,7 @@ function App() {
               <Route path="/customers/:customerId/catalog" element={<CustomerCatalogPage />} />
               <Route path="/products" element={<ProductsPage />} />
               <Route path="/products/upload" element={<ProductBulkUploadPage />} />
+              <Route path="/products/bulk-images" element={<BulkImageUploadPage />} />
               <Route path="/products/create" element={<CreateProductPage />} />
               <Route path="/products/edit/:id" element={<CreateProductPage />} />
               <Route path="/orders" element={<OrdersPage />} />
@@ -97,6 +107,7 @@ function App() {
               <Route path="/vendor-rate-contracts/revise/:id" element={<CreateVendorRateContractPage />} />
               <Route path="/vendor-rate-contracts/:id" element={<VendorRateContractDetailPage />} />
               <Route path="/vendor-comparison" element={<VendorComparisonPage />} />
+              <Route path="/vendor-priority" element={<VendorPriorityPage />} />
               <Route path="/vendors" element={<VendorsListPage />} />
               <Route path="/vendors/create" element={<CreateVendorPage />} />
               <Route path="/vendors/edit/:id" element={<CreateVendorPage />} />
@@ -107,6 +118,9 @@ function App() {
               <Route path="/vendor-catalog-uploads" element={<VendorCatalogUploadsPage />} />
               <Route path="/invoice-settings" element={<InvoiceSettingsPage />} />
               <Route path="/payments" element={<PaymentsPage />} />
+              <Route path="/margins" element={<MarginsPage />} />
+              <Route path="/wallet" element={<WalletPage />} />
+              <Route path="/transactions" element={<TransactionsPage />} />
             </Routes>
           </DashboardLayout>
         </ProtectedRoute>

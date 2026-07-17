@@ -1,18 +1,15 @@
-import { useState, useEffect } from 'react'
-import { Plus, Trash2, MapPin } from 'lucide-react'
+import { useState, useEffect, useRef, forwardRef, useImperativeHandle } from 'react'
+import { Pencil, Trash2, MapPin, Building2 } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 
 const locationSchema = z.object({
   name: z.string().min(1, 'Location name is required'),
-  type: z.enum(['plant', 'warehouse', 'office']),
   street: z.string().min(1, 'Street is required'),
   city: z.string().min(1, 'City is required'),
   state: z.string().min(1, 'State is required'),
   pincode: z.string().min(6, 'Pincode must be at least 6 digits'),
-  monthlyBudget: z.number().min(0, 'Budget must be positive'),
-  budgetPeriod: z.enum(['monthly', 'quarterly']),
 })
 
 type LocationFormData = z.infer<typeof locationSchema>
@@ -22,248 +19,227 @@ interface LocationsStepProps {
   onUpdate: (data: any, key: string) => void
 }
 
-export default function LocationsStep({ data, onUpdate }: LocationsStepProps) {
-  const [locations, setLocations] = useState([])
+export interface LocationsStepHandle {
+  tryAutoSave: () => Promise<boolean>
+}
+
+const INDIAN_STATES = [
+  'Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat',
+  'Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh',
+  'Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab',
+  'Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh',
+  'Uttarakhand','West Bengal','Andaman and Nicobar Islands','Chandigarh',
+  'Dadra and Nagar Haveli and Daman and Diu','Delhi','Jammu and Kashmir',
+  'Ladakh','Lakshadweep','Puducherry'
+]
+
+const LocationsStep = forwardRef<LocationsStepHandle, LocationsStepProps>(({ data, onUpdate }, ref) => {
+  const isHQ = data.companyDetails?.customerType !== 'branch'
+  const companyName = data.companyDetails?.companyName?.trim() || ''
+  const defaultLocationName = companyName
+    ? `${companyName} ${isHQ ? 'Headquarters' : 'Branch'}`
+    : ''
+  const [locations, setLocations] = useState<any[]>(data.locations || [])
   const [showForm, setShowForm] = useState(false)
-  const [editingIndex, setEditingIndex] = useState(-1)
+  const [isEditing, setIsEditing] = useState(false)
+  const initialized = useRef(false)
+  const submitBtnRef = useRef<HTMLButtonElement>(null)
 
-  useEffect(() => {
-    if (data.locations && data.locations.length > 0) {
-      setLocations(data.locations)
-    }
-  }, [])
-
-  const { register, handleSubmit, formState: { errors }, reset } = useForm<LocationFormData>({
+  const { register, handleSubmit, formState: { errors }, reset, getValues, trigger } = useForm<LocationFormData>({
     resolver: zodResolver(locationSchema),
-    defaultValues: {
-      budgetPeriod: 'monthly',
-      monthlyBudget: 0
-    }
+    defaultValues: {}
   })
 
   useEffect(() => {
-    onUpdate(locations, 'locations')
-  }, [locations, onUpdate])
-
-  const handleAddLocation = (formData: LocationFormData) => {
-    const newLocation = {
-      ...formData,
-      address: {
-        street: formData.street,
-        city: formData.city,
-        state: formData.state,
-        pincode: formData.pincode
-      },
-      budgetUsed: 0,
-      isActive: true
-    }
-
-    if (editingIndex >= 0) {
-      const updated = [...locations]
-      updated[editingIndex] = newLocation
-      setLocations(updated)
-      setEditingIndex(-1)
+    if (initialized.current) {
+      onUpdate(locations, 'locations')
     } else {
-      setLocations([...locations, newLocation])
+      initialized.current = true
     }
+  }, [locations])
 
+  // Expose tryAutoSave to parent — if form is open, validate and save before navigating
+  useImperativeHandle(ref, () => ({
+    tryAutoSave: () => new Promise<boolean>((resolve) => {
+      if (!showForm) { resolve(true); return }
+      handleSubmit(
+        (formData) => { handleSave(formData); resolve(true) },
+        () => resolve(false) // validation failed — block navigation
+      )()
+    })
+  }))
+
+  const handleSave = (formData: LocationFormData) => {
+    const loc = {
+      name: formData.name,
+      type: 'office' as const,
+      address: { street: formData.street, city: formData.city, state: formData.state, pincode: formData.pincode },
+      isActive: true,
+    }
+    setLocations([loc])
     reset()
     setShowForm(false)
+    setIsEditing(false)
   }
 
-  const handleEdit = (index: number) => {
-    const location = locations[index]
+  const handleEdit = () => {
+    const loc = locations[0]
+    const currentName = loc.name || ''
+    // If the stored name looks like just a city (no suffix), upgrade to full default name
+    const suggestedName = defaultLocationName && !currentName.toLowerCase().includes('headquarter') && !currentName.toLowerCase().includes('branch')
+      ? defaultLocationName
+      : currentName
     reset({
-      name: location.name,
-      type: location.type,
-      street: location.address.street,
-      city: location.address.city,
-      state: location.address.state,
-      pincode: location.address.pincode,
-      monthlyBudget: location.monthlyBudget,
-      budgetPeriod: location.budgetPeriod
+      name: suggestedName,
+      street: loc.address?.street || '',
+      city: loc.address?.city || '',
+      state: loc.address?.state || '',
+      pincode: loc.address?.pincode || '',
     })
-    setEditingIndex(index)
+    setIsEditing(true)
     setShowForm(true)
   }
 
-  const handleDelete = (index: number) => {
-    setLocations(locations.filter((_, i) => i !== index))
+  const handleDelete = () => {
+    setLocations([])
+    setShowForm(false)
+    setIsEditing(false)
   }
+
+  const locationLabel = isHQ ? 'Headquarters Address' : 'Branch Address'
+  const locationHint = isHQ
+    ? 'This is your headquarters address. Only one location is allowed here.'
+    : "This is this branch's address. Only one location is allowed here."
 
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-semibold text-gray-900 mb-4">Location Setup</h2>
-        <p className="text-gray-600 mb-6">Add branches, plants, warehouses, or offices</p>
+        <h2 className="text-xl font-semibold text-gray-900 mb-1">Location Setup</h2>
+        <p className="text-sm text-gray-500">{locationHint}</p>
       </div>
 
-      {/* Existing Locations */}
-      {locations.length > 0 && (
-        <div className="space-y-4">
-          {locations.map((location, index) => (
-            <div key={index} className="border border-gray-200 rounded-lg p-4">
-              <div className="flex justify-between items-start">
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-2">
-                    <MapPin className="h-4 w-4 text-gray-500" />
-                    <h3 className="font-medium text-gray-900">{location.name}</h3>
-                    <span className="px-2 py-1 text-xs bg-gray-100 text-gray-700 rounded-full capitalize">
-                      {location.type}
-                    </span>
-                  </div>
-                  <p className="text-sm text-gray-600">
-                    {location.address.street}, {location.address.city}, {location.address.state} - {location.address.pincode}
-                  </p>
-                  <p className="text-sm text-gray-600 mt-1">
-                    Budget: ₹{location.monthlyBudget.toLocaleString()} ({location.budgetPeriod})
-                  </p>
+      {locations.length > 0 && !showForm && (
+        <div className="border border-primary-200 bg-primary-50 rounded-xl p-5">
+          <div className="flex items-start justify-between">
+            <div className="flex items-start gap-3">
+              <div className="mt-0.5 p-2 bg-primary-100 rounded-lg">
+                <Building2 className="h-4 w-4 text-primary-600" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <h3 className="font-semibold text-gray-900">{locations[0].name}</h3>
+                  <span className="px-2 py-0.5 text-xs bg-primary-100 text-primary-700 rounded-full font-medium">
+                    {locationLabel}
+                  </span>
                 </div>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => handleEdit(index)}
-                    className="text-primary-600 hover:text-primary-800 text-sm"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    onClick={() => handleDelete(index)}
-                    className="text-red-600 hover:text-red-800"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
+                <p className="text-sm text-gray-600">
+                  {locations[0].address?.street}, {locations[0].address?.city}, {locations[0].address?.state} — {locations[0].address?.pincode}
+                </p>
               </div>
             </div>
-          ))}
+            <div className="flex gap-2">
+              <button onClick={handleEdit} className="p-1.5 text-gray-500 hover:text-primary-600 hover:bg-primary-100 rounded-lg transition-colors">
+                <Pencil className="h-4 w-4" />
+              </button>
+              <button onClick={handleDelete} className="p-1.5 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors">
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
-      {/* Add Location Form */}
-      {showForm ? (
-        <div className="border border-gray-200 rounded-lg p-6">
-          <h3 className="text-lg font-medium text-gray-900 mb-4">
-            {editingIndex >= 0 ? 'Edit Location' : 'Add New Location'}
-          </h3>
-          <form onSubmit={handleSubmit(handleAddLocation)} className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Location Name *</label>
-                <input
-                  {...register('name')}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                  placeholder="Main Office"
-                />
-                {errors.name && <p className="text-sm text-red-600 mt-1">{errors.name.message}</p>}
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Type *</label>
-                <select
-                  {...register('type')}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                >
-                  <option value="office">Office</option>
-                  <option value="plant">Plant</option>
-                  <option value="warehouse">Warehouse</option>
-                </select>
-                {errors.type && <p className="text-sm text-red-600 mt-1">{errors.type.message}</p>}
-              </div>
+      {showForm && (
+        <div className="border border-gray-200 rounded-xl p-6 bg-white shadow-sm">
+          <div className="flex items-center gap-2 mb-5">
+            <MapPin className="h-4 w-4 text-primary-600" />
+            <h3 className="text-base font-semibold text-gray-900">
+              {isEditing ? `Edit ${locationLabel}` : `Add ${locationLabel}`}
+            </h3>
+          </div>
+          <form onSubmit={handleSubmit(handleSave)} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Location Name *</label>
+              <input
+                {...register('name')}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-sm"
+                placeholder={isHQ ? 'e.g. Head Office' : 'e.g. Mumbai Branch'}
+              />
+              {errors.name && <p className="text-xs text-red-600 mt-1">{errors.name.message}</p>}
             </div>
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Street Address *</label>
               <input
                 {...register('street')}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-sm"
                 placeholder="123 Business Street"
               />
-              {errors.street && <p className="text-sm text-red-600 mt-1">{errors.street.message}</p>}
+              {errors.street && <p className="text-xs text-red-600 mt-1">{errors.street.message}</p>}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-3 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">City *</label>
                 <input
                   {...register('city')}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-sm"
                   placeholder="Mumbai"
                 />
-                {errors.city && <p className="text-sm text-red-600 mt-1">{errors.city.message}</p>}
+                {errors.city && <p className="text-xs text-red-600 mt-1">{errors.city.message}</p>}
               </div>
-
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">State *</label>
-                <input
+                <select
                   {...register('state')}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                  placeholder="Maharashtra"
-                />
-                {errors.state && <p className="text-sm text-red-600 mt-1">{errors.state.message}</p>}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-sm"
+                >
+                  <option value="">Select state</option>
+                  {INDIAN_STATES.map(s => <option key={s} value={s}>{s}</option>)}
+                </select>
+                {errors.state && <p className="text-xs text-red-600 mt-1">{errors.state.message}</p>}
               </div>
-
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Pincode *</label>
                 <input
                   {...register('pincode')}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                  maxLength={6}
+                  inputMode="numeric"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-sm"
                   placeholder="400001"
                 />
-                {errors.pincode && <p className="text-sm text-red-600 mt-1">{errors.pincode.message}</p>}
+                {errors.pincode && <p className="text-xs text-red-600 mt-1">{errors.pincode.message}</p>}
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Budget Amount *</label>
-                <input
-                  {...register('monthlyBudget', { valueAsNumber: true })}
-                  type="number"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                  placeholder="100000"
-                />
-                {errors.monthlyBudget && <p className="text-sm text-red-600 mt-1">{errors.monthlyBudget.message}</p>}
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Budget Period *</label>
-                <select
-                  {...register('budgetPeriod')}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                >
-                  <option value="monthly">Monthly</option>
-                  <option value="quarterly">Quarterly</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="flex gap-3">
-              <button type="submit" className="btn-primary">
-                {editingIndex >= 0 ? 'Update Location' : 'Add Location'}
+            <div className="flex gap-3 pt-2">
+              <button ref={submitBtnRef} type="submit" className="btn-primary text-sm">
+                {isEditing ? 'Update Location' : 'Save Location'}
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setShowForm(false)
-                  setEditingIndex(-1)
-                  reset()
-                }}
-                className="btn-secondary"
+                onClick={() => { setShowForm(false); setIsEditing(false); reset() }}
+                className="btn-secondary text-sm"
               >
                 Cancel
               </button>
             </div>
           </form>
         </div>
-      ) : (
+      )}
+
+      {locations.length === 0 && !showForm && (
         <button
-          onClick={() => setShowForm(true)}
-          className="flex items-center gap-2 px-4 py-2 border-2 border-dashed border-gray-300 rounded-lg text-gray-600 hover:border-primary-300 hover:text-primary-600 transition-colors"
+          onClick={() => { reset({ name: defaultLocationName }); setShowForm(true) }}
+          className="flex items-center gap-2 px-4 py-3 border-2 border-dashed border-gray-300 rounded-xl text-gray-500 hover:border-primary-400 hover:text-primary-600 hover:bg-primary-50 transition-colors w-full justify-center text-sm font-medium"
         >
-          <Plus className="h-4 w-4" />
-          Add Location
+          <MapPin className="h-4 w-4" />
+          Add {locationLabel}
         </button>
       )}
     </div>
   )
-}
+})
+
+LocationsStep.displayName = 'LocationsStep'
+export default LocationsStep

@@ -159,7 +159,7 @@ export default function VendorRequestDetailPage() {
               <span className="text-sm text-gray-900 mt-0.5 sm:mt-0">
                 {request.ownerClientId
                   ? <span className="inline-flex px-2 py-0.5 text-xs font-semibold rounded-full bg-purple-100 text-purple-800">{request.ownerClientId.companyName}</span>
-                  : <span className="text-gray-400 italic">TradeNXT (no client)</span>}
+                  : <span className="text-gray-400 italic">TradeNXT ™ (no client)</span>}
               </span>
             </div>
           </div>
@@ -257,7 +257,7 @@ export default function VendorRequestDetailPage() {
                 <span className="text-gray-500">Client</span>
                 {request.ownerClientId
                   ? <span className="inline-flex px-2 py-0.5 text-xs font-semibold rounded-full bg-purple-100 text-purple-800">{request.ownerClientId.companyName}</span>
-                  : <span className="text-gray-400 text-xs italic">TradeNXT</span>}
+                  : <span className="text-gray-400 text-xs italic">TradeNXT ™</span>}
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Submitted</span>

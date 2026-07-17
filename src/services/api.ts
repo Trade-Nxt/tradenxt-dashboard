@@ -69,6 +69,12 @@ export const customersApi = {
 
   toggleBYV: (id: string, byvEnabled: boolean) =>
     api.patch<ApiResponse<{ byvEnabled: boolean }>>(`/customers/${id}/byv`, { byvEnabled }),
+
+  exportAll: () =>
+    api.get<ApiResponse<{ customers: any[] }>>('/customers', { params: { limit: 1000, page: 1 } }),
+
+  getUsers: (id: string) =>
+    api.get<ApiResponse<any>>(`/customers/${id}/users`),
 }
 
 export const usersApi = {
@@ -185,6 +191,9 @@ export const categoriesApi = {
   
   delete: (id: string) =>
     api.delete<ApiResponse<void>>(`/categories/${id}`),
+  
+  bulkDelete: (categoryIds: string[]) =>
+    api.post<ApiResponse<any>>('/categories/bulk-delete', { categoryIds }),
   
   getLevel1: () =>
     api.get<ApiResponse<{ categories: string[] }>>('/categories/level1'),
@@ -337,6 +346,18 @@ export const vendorComparisonApi = {
 
   compareForOrder: (data: { items: Array<{ productId: string; quantity: number }>; city?: string; state?: string; pincode?: string }) =>
     api.post<any>('/vendor-comparison/order', data),
+
+  compareByCategory: (params: { categoryId: string; city?: string; state?: string; pincode?: string }) =>
+    api.get<any>('/vendor-comparison/by-category', { params }),
+
+  compareByCity: (params: { city: string }) =>
+    api.get<any>('/vendor-comparison/by-city', { params }),
+
+  getCities: () =>
+    api.get<any>('/vendor-comparison/cities'),
+
+  downloadScoringPdf: () =>
+    api.get('/vendor-comparison/scoring-pdf', { responseType: 'blob' }),
 }
 
 export const vendorRateContractsApi = {

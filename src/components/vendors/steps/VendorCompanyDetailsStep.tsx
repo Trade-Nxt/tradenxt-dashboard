@@ -1,7 +1,8 @@
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { customersApi } from '@/services/api'
 
 const schema = z.object({
   companyName: z.string().min(1, 'Company name is required'),
@@ -19,12 +20,28 @@ type FormData = z.infer<typeof schema>
 interface Props {
   data: any
   onUpdate: (data: any, key: string) => void
+  isEditMode?: boolean
 }
 
-export default function VendorCompanyDetailsStep({ data, onUpdate }: Props) {
+export default function VendorCompanyDetailsStep({ data, onUpdate, isEditMode }: Props) {
   const { register, formState: { errors }, watch, reset } = useForm<FormData>({
     resolver: zodResolver(schema)
   })
+
+  const [clients, setClients] = useState<{ _id: string; companyName: string; isActive?: boolean; byvEnabled?: boolean }[]>([])
+  const [ownerClientId, setOwnerClientId] = useState<string>(data.ownerClientId || '')
+
+  useEffect(() => {
+    customersApi.getAll({ limit: 500, customerType: 'main_admin' })
+      .then(r => {
+        const all = (r.data?.customers || r.data?.data?.customers || []).map((c: any) => ({
+          ...c,
+          byvEnabled: !!c.settings?.byvEnabled,
+        }))
+        setClients(all.filter((c: any) => c.isActive !== false))
+      })
+      .catch(() => setClients([]))
+  }, [])
 
   useEffect(() => {
     if (data.companyDetails?.companyName) {
@@ -40,6 +57,12 @@ export default function VendorCompanyDetailsStep({ data, onUpdate }: Props) {
       })
     }
   }, [data.companyDetails, reset])
+
+  useEffect(() => {
+    const isClient = !!ownerClientId
+    onUpdate(isClient ? 'client' : 'tradenxt', 'ownerType')
+    onUpdate(ownerClientId, 'ownerClientId')
+  }, [ownerClientId])
 
   const watchedData = watch()
 
@@ -64,6 +87,48 @@ export default function VendorCompanyDetailsStep({ data, onUpdate }: Props) {
       <div>
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Company Details</h2>
         <p className="text-gray-600 mb-6">Enter the vendor's basic company information</p>
+      </div>
+
+      {/* Client Selection */}
+      <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 mb-2">
+        <label className="block text-sm font-medium text-gray-700 mb-2">
+          Client {!isEditMode && <span className="text-red-500">*</span>}
+        </label>
+        {isEditMode ? (
+          <div className="flex items-center gap-3 px-4 py-3 bg-white border border-gray-200 rounded-lg">
+            <div className="w-9 h-9 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-lg flex items-center justify-center shadow-sm">
+              <span className="text-white text-sm font-bold">{(clients.find(c => c._id === ownerClientId)?.companyName || '?')[0].toUpperCase()}</span>
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-gray-900">{clients.find(c => c._id === ownerClientId)?.companyName || ownerClientId}</p>
+              <p className="text-xs text-gray-400">Client cannot be changed after creation</p>
+            </div>
+          </div>
+        ) : (
+          <>
+            <p className="text-xs text-gray-500 mb-2">Select the client this vendor will be associated with.</p>
+            <select
+              value={ownerClientId}
+              onChange={e => setOwnerClientId(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+            >
+              <option value="">-- Select a Client --</option>
+              {clients.map(c => (
+                <option key={c._id} value={c._id}>{c.companyName}</option>
+              ))}
+            </select>
+            {ownerClientId && (
+              <div className="mt-2 bg-white border border-gray-200 rounded px-3 py-2">
+                <p className="text-xs text-gray-500">Username will be generated as:</p>
+                <p className="text-sm font-mono font-semibold text-gray-800 mt-0.5">
+                  {clients.find(c => c._id === ownerClientId)?.companyName
+                    ?.split(' ')[0].toLowerCase().replace(/[^a-z0-9]/g, '')}-ven####
+                </p>
+              </div>
+            )}
+            {!ownerClientId && <p className="text-xs text-amber-600 mt-1">A client must be selected before proceeding</p>}
+          </>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

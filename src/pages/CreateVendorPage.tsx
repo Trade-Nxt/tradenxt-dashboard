@@ -1,12 +1,11 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Save } from 'lucide-react'
 import { useNotification } from '@/hooks/useNotification'
 import { vendorsApi } from '@/services/api'
 import VendorCompanyDetailsStep from '@/components/vendors/steps/VendorCompanyDetailsStep'
 import VendorBankDetailsStep from '@/components/vendors/steps/VendorBankDetailsStep'
 import VendorAddressStep from '@/components/vendors/steps/VendorAddressStep'
-import VendorCategoriesStep from '@/components/vendors/steps/VendorCategoriesStep'
 import VendorDocumentsStep from '@/components/vendors/steps/VendorDocumentsStep'
 import VendorSettingsStep from '@/components/vendors/steps/VendorSettingsStep'
 
@@ -28,6 +27,7 @@ interface VendorData {
     ifscCode?: string
     bankName?: string
     accountHolderName?: string
+    branch?: string
     accountType?: string
   }
   addresses: {
@@ -48,14 +48,17 @@ interface VendorData {
   ownerClientId?: string
 }
 
-const steps = [
+const STEPS = [
   { id: 1, name: 'Company Details', component: VendorCompanyDetailsStep },
   { id: 2, name: 'Bank Details', component: VendorBankDetailsStep },
-  { id: 3, name: 'Address Information', component: VendorAddressStep },
-  { id: 4, name: 'Categories', component: VendorCategoriesStep },
-  { id: 5, name: 'Document Upload', component: VendorDocumentsStep },
-  { id: 6, name: 'Settings & Portal', component: VendorSettingsStep },
+  { id: 3, name: 'Address', component: VendorAddressStep },
+  { id: 4, name: 'Documents', component: VendorDocumentsStep },
+  { id: 5, name: 'Settings & Portal', component: VendorSettingsStep },
 ]
+
+const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/
+const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/
+const PINCODE_REGEX = /^[1-9][0-9]{5}$/
 
 export default function CreateVendorPage() {
   const { notify, NotificationBanner } = useNotification()
@@ -63,9 +66,11 @@ export default function CreateVendorPage() {
   const { id } = useParams()
   const isEditMode = !!id
   const [currentStep, setCurrentStep] = useState(1)
-  const [isLoading, setIsLoading] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
   const [isLoadingData, setIsLoadingData] = useState(isEditMode)
   const [stepError, setStepError] = useState('')
+  const [savedVendorId, setSavedVendorId] = useState<string | null>(id || null)
+
   const [vendorData, setVendorData] = useState<VendorData>({
     companyDetails: {},
     bankDetails: {},
@@ -76,6 +81,7 @@ export default function CreateVendorPage() {
     ownerType: 'tradenxt',
     ownerClientId: ''
   })
+  // Note: Categories step removed — vendor mapping with all categories is auto-created on backend
 
   useEffect(() => {
     if (isEditMode && id) fetchVendorData(id)
@@ -101,6 +107,7 @@ export default function CreateVendorPage() {
       setVendorData({
         companyDetails: {
           companyName: v.companyName || '',
+          brandName: v.brandName || '',
           gstNumber: v.gstin || '',
           panNumber: v.pan || '',
           contactDetails: {
@@ -115,6 +122,7 @@ export default function CreateVendorPage() {
           bankName: v.bankDetails?.bankName || '',
           accountNumber: v.bankDetails?.accountNumber || '',
           ifscCode: v.bankDetails?.ifscCode || '',
+          branch: v.bankDetails?.branch || '',
           accountType: v.bankDetails?.accountType || 'current',
         },
         addresses: {
@@ -133,12 +141,7 @@ export default function CreateVendorPage() {
             country: v.warehouseAddress?.country || 'India',
           }
         },
-        categories: (v.categories || []).map((c: any) => ({
-          categoryId: c._id || c,
-          categoryName: c.name || '',
-          leadTimeDays: v.leadTimeDays || 7,
-          priceListUploaded: false,
-        })),
+        categories: [],
         documents: v.documents || [],
         settings: {
           paymentTerms: normalizePaymentTerms(v.paymentTerms),
@@ -162,57 +165,119 @@ export default function CreateVendorPage() {
     setVendorData(prev => ({ ...prev, [stepKey]: stepData }))
   }
 
-  const handleNext = () => {
-    setStepError('')
-    if (currentStep < steps.length) {
-      if (currentStep === 1) {
-        const cd = vendorData.companyDetails
-        if (!cd.companyName?.trim()) { setStepError('Company name is required'); return }
-        if (!cd.contactDetails?.email?.trim()) { setStepError('Email is required'); return }
-        if (!cd.contactDetails?.phone?.trim()) { setStepError('Phone is required'); return }
-        if (!cd.contactDetails?.primaryContact?.trim()) { setStepError('Primary contact is required'); return }
+  const validateStep = (): string => {
+    if (currentStep === 1) {
+      if (!vendorData.ownerClientId) return 'Please select a client for this vendor'
+      const cd = vendorData.companyDetails
+      if (!cd.companyName?.trim()) return 'Company name is required'
+      if (!cd.contactDetails?.primaryContact?.trim()) return 'Primary contact is required'
+      if (!cd.contactDetails?.email?.trim()) return 'Email is required'
+      if (cd.contactDetails?.email && !/^[^@]+@[^@]+\.[^@]+$/.test(cd.contactDetails.email)) return 'Invalid email format'
+      if (!cd.contactDetails?.phone?.trim()) return 'Phone is required'
+      if (cd.contactDetails?.phone && !/^[0-9]{10}$/.test(cd.contactDetails.phone)) return 'Phone must be exactly 10 digits'
+      if (cd.gstNumber && !GSTIN_REGEX.test(cd.gstNumber.toUpperCase())) return 'Invalid GST format (e.g. 22AAAAA0000A1Z5)'
+    }
+    if (currentStep === 2) {
+      const bd = vendorData.bankDetails
+      if (!bd.accountHolderName?.trim()) return 'Account holder name is required'
+      if (!bd.bankName?.trim()) return 'Bank name is required'
+      if (!bd.accountNumber?.trim()) return 'Account number is required'
+      if (!/^[0-9]{9,18}$/.test(bd.accountNumber || '')) return 'Account number must be 9-18 digits'
+      if (!bd.ifscCode?.trim() || !IFSC_REGEX.test(bd.ifscCode.toUpperCase())) return 'Valid IFSC code is required (e.g. SBIN0001234)'
+      if (!bd.branch?.trim()) return 'Branch name is required'
+    }
+    if (currentStep === 3) {
+      const addr = vendorData.addresses.registered
+      if (!addr?.street?.trim()) return 'Registered street address is required'
+      if (!addr?.city?.trim()) return 'Registered city is required'
+      if (!addr?.state?.trim()) return 'Registered state is required'
+      if (!addr?.pincode || !PINCODE_REGEX.test(addr.pincode)) return 'Registered pincode must be a valid 6-digit number'
+    }
+    return ''
+  }
+
+  const buildPayload = (): any => ({
+    companyName: vendorData.companyDetails.companyName,
+    brandName: vendorData.companyDetails.brandName || null,
+    gstNumber: vendorData.companyDetails.gstNumber,
+    panNumber: vendorData.companyDetails.panNumber,
+    contactDetails: vendorData.companyDetails.contactDetails,
+    bankDetails: vendorData.bankDetails,
+    addresses: vendorData.addresses,
+    settings: vendorData.settings,
+    ownerType: vendorData.ownerType || 'tradenxt',
+    ownerClientId: vendorData.ownerClientId || null,
+  })
+
+  // Persist data silently (no success toast)
+  const persistData = async (): Promise<boolean> => {
+    if (!vendorData.companyDetails.companyName?.trim()) return true // nothing to save yet
+    try {
+      if (savedVendorId) {
+        await vendorsApi.update(savedVendorId, buildPayload())
+      } else {
+        const res = await vendorsApi.create(buildPayload())
+        const newId = res.data?.data?.vendor?.id || res.data?.vendor?._id
+        if (newId) setSavedVendorId(newId)
       }
-      if (currentStep === 2) {
-        const bd = vendorData.bankDetails
-        if (!bd.accountHolderName?.trim()) { setStepError('Account holder name is required'); return }
-        if (!bd.bankName?.trim()) { setStepError('Bank name is required'); return }
-        if (!bd.accountNumber?.trim()) { setStepError('Account number is required'); return }
-        if (!bd.ifscCode?.trim() || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(bd.ifscCode)) { setStepError('Valid IFSC code is required'); return }
-      }
-      setCurrentStep(currentStep + 1)
+      return true
+    } catch {
+      return false
     }
   }
 
-  const handlePrevious = () => {
+  const handleStepSave = async () => {
+    const err = validateStep()
+    if (err) { setStepError(err); return }
     setStepError('')
+    setIsSaving(true)
+    try {
+      if (savedVendorId) {
+        await vendorsApi.update(savedVendorId, buildPayload())
+        notify.success('Vendor updated successfully!')
+        navigate('/vendors')
+      } else {
+        const res = await vendorsApi.create(buildPayload())
+        const newId = res.data?.data?.vendor?.id || res.data?.vendor?._id
+        if (newId) setSavedVendorId(newId)
+        notify.success('Vendor saved')
+      }
+    } catch (error: any) {
+      notify.error(error.response?.data?.message || error.response?.data?.error || 'Failed to save')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  const handleNext = async () => {
+    const err = validateStep()
+    if (err) { setStepError(err); return }
+    setStepError('')
+    // Auto-persist on every Next
+    if (vendorData.companyDetails.companyName?.trim()) {
+      setIsSaving(true)
+      const saved = await persistData()
+      setIsSaving(false)
+      if (!saved) { setStepError('Auto-save failed. Please try again.'); return }
+    }
+    if (currentStep < STEPS.length) setCurrentStep(currentStep + 1)
+  }
+
+  const handlePrevious = async () => {
+    setStepError('')
+    if (vendorData.companyDetails.companyName?.trim()) {
+      await persistData()
+    }
     if (currentStep > 1) setCurrentStep(currentStep - 1)
   }
 
-  const handleSubmit = async () => {
-    if (!vendorData.ownerClientId) {
-      setStepError('Please select a client for this vendor')
-      return
-    }
+  const handleFinish = async () => {
+    setIsSaving(true)
     try {
-      setIsLoading(true)
-      const payload = {
-        companyName: vendorData.companyDetails.companyName,
-        brandName: vendorData.companyDetails.brandName || null,
-        gstNumber: vendorData.companyDetails.gstNumber,
-        panNumber: vendorData.companyDetails.panNumber,
-        contactDetails: vendorData.companyDetails.contactDetails,
-        bankDetails: vendorData.bankDetails,
-        addresses: vendorData.addresses,
-        categories: vendorData.categories,
-        settings: vendorData.settings,
-        ownerType: vendorData.ownerType || 'tradenxt',
-        ownerClientId: vendorData.ownerClientId || null,
-      }
-      if (isEditMode && id) {
-        await vendorsApi.update(id, payload)
-        notify.success('Vendor updated successfully!')
+      if (savedVendorId) {
+        await vendorsApi.update(savedVendorId, buildPayload())
       } else {
-        const res = await vendorsApi.create(payload)
+        const res = await vendorsApi.create(buildPayload())
         const vendorId = res.data?.data?.vendor?.id
         // Upload certifications sequentially after vendor creation
         const certRows: { type: string; file: File }[] = (vendorData as any)._certifications || []
@@ -227,88 +292,137 @@ export default function CreateVendorPage() {
             notify.error(`Warning: certification upload failed for type "${cert.type}". You can upload it later from vendor management.`)
           }
         }
-        const msg = vendorData.settings.portalAccess
-          ? 'Vendor onboarded! Set credentials from Vendor Configurations.'
-          : 'Vendor created successfully!'
-        notify.success(msg)
       }
+      const msg = vendorData.settings.portalAccess
+        ? 'Vendor onboarded! Set credentials from Vendor Configurations.'
+        : isEditMode ? 'Vendor updated successfully!' : 'Vendor created successfully!'
+      notify.success(msg)
       navigate('/vendors')
     } catch (error: any) {
       notify.error(error.response?.data?.error || error.response?.data?.message || `Failed to ${isEditMode ? 'update' : 'create'} vendor`)
     } finally {
-      setIsLoading(false)
+      setIsSaving(false)
     }
   }
 
-  const CurrentStepComponent = steps[currentStep - 1].component
+  const CurrentStepComponent = STEPS[currentStep - 1].component
 
   return (
     <div className="min-h-screen bg-gray-50">
       {NotificationBanner}
-      <div className="max-w-6xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
-        <div className="mb-8">
-          <button onClick={() => navigate('/vendors')} className="flex items-center text-gray-600 hover:text-gray-900 mb-4">
-            <ArrowLeft className="h-4 w-4 mr-2" />
+      <div className="space-y-6">
+
+        {/* Header */}
+        <div className="mb-6">
+          <button onClick={() => navigate('/vendors')} className="flex items-center text-sm text-gray-500 hover:text-gray-800 mb-3 transition-colors">
+            <ArrowLeft className="h-4 w-4 mr-1.5" />
             Back to Vendors
           </button>
           <h1 className="text-2xl font-bold text-gray-900">
             {isEditMode ? 'Edit Vendor' : 'Onboard New Vendor'}
           </h1>
+          {savedVendorId && !isEditMode && (
+            <p className="text-xs text-green-600 mt-1">Draft saved — you can navigate between steps freely.</p>
+          )}
         </div>
 
-        <div className="mb-8">
-          <div className="flex items-center justify-between">
-            {steps.map((step, index) => (
-              <div key={step.id} className="flex items-center">
-                <div className={`flex items-center justify-center w-8 h-8 rounded-full border-2 ${
-                  currentStep > step.id
-                    ? 'bg-green-500 border-green-500 text-white'
-                    : currentStep === step.id
-                    ? 'bg-primary-500 border-primary-500 text-white'
-                    : 'bg-white border-gray-300 text-gray-500'
-                }`}>
-                  {currentStep > step.id ? <Check className="h-4 w-4" /> : <span className="text-sm font-medium">{step.id}</span>}
-                </div>
-                <span className={`ml-2 text-sm font-medium ${currentStep >= step.id ? 'text-gray-900' : 'text-gray-500'}`}>
-                  {step.name}
-                </span>
-                {index < steps.length - 1 && (
-                  <div className={`w-12 h-0.5 mx-4 ${currentStep > step.id ? 'bg-green-500' : 'bg-gray-300'}`} />
+        {/* Stepper */}
+        <div className="mb-6 bg-white border border-gray-200 rounded-xl px-6 py-4 shadow-sm">
+          <div className="flex items-center">
+            {STEPS.map((step, index) => (
+              <div key={step.id} className="flex items-center flex-1 last:flex-none">
+                <button
+                  onClick={async () => {
+                    setStepError('')
+                    if (vendorData.companyDetails.companyName?.trim()) {
+                      await persistData()
+                    }
+                    setCurrentStep(step.id)
+                  }}
+                  className="flex items-center gap-2 group"
+                >
+                  <div className={`flex items-center justify-center w-7 h-7 rounded-full border-2 transition-all text-xs font-semibold ${
+                    currentStep > step.id
+                      ? 'bg-green-500 border-green-500 text-white'
+                      : currentStep === step.id
+                      ? 'bg-primary-600 border-primary-600 text-white'
+                      : 'bg-white border-gray-300 text-gray-400 group-hover:border-gray-400'
+                  }`}>
+                    {currentStep > step.id ? <Check className="h-3.5 w-3.5" /> : step.id}
+                  </div>
+                  <span className={`text-xs font-medium hidden sm:block ${
+                    currentStep === step.id ? 'text-primary-700'
+                    : currentStep > step.id ? 'text-green-700'
+                    : 'text-gray-400'
+                  }`}>
+                    {step.name}
+                  </span>
+                </button>
+                {index < STEPS.length - 1 && (
+                  <div className={`flex-1 h-0.5 mx-3 ${currentStep > step.id ? 'bg-green-400' : 'bg-gray-200'}`} />
                 )}
               </div>
             ))}
           </div>
         </div>
 
+        {/* Error */}
         {stepError && (
           <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
             {stepError}
           </div>
         )}
 
-        <div className="card p-8 mb-6 min-h-[600px]">
+        {/* Step content */}
+        <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-8 mb-5 min-h-[500px]">
           {isLoadingData ? (
             <div className="flex items-center justify-center h-64">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" />
             </div>
           ) : (
             <CurrentStepComponent data={vendorData} onUpdate={updateVendorData} isEditMode={isEditMode} />
           )}
         </div>
 
-        <div className="flex justify-between">
-          <button onClick={handlePrevious} disabled={currentStep === 1} className="btn-secondary disabled:opacity-50 disabled:cursor-not-allowed">
+        {/* Navigation */}
+        <div className="flex items-center justify-between">
+          <button
+            onClick={handlePrevious}
+            disabled={currentStep === 1}
+            className="btn-secondary disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2 text-sm"
+          >
+            <ArrowLeft className="h-4 w-4" />
             Previous
           </button>
-          {currentStep === steps.length ? (
-            <button onClick={handleSubmit} disabled={isLoading} className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed">
-              {isLoading ? 'Saving...' : (isEditMode ? 'Update Vendor' : 'Onboard Vendor')}
-            </button>
-          ) : (
-            <button onClick={handleNext} className="btn-primary flex items-center">
-              Next <ArrowRight className="h-4 w-4 ml-2" />
-            </button>
-          )}
+
+          <div className="flex items-center gap-3">
+            {/* Per-step save — edit mode */}
+            {isEditMode && (
+              <button
+                onClick={handleStepSave}
+                disabled={isSaving}
+                className="flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 transition-colors"
+              >
+                <Save className="h-4 w-4" />
+                {isSaving ? 'Saving...' : 'Save'}
+              </button>
+            )}
+
+            {currentStep === STEPS.length ? (
+              <button
+                onClick={handleFinish}
+                disabled={isSaving}
+                className="btn-primary flex items-center gap-2 text-sm disabled:opacity-50"
+              >
+                <Check className="h-4 w-4" />
+                {isSaving ? 'Saving...' : isEditMode ? 'Update Vendor' : 'Onboard Vendor'}
+              </button>
+            ) : (
+              <button onClick={handleNext} disabled={isSaving} className="btn-primary flex items-center gap-2 text-sm disabled:opacity-50">
+                Next <ArrowRight className="h-4 w-4" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

@@ -103,7 +103,7 @@ export default function VendorCredentialsPage() {
   if (loadError) return <div className="p-6 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">{loadError}</div>
 
   return (
-    <div className="max-w-lg mx-auto space-y-6">
+    <div className="space-y-6">
       <button onClick={() => navigate('/vendors')} className="flex items-center text-gray-600 hover:text-gray-900 text-sm">
         <ArrowLeft className="w-4 h-4 mr-1" /> Back to Vendors
       </button>

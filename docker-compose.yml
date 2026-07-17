@@ -1,10 +1,9 @@
-version: '3.8'
-
 services:
   tradenxt-dashboard:
-    build: .
+    build:
+      context: .
+      args:
+        BUILD_MODE: development
     ports:
       - "80:80"
-    environment:
-      - NODE_ENV=production
     restart: unless-stopped

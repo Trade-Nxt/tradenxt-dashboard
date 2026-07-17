@@ -10,6 +10,8 @@ export interface User {
   userType?: 'central_admin' | 'branch_admin'
   customerId?: string
   branchId?: string
+  profileImage?: string | null
+  phone?: string
   isActive: boolean
   createdAt: string
   updatedAt: string
@@ -101,11 +103,15 @@ export interface Order {
 }
 
 export interface OrderItem {
-  productId: string
+  _id?: string
+  productId: string | { _id: string; name: string }
   product?: Product
+  name?: string
+  sku?: string
   quantity: number
   unitPrice: number
   total: number
+  totalAmount?: number
 }
 
 export interface DashboardStats {

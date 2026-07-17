@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx'
 import { bulkCreateCustomers } from '../api/bulkCustomerApi'
 import { parseSheetRows } from '../utils/bulkParser'
 import { downloadBulkTemplate } from '../utils/templateGenerator'
+import { customersApi } from '../services/api'
 import type { BulkCustomerPayload, BulkUploadResult } from '../api/bulkCustomerApi'
 import type { RowValidationError } from '../utils/bulkParser'
 
@@ -17,6 +18,21 @@ export default function BulkUploadPage() {
   const [uploadProgress, setUploadProgress] = useState(0)
   const [fileError, setFileError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const [exportLoading, setExportLoading] = useState(false)
+
+  const handleDownloadTemplate = async () => {
+    setExportLoading(true)
+    try {
+      const res = await customersApi.exportAll()
+      const customers = res.data?.customers || []
+      downloadBulkTemplate(customers.length > 0 ? customers : undefined)
+    } catch {
+      downloadBulkTemplate()
+    } finally {
+      setExportLoading(false)
+    }
+  }
 
   const resetAll = () => {
     setStage('idle')
@@ -118,22 +134,25 @@ export default function BulkUploadPage() {
         </h1>
 
         <button
-          onClick={downloadBulkTemplate}
-          style={btnPrimary}
+          onClick={handleDownloadTemplate}
+          disabled={exportLoading}
+          style={exportLoading ? { ...btnPrimary, opacity: 0.7, cursor: 'not-allowed' } : btnPrimary}
         >
-          Download Excel Template
+          {exportLoading ? 'Exporting...' : 'Download / Export Customers'}
         </button>
 
         <div style={{ margin: '24px 0', padding: 16, background: '#f9fafb', borderRadius: 8, border: '1px solid #e5e7eb' }}>
           <p style={{ fontWeight: 600, marginBottom: 8, color: '#374151' }}>Instructions:</p>
           <ul style={{ paddingLeft: 20, color: '#4b5563', lineHeight: 1.8 }}>
-            <li>Fill the template. Row 1 is headers. Row 2 onward is data.</li>
-            <li>For multiple GST numbers or locations or users per customer, add extra rows below the customer's main row and leave company_name blank.</li>
-            <li>At least one GST number is required per customer.</li>
-            <li>At least one location is required per customer.</li>
-            <li>At least one user is required per customer.</li>
-            <li>Supported formats: .xlsx, .csv</li>
-            <li>Maximum 500 customers per file.</li>
+            <li>Row 1 is headers. Row 2 is notes/hints. Row 3 onward is data.</li>
+            <li>Set <strong>customer_type</strong> to <code>main_admin</code> (headquarters) or <code>branch</code>.</li>
+            <li>For branches, fill <strong>parent_company_name</strong> with the exact company name of the parent main client.</li>
+            <li>Fill <strong>bill_to_*</strong> address fields. Leave <strong>ship_to_*</strong> blank to copy Bill To automatically.</li>
+            <li>Location name is auto-filled as <em>&#123;Company&#125; Headquarters</em> or <em>&#123;Company&#125; Branch</em> if left blank.</li>
+            <li>For multiple GST numbers per customer, add extra rows below with <strong>company_name blank</strong> and only fill gst_number/gst_state.</li>
+            <li>At least one GST number, one location, and one user are required per customer.</li>
+            <li>User role must be <code>central_admin</code> or <code>branch_admin</code>.</li>
+            <li>Supported formats: .xlsx, .csv &nbsp;|&nbsp; Maximum 500 customers per file.</li>
           </ul>
         </div>
 
@@ -228,8 +247,10 @@ export default function BulkUploadPage() {
                 <thead>
                   <tr style={{ background: '#f0fdf4' }}>
                     <th style={thStyle}>Company Name</th>
+                    <th style={thStyle}>Type</th>
+                    <th style={thStyle}>Parent</th>
                     <th style={thStyle}>GST Count</th>
-                    <th style={thStyle}>Locations</th>
+                    <th style={thStyle}>Location</th>
                     <th style={thStyle}>Users</th>
                     <th style={thStyle}>Payment Terms</th>
                   </tr>
@@ -238,8 +259,10 @@ export default function BulkUploadPage() {
                   {customers.map((c, i) => (
                     <tr key={i} style={{ borderTop: '1px solid #d1fae5' }}>
                       <td style={tdStyle}>{c.companyName}</td>
+                      <td style={tdStyle}>{c.customerType === 'branch' ? 'Branch' : 'Main Client'}</td>
+                      <td style={tdStyle}>{c.parentCompanyName || '—'}</td>
                       <td style={tdStyle}>{c.gstNumbers.length}</td>
-                      <td style={tdStyle}>{c.locations.length}</td>
+                      <td style={tdStyle}>{c.locations[0]?.name || '—'}</td>
                       <td style={tdStyle}>{c.users.length}</td>
                       <td style={tdStyle}>{c.settings.paymentTerms}</td>
                     </tr>
