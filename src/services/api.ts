@@ -192,6 +192,9 @@ export const categoriesApi = {
   delete: (id: string) =>
     api.delete<ApiResponse<void>>(`/categories/${id}`),
   
+  bulkDelete: (categoryIds: string[]) =>
+    api.post<ApiResponse<any>>('/categories/bulk-delete', { categoryIds }),
+  
   getLevel1: () =>
     api.get<ApiResponse<{ categories: string[] }>>('/categories/level1'),
   

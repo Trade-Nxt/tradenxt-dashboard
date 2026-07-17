@@ -40,6 +40,7 @@ import VendorCatalogUploadsPage from './pages/VendorCatalogUploadsPage'
 import InvoiceSettingsPage from './pages/InvoiceSettingsPage'
 import PaymentsPage from './pages/PaymentsPage'
 import MarginsPage from './pages/MarginsPage'
+import BulkImageUploadPage from './pages/BulkImageUploadPage'
 import WalletPage from './pages/WalletPage'
 import TransactionsPage from './pages/TransactionsPage'
 
@@ -85,6 +86,7 @@ function App() {
               <Route path="/customers/:customerId/catalog" element={<CustomerCatalogPage />} />
               <Route path="/products" element={<ProductsPage />} />
               <Route path="/products/upload" element={<ProductBulkUploadPage />} />
+              <Route path="/products/bulk-images" element={<BulkImageUploadPage />} />
               <Route path="/products/create" element={<CreateProductPage />} />
               <Route path="/products/edit/:id" element={<CreateProductPage />} />
               <Route path="/orders" element={<OrdersPage />} />

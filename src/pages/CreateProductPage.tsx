@@ -1,8 +1,18 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Upload, X, Image as ImageIcon } from 'lucide-react'
+import { ArrowLeft, Upload, X, Image as ImageIcon, Loader2, CheckCircle2, AlertCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { categoriesApi, productsApi, api } from '@/services/api'
+import axios from 'axios'
+
+type ImageUploadStatus = 'pending' | 'getting-url' | 'uploading' | 'confirming' | 'ready' | 'failed'
+
+interface ImageUploadState {
+  file: File
+  status: ImageUploadStatus
+  error?: string
+  previewUrl: string
+}
 
 const UNITS = [
   {
@@ -90,7 +100,7 @@ export default function CreateProductPage() {
   const [loading, setLoading] = useState(false)
   const [allCategories, setAllCategories] = useState<Category[]>([])
   const [images, setImages] = useState<any[]>([])
-  const [imageFiles, setImageFiles] = useState<File[]>([])
+  const [imageUploads, setImageUploads] = useState<ImageUploadState[]>([])
   const [uploadingImages, setUploadingImages] = useState(false)
   const [fileInputKey, setFileInputKey] = useState(0)
   const [categoryMargins, setCategoryMargins] = useState<Record<string, number>>({})
@@ -121,6 +131,13 @@ export default function CreateProductPage() {
       fetchItemOverride()
     }
   }, [id])
+
+  // Revoke preview URLs on unmount
+  const imageUploadsRef = useRef(imageUploads)
+  imageUploadsRef.current = imageUploads
+  useEffect(() => {
+    return () => { imageUploadsRef.current.forEach(u => URL.revokeObjectURL(u.previewUrl)) }
+  }, [])
 
   const fetchAllCategories = async () => {
     try {
@@ -236,10 +253,13 @@ export default function CreateProductPage() {
       }
       
       // Upload images if any
-      if (imageFiles.length > 0 && productId) {
-        await handleImageUpload(productId)
+      if (imageUploads.filter(u => u.status === 'pending').length > 0 && productId) {
+        const allClean = await handleImageUpload(productId)
+        if (!allClean) {
+          toast.warning('Product saved. Some images failed — check image status before leaving.')
+          return
+        }
       }
-      
       navigate('/products')
     } catch (error: any) {
       toast.error(error.response?.data?.error || 'Failed to save product')
@@ -251,19 +271,27 @@ export default function CreateProductPage() {
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || [])
     if (files.length === 0) return
-    const totalImages = images.length + imageFiles.length + files.length
-    
-    if (totalImages > 5) {
-      toast.error('Maximum 5 images allowed')
-      return
+    const totalImages = images.length + imageUploads.length + files.length
+    if (totalImages > 5) { toast.error('Maximum 5 images allowed'); return }
+    for (const file of files) {
+      if (!['image/jpeg', 'image/png', 'image/jpg'].includes(file.type)) {
+        toast.error(`${file.name}: Only JPEG and PNG images are allowed.`); return
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        toast.error(`${file.name}: File exceeds 10MB limit.`); return
+      }
     }
-    
-    setImageFiles(prev => [...prev, ...files])
+    setImageUploads(prev => [...prev, ...files.map(file => ({
+      file, status: 'pending' as ImageUploadStatus, previewUrl: URL.createObjectURL(file)
+    }))])
     setFileInputKey(prev => prev + 1)
   }
 
-  const removeImageFile = (index: number) => {
-    setImageFiles(prev => prev.filter((_, i) => i !== index))
+  const removeImageUpload = (index: number) => {
+    setImageUploads(prev => {
+      URL.revokeObjectURL(prev[index]?.previewUrl)
+      return prev.filter((_, i) => i !== index)
+    })
   }
 
   const removeExistingImage = async (index: number) => {
@@ -278,21 +306,74 @@ export default function CreateProductPage() {
     }
   }
 
-  const handleImageUpload = async (productId: string) => {
-    if (imageFiles.length === 0) return
-    
+  const uploadSingleImage = async (upload: ImageUploadState, index: number, productId: string, categoryId: string) => {
+    const setStatus = (status: ImageUploadStatus, error?: string) =>
+      setImageUploads(prev => prev.map((u, i) => i === index ? { ...u, status, error } : u))
+
     try {
-      setUploadingImages(true)
-      const formData = new FormData()
-      imageFiles.forEach(file => {
-        formData.append('images', file)
+      setStatus('getting-url')
+      const { data: { uploadUrl, key, imageUrls } } = await api.post('/images/upload-url', {
+        categoryId,
+        productId,
+        fileName: upload.file.name,
+        contentType: upload.file.type
       })
-      
-      await productsApi.uploadImages(productId, formData)
-      setImageFiles([])
-      toast.success('Images uploaded')
-    } catch (error) {
-      toast.error('Failed to upload images')
+
+      setStatus('uploading')
+      await axios.put(uploadUrl, upload.file, { headers: { 'Content-Type': upload.file.type } })
+
+      setStatus('confirming')
+      const imagePrefix = key.replace(/\.[^/.]+$/, '')
+      const CONFIRM_RETRIES = 2
+      const CONFIRM_RETRY_DELAY = 3000
+      let lastError = ''
+      for (let attempt = 0; attempt <= CONFIRM_RETRIES; attempt++) {
+        if (attempt > 0) await new Promise(r => setTimeout(r, CONFIRM_RETRY_DELAY))
+        try {
+          const { data } = await api.post('/images/confirm', { productId, imagePrefix, imageUrls })
+          setStatus('ready')
+          return { success: true, image: data.url }
+        } catch (err: any) {
+          if (err.response?.status === 425 && attempt < CONFIRM_RETRIES) {
+            lastError = '425'
+            continue // retry
+          }
+          lastError = err.response?.status === 425
+            ? 'Image processing is taking longer than expected. Please try confirming again.'
+            : (err.response?.data?.error || err.message || 'Confirm failed')
+          break
+        }
+      }
+      setStatus('failed', lastError)
+      return { success: false }
+    } catch (err: any) {
+      setStatus('failed', err.response?.data?.error || err.message || 'Upload failed')
+      return { success: false }
+    }
+  }
+
+  const handleImageUpload = async (productId: string): Promise<boolean> => {
+    const pending = imageUploads.filter(u => u.status === 'pending')
+    if (pending.length === 0) return true
+    setUploadingImages(true)
+    try {
+      // Fetch product once to get categoryId for all uploads
+      const productRes = await productsApi.getById(productId)
+      const p = productRes.data.data || productRes.data.product || productRes.data
+      const categoryId = p.categoryId?.categoryId || p.category?.categoryId || ''
+      if (!categoryId) { toast.error('Product has no valid category'); return false }
+
+      const results = await Promise.all(
+        imageUploads.map((u, i) => u.status === 'pending' ? uploadSingleImage(u, i, productId, categoryId) : Promise.resolve(null))
+      )
+      const succeeded = results.filter(r => r?.success).length
+      const failed = results.filter(r => r && !r.success).length
+      if (succeeded > 0) toast.success(`${succeeded} image(s) uploaded successfully`)
+      if (failed > 0) toast.error(`${failed} image(s) failed to upload`)
+      const newImages = results.filter(r => r?.success && r.image).map(r => r!.image)
+      if (newImages.length > 0) setImages(prev => [...prev, ...newImages])
+      setImageUploads(prev => prev.filter(u => u.status !== 'ready'))
+      return failed === 0
     } finally {
       setUploadingImages(false)
     }
@@ -584,31 +665,50 @@ export default function CreateProductPage() {
                 </div>
               )}
               
-              {/* New Images Preview */}
-              {imageFiles.length > 0 && (
+              {/* New Images Preview with Upload Status */}
+              {imageUploads.length > 0 && (
                 <div className="grid grid-cols-5 gap-3 mb-3">
-                  {imageFiles.map((file, index) => (
+                  {imageUploads.map((upload, index) => (
                     <div key={index} className="relative group">
                       <img
-                        src={URL.createObjectURL(file)}
+                        src={upload.previewUrl}
                         alt={`Preview ${index + 1}`}
-                        className="w-full h-24 object-cover rounded-lg border-2 border-blue-300"
+                        className={`w-full h-24 object-cover rounded-lg border-2 ${
+                          upload.status === 'ready' ? 'border-green-400' :
+                          upload.status === 'failed' ? 'border-red-400' :
+                          upload.status === 'pending' ? 'border-blue-300' : 'border-blue-400'
+                        }`}
                       />
-                      <span className="absolute bottom-1 left-1 bg-blue-600 text-white text-xs px-2 py-0.5 rounded">New</span>
-                      <button
-                        type="button"
-                        onClick={() => removeImageFile(index)}
-                        className="absolute top-1 right-1 bg-red-500 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
+                      <span className={`absolute bottom-1 left-1 text-white text-xs px-2 py-0.5 rounded flex items-center gap-1 ${
+                        upload.status === 'ready' ? 'bg-green-600' :
+                        upload.status === 'failed' ? 'bg-red-600' :
+                        upload.status === 'pending' ? 'bg-blue-600' : 'bg-blue-700'
+                      }`}>
+                        {upload.status === 'pending' && 'New'}
+                        {upload.status === 'getting-url' && <><Loader2 className="h-3 w-3 animate-spin" /> Preparing</>}
+                        {upload.status === 'uploading' && <><Loader2 className="h-3 w-3 animate-spin" /> Uploading</>}
+                        {upload.status === 'confirming' && <><Loader2 className="h-3 w-3 animate-spin" /> Confirming</>}
+                        {upload.status === 'ready' && <><CheckCircle2 className="h-3 w-3" /> Done</>}
+                        {upload.status === 'failed' && <><AlertCircle className="h-3 w-3" /> Failed</>}
+                      </span>
+                      {(upload.status === 'pending' || upload.status === 'failed') && (
+                        <button type="button" onClick={() => removeImageUpload(index)}
+                          className="absolute top-1 right-1 bg-red-500 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity">
+                          <X className="h-3 w-3" />
+                        </button>
+                      )}
+                      {upload.error && (
+                        <span className="absolute -bottom-5 left-0 right-0 text-[10px] text-red-600 truncate" title={upload.error}>
+                          {upload.error}
+                        </span>
+                      )}
                     </div>
                   ))}
                 </div>
               )}
               
               {/* Upload Button */}
-              {(images.length + imageFiles.length) < 5 && (
+              {(images.length + imageUploads.length) < 5 && (
                 <div>
                   <input
                     key={fileInputKey}
@@ -625,7 +725,7 @@ export default function CreateProductPage() {
                   >
                     <Upload className="h-5 w-5 text-gray-400" />
                     <span className="text-sm text-gray-600">
-                      Click to upload images ({images.length + imageFiles.length}/5)
+                      Click to upload images ({images.length + imageUploads.length}/5)
                     </span>
                   </label>
                   <p className="text-xs text-gray-500 mt-1">PNG, JPG up to 10MB each</p>
