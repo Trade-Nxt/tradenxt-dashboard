@@ -413,7 +413,6 @@ export default function OrderDetailPage() {
           </div>
         ))}
       </div>
-
       {/* ── PLACED BY & BRANCH INFO ── */}
       <div className="card p-5">
         <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
@@ -446,6 +445,15 @@ export default function OrderDetailPage() {
             <div className="flex items-center gap-2">
               <span className="text-xs text-gray-400">✉</span>
               <span className="text-sm text-gray-600">{order.placedBy.email}</span>
+            </div>
+          )}
+          {order.vendors && order.vendors.length > 0 && (
+            <div className="flex items-center gap-2">
+              <CheckCircle className="w-4 h-4 text-emerald-500" />
+              <span className="text-xs text-gray-400 font-medium uppercase tracking-wide">Vendor</span>
+              <span className="text-sm font-semibold text-emerald-700 ml-1">
+                {order.vendors.map((v: any) => v.vendorName).join(', ')}
+              </span>
             </div>
           )}
         </div>

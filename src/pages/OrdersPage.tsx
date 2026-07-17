@@ -465,6 +465,12 @@ export default function OrdersPage() {
                       </span>
                     )}
                   </span>
+                  {vendorAssigned && assignedVendor && !isPending && (
+                    <span className="flex items-center gap-1 text-[11px]">
+                      <span className="text-gray-400">Vendor:</span>
+                      <span className="font-semibold text-emerald-700">{assignedVendor}</span>
+                    </span>
+                  )}
                 </div>
               </div>
             )
