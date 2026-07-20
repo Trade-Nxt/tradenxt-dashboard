@@ -122,8 +122,8 @@ export default function OrdersPage() {
     setVendorStates(p => ({ ...p, [orderId]: { ...p[orderId], assigning: true } }))
     try {
       const res = await routingApi.autoAssign(orderId)
-      const vendorName = res.data?.assignments?.[0]?.vendorName || res.data?.vendorName || 'Vendor'
-      setVendorStates(p => ({ ...p, [orderId]: { ...p[orderId], assigning: false, assigned: true, assignedVendor: vendorName } }))
+      const vendorName = res.data?.data?.[0]?.vendorName || res.data?.vendorName || 'Vendor'
+      setVendorStates(p => ({ ...p, [orderId]: { ...p[orderId], assigning: false, assigned: true, assignedVendor: vendorName, expanded: false } }))
       // Update order in local state
       setOrders(prev => prev.map(o => o._id === orderId ? { ...o, vendors: [{ _id: '', vendorId: '', vendorName, assignedItems: [], status: 'assigned' }] } : o))
     } catch (err: any) {
