@@ -39,6 +39,7 @@ import VendorRequestDetailPage from './pages/VendorRequestDetailPage'
 import VendorCatalogUploadsPage from './pages/VendorCatalogUploadsPage'
 import InvoiceSettingsPage from './pages/InvoiceSettingsPage'
 import PaymentsPage from './pages/PaymentsPage'
+import PaymentReceiptPage from './pages/PaymentReceiptPage'
 import MarginsPage from './pages/MarginsPage'
 import BulkImageUploadPage from './pages/BulkImageUploadPage'
 import WalletPage from './pages/WalletPage'
@@ -118,6 +119,7 @@ function App() {
               <Route path="/vendor-catalog-uploads" element={<VendorCatalogUploadsPage />} />
               <Route path="/invoice-settings" element={<InvoiceSettingsPage />} />
               <Route path="/payments" element={<PaymentsPage />} />
+              <Route path="/payments/:id" element={<PaymentReceiptPage />} />
               <Route path="/margins" element={<MarginsPage />} />
               <Route path="/wallet" element={<WalletPage />} />
               <Route path="/transactions" element={<TransactionsPage />} />

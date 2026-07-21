@@ -25,8 +25,17 @@ export const invoiceService = {
   },
 
   // Get all invoices
-  getAllInvoices: async (params?: { status?: string; customerId?: string; page?: number; limit?: number }) => {
+  getAllInvoices: async (params?: { status?: string; customerId?: string; branchId?: string; page?: number; limit?: number }) => {
     const response = await axios.get(`${API_URL}/invoices`, {
+      headers: getAuthHeader(),
+      params
+    });
+    return response.data;
+  },
+
+  // Get consolidated invoices only
+  getConsolidatedInvoices: async (params?: { customerId?: string; branchId?: string; status?: string; page?: number; limit?: number }) => {
+    const response = await axios.get(`${API_URL}/invoices/consolidated`, {
       headers: getAuthHeader(),
       params
     });

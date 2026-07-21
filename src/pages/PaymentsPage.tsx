@@ -1,13 +1,35 @@
 import { useEffect, useState } from 'react'
 import { api } from '@/services/api'
 import { formatCurrency, formatDate } from '@/lib/utils'
-import { CreditCard, IndianRupee, CheckCircle, Clock, AlertTriangle, Wallet, ArrowDownToLine, ArrowUpFromLine } from 'lucide-react'
+import {
+  CreditCard, IndianRupee, CheckCircle2, Clock, AlertCircle,
+  Wallet, ArrowDownToLine, ArrowUpFromLine, Shield, Lock,
+  Layers, ExternalLink, Send, Receipt
+} from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+
+function fmt(d: string) {
+  return new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+const CLIENT_STATUS: Record<string, { label: string; badge: string; bar: string; icon: any }> = {
+  pending:  { label: 'Pending',  badge: 'bg-amber-50 text-amber-700 border-amber-200',       bar: 'bg-amber-400',   icon: Clock },
+  invoiced: { label: 'Invoiced', badge: 'bg-sky-50 text-sky-700 border-sky-200',             bar: 'bg-sky-500',     icon: Send },
+  paid:     { label: 'Paid',     badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', bar: 'bg-emerald-500', icon: CheckCircle2 },
+  overdue:  { label: 'Overdue',  badge: 'bg-red-50 text-red-700 border-red-200',             bar: 'bg-red-500',     icon: AlertCircle },
+}
+
+const VENDOR_STATUS: Record<string, { label: string; cls: string }> = {
+  pending:            { label: 'Pending',   cls: 'bg-gray-100 text-gray-700' },
+  delivery_confirmed: { label: 'Delivered', cls: 'bg-blue-100 text-blue-800' },
+  settled:            { label: 'Settled',   cls: 'bg-green-100 text-green-800' },
+  on_hold:            { label: 'On Hold',   cls: 'bg-amber-100 text-amber-800' },
+}
 
 type Tab = 'receivables' | 'payables'
 
 export default function PaymentsPage() {
-  const [tab, setTab] = useState<Tab>('receivables')
+  const [tab, setTab]       = useState<Tab>('receivables')
   const [escrow, setEscrow] = useState<any>(null)
   const navigate = useNavigate()
 
@@ -15,286 +37,485 @@ export default function PaymentsPage() {
     api.get('/payments/escrow').then(r => setEscrow(r.data.data)).catch(() => {})
   }, [])
 
+  const escrowKpis = escrow ? [
+    { icon: Wallet,          label: 'Escrow Balance',  value: escrow.escrowBalance,                              color: 'bg-blue-50 text-blue-600',   sub: 'Platform wallet',       onClick: () => navigate('/wallet') },
+    { icon: ArrowDownToLine, label: 'Client Pending',  value: escrow.clientPendingTotal,                         color: 'bg-amber-50 text-amber-600', sub: 'Closed cycles — payment due', openCycles: escrow.clientOpenCyclesTotal, openCount: escrow.clientOpenCyclesCount, totalExposure: escrow.clientTotalExposure },
+    { icon: ArrowUpFromLine, label: 'Vendor Pending',  value: escrow.vendorPendingTotal,                         color: 'bg-violet-50 text-violet-600', sub: 'Payables outstanding' },
+    { icon: IndianRupee,     label: 'Margin Earned',   value: escrow.marginEarned + escrow.platformFeesEarned,   color: 'bg-green-50 text-green-600', sub: 'Net platform revenue' },
+  ] : []
+
   return (
     <div className="space-y-6">
+
+      {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Payments</h1>
-        <p className="text-gray-600">Manage client receivables and vendor payables. TradeNXT Principal Model.</p>
+        <div className="flex items-center gap-2">
+          <h1 className="text-2xl font-bold text-gray-900">Payments</h1>
+          <span className="flex items-center gap-1 px-2 py-0.5 bg-emerald-50 border border-emerald-200 rounded-full text-xs font-semibold text-emerald-700">
+            <Lock className="w-3 h-3" /> Secured
+          </span>
+        </div>
+        <p className="text-sm text-gray-500 mt-0.5">Client receivables are per consolidated invoice cycle. Vendor payables are per order.</p>
       </div>
 
-      {/* Escrow Summary */}
+      {/* Trust bar */}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-500">
+        <span className="flex items-center gap-1.5"><Shield className="w-3.5 h-3.5 text-emerald-500" />Escrow-protected model</span>
+        <span className="flex items-center gap-1.5"><Lock className="w-3.5 h-3.5 text-blue-500" />Atomic wallet transactions</span>
+        <span className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-indigo-500" />Consolidated billing cycles</span>
+      </div>
+
+      {/* Escrow KPI cards */}
       {escrow && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div onClick={() => navigate('/wallet')} className="cursor-pointer hover:ring-2 hover:ring-primary-300 rounded-xl transition-all">
-            <SummaryCard icon={Wallet} label="Escrow Balance" value={escrow.escrowBalance} color="blue" />
-          </div>
-          <SummaryCard icon={ArrowDownToLine} label="Client Pending" value={escrow.clientPendingTotal} color="amber" />
-          <SummaryCard icon={ArrowUpFromLine} label="Vendor Pending" value={escrow.vendorPendingTotal} color="violet" />
-          <SummaryCard icon={IndianRupee} label="Margin Earned" value={escrow.marginEarned + escrow.platformFeesEarned} color="green" />
+          {escrowKpis.map(k => (
+            <div key={k.label} onClick={k.onClick} className={`card p-4 flex flex-col justify-between min-h-[100px] ${k.onClick ? 'cursor-pointer hover:shadow-md transition-shadow' : ''}`}>
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium text-gray-500">{k.label}</p>
+                <div className={`p-2 rounded-lg ${k.color}`}><k.icon className="w-4 h-4" /></div>
+              </div>
+              {'openCycles' in k ? (
+                <div className="mt-2 space-y-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-[10px] text-gray-500 font-medium">Closed cycles</p>
+                      <p className="text-[9px] text-gray-400 leading-tight">Due passed · Payment generated</p>
+                    </div>
+                    <span className="text-xs font-semibold text-gray-900 shrink-0">{formatCurrency(k.value)}</span>
+                  </div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-[10px] text-gray-500 font-medium">Open cycles <span className="text-gray-300">({k.openCount})</span></p>
+                      <p className="text-[9px] text-gray-400 leading-tight">No payment generated yet</p>
+                    </div>
+                    <span className="text-xs font-medium text-amber-600 shrink-0">{formatCurrency(k.openCycles)}</span>
+                  </div>
+                  <div className="border-t border-gray-100 pt-1 flex items-center justify-between">
+                    <span className="text-[10px] font-semibold text-gray-500 uppercase tracking-wide">Total exposure</span>
+                    <span className="text-sm font-bold text-gray-900">{formatCurrency(k.totalExposure)}</span>
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <p className="text-xl font-bold text-gray-900">{formatCurrency(k.value || 0)}</p>
+                  <p className="text-[11px] text-gray-400 mt-0.5">{k.sub}</p>
+                </div>
+              )}
+            </div>
+          ))}
         </div>
       )}
 
       {/* Tabs */}
       <div className="border-b border-gray-200">
         <nav className="flex gap-6">
-          <button onClick={() => setTab('receivables')} className={`pb-3 text-sm font-medium border-b-2 transition-colors ${tab === 'receivables' ? 'border-primary-600 text-primary-700' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
-            Client Receivables
-          </button>
-          <button onClick={() => setTab('payables')} className={`pb-3 text-sm font-medium border-b-2 transition-colors ${tab === 'payables' ? 'border-primary-600 text-primary-700' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
-            Vendor Payables
-          </button>
+          {(['receivables', 'payables'] as Tab[]).map(t => (
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              className={`pb-3 text-sm font-medium border-b-2 transition-colors ${tab === t ? 'border-primary-600 text-primary-700' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+            >
+              {t === 'receivables' ? 'Client Receivables' : 'Vendor Payables'}
+            </button>
+          ))}
         </nav>
       </div>
 
-      {tab === 'receivables' && <ClientReceivablesTab />}
-      {tab === 'payables' && <VendorPayablesTab />}
-    </div>
-  )
-}
-
-function SummaryCard({ icon: Icon, label, value, color }: { icon: any; label: string; value: number; color: string }) {
-  const colors: Record<string, string> = { blue: 'bg-blue-50 text-blue-600', amber: 'bg-amber-50 text-amber-600', violet: 'bg-violet-50 text-violet-600', green: 'bg-green-50 text-green-600' }
-  return (
-    <div className="card p-4 flex items-center gap-3">
-      <div className={`p-2.5 rounded-lg ${colors[color]}`}><Icon className="w-5 h-5" /></div>
-      <div>
-        <p className="text-xs text-gray-500">{label}</p>
-        <p className="text-lg font-bold text-gray-900">{formatCurrency(value || 0)}</p>
-      </div>
+      {tab === 'receivables' && <ClientReceivablesTab navigate={navigate} />}
+      {tab === 'payables'    && <VendorPayablesTab />}
     </div>
   )
 }
 
 // ─── Client Receivables ───────────────────────────────────────────────────────
 
-function ClientReceivablesTab() {
-  const [payments, setPayments] = useState<any[]>([])
-  const [loading, setLoading] = useState(true)
-  const [filter, setFilter] = useState('')
+function ClientReceivablesTab({ navigate }: { navigate: any }) {
+  const [payments, setPayments]         = useState<any[]>([])
+  const [loading, setLoading]           = useState(true)
+  const [filterStatus, setFilterStatus] = useState('')
+  const [page, setPage]   = useState(1)
+  const [total, setTotal] = useState(0)
+  const [pages, setPages] = useState(0)
+  const LIMIT = 10
 
-  const fetch = async () => {
+  const fetchData = async () => {
     setLoading(true)
     try {
-      const params: any = { limit: 50 }
-      if (filter) params.status = filter
-      const res = await api.get('/payments/client', { params })
-      setPayments(res.data.data || [])
+      const params: any = { limit: LIMIT, page }
+      if (filterStatus) params.status = filterStatus
+      const r = await api.get('/payments/client', { params })
+      setPayments(r.data.data || [])
+      setTotal(r.data.pagination?.total || 0)
+      setPages(r.data.pagination?.pages || 0)
     } catch {}
     setLoading(false)
   }
 
-  useEffect(() => { fetch() }, [filter])
+  useEffect(() => { setPage(1) }, [filterStatus])
+  useEffect(() => { fetchData() }, [filterStatus, page])
 
   const handleMarkPaid = async (id: string) => {
-    if (!confirm('Mark this payment as received from client?')) return
-    try {
-      await api.post(`/payments/client/${id}/pay`)
-      fetch()
-    } catch (e: any) { alert(e.response?.data?.error || 'Failed') }
+    if (!confirm('Mark this consolidated invoice payment as received from client?')) return
+    try { await api.post(`/payments/client/${id}/pay`); fetchData() }
+    catch (e: any) { alert(e.response?.data?.error || 'Failed') }
   }
 
-  if (loading) return <Loader />
-
   return (
-    <div className="space-y-4">
-      <div className="flex gap-4 items-center">
-        <select value={filter} onChange={e => setFilter(e.target.value)} className="px-3 py-2 border rounded-lg text-sm">
-          <option value="">All Status</option>
-          <option value="pending">Pending</option>
-          <option value="invoiced">Invoiced</option>
-          <option value="paid">Paid</option>
-          <option value="overdue">Overdue</option>
-        </select>
+    <div className="card overflow-hidden">
+
+      {/* Toolbar */}
+      <div className="px-5 py-3 border-b border-gray-100 flex items-center gap-3 bg-gray-50">
+        <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Status</span>
+        {[['', 'All'], ['invoiced', 'Invoiced'], ['pending', 'Pending'], ['overdue', 'Overdue'], ['paid', 'Paid']].map(([val, label]) => (
+          <button
+            key={val}
+            onClick={() => setFilterStatus(val)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              filterStatus === val ? 'bg-primary-600 text-white shadow-sm' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-100'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
-      {payments.length === 0 ? (
-        <EmptyState text="No client payments found" />
+      {loading ? (
+        <div className="flex justify-center py-16"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" /></div>
+      ) : payments.length === 0 ? (
+        <div className="flex flex-col items-center py-16 text-center px-6">
+          <CreditCard className="w-12 h-12 text-gray-300 mb-3" />
+          <p className="text-gray-500">No client payment records found</p>
+        </div>
       ) : (
-        <div className="card overflow-hidden">
-          <table className="min-w-full text-sm">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-100">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-4 py-3 text-left font-medium text-gray-500">Payment ID</th>
-                <th className="px-4 py-3 text-left font-medium text-gray-500">Client</th>
-                <th className="px-4 py-3 text-left font-medium text-gray-500">Order</th>
-                <th className="px-4 py-3 text-left font-medium text-gray-500">Placed By</th>
-                <th className="px-4 py-3 text-right font-medium text-gray-500">Vendor Price</th>
-                <th className="px-4 py-3 text-right font-medium text-gray-500">Margin</th>
-                <th className="px-4 py-3 text-right font-medium text-gray-500">TradeNXT Price</th>
-                <th className="px-4 py-3 text-right font-medium text-gray-500">Total Due</th>
-                <th className="px-4 py-3 text-center font-medium text-gray-500">Status</th>
-                <th className="px-4 py-3 text-right font-medium text-gray-500">Actions</th>
+                {[
+                  ['Payment #',           'pl-5 pr-3 text-left'],
+                  ['Client / Branch',     'px-3 text-left'],
+                  ['Consolidated Invoice','px-3 text-left'],
+                  ['Terms / Orders',      'px-3 text-left'],
+                  ['Breakdown',          'px-3 text-right'],
+                  ['Total Due',          'px-3 text-right'],
+                  ['Due Date',           'px-3 text-left'],
+                  ['Status',             'px-3 text-left'],
+                  ['',                   'px-3 text-right'],
+                ].map(([h, cls]) => (
+                  <th key={h} className={`${cls} py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap`}>{h}</th>
+                ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-200">
-              {payments.map(p => (
-                <tr key={p._id} className="hover:bg-gray-50">
-                  <td className="px-4 py-3 font-semibold text-primary-600">{p.paymentNumber || '—'}</td>
-                  <td className="px-4 py-3 font-medium text-gray-900">{p.customerId?.companyName || '—'}</td>
-                  <td className="px-4 py-3 text-gray-700">{p.orderId?.orderNumber || '—'}</td>
-                  <td className="px-4 py-3">
-                    {p.orderId?.placedBy ? (
-                      <div>
-                        <p className="text-sm text-gray-900">{p.orderId.placedBy.firstName} {p.orderId.placedBy.lastName}</p>
-                        <p className="text-[10px] text-gray-400 uppercase">{p.orderId.placedBy.userType?.replace('_', ' ')}</p>
+            <tbody className="divide-y divide-gray-100 bg-white">
+              {payments.map(p => {
+                const inv        = p.consolidatedInvoiceId
+                const cfg        = CLIENT_STATUS[p.status] ?? CLIENT_STATUS['pending']
+                const StatusIcon = cfg.icon
+                const isOverdue  = p.status === 'overdue'
+                const isPaid     = p.status === 'paid'
+                const orderCount = p.orderIds?.length || inv?.orderIds?.length || 0
+                const daysDiff   = p.dueDate ? Math.floor((Date.now() - new Date(p.dueDate).getTime()) / 86400000) : 0
+
+                return (
+                  <tr key={p._id} className="hover:bg-gray-50 transition-colors">
+
+                    {/* Payment # */}
+                    <td className="pl-5 pr-3 py-3 whitespace-nowrap">
+                      <div className="flex items-center gap-2">
+                        <div className={`w-[3px] h-8 rounded-full flex-shrink-0 ${cfg.bar}`} />
+                        <div>
+                          <p className="text-xs font-bold text-gray-900">{p.paymentNumber || '—'}</p>
+                          <p className="text-[10px] text-gray-400 uppercase tracking-wide">Client Pmt</p>
+                        </div>
                       </div>
-                    ) : <span className="text-xs text-gray-400">—</span>}
-                  </td>
-                  <td className="px-4 py-3 text-right text-gray-600">{formatCurrency(p.vendorPrice)}</td>
-                  <td className="px-4 py-3 text-right text-green-600 font-medium">{formatCurrency(p.marginApplied)}</td>
-                  <td className="px-4 py-3 text-right font-medium">{formatCurrency(p.tradeNxtPrice)}</td>
-                  <td className="px-4 py-3 text-right font-bold text-gray-900">{formatCurrency(p.totalDue)}</td>
-                  <td className="px-4 py-3 text-center"><StatusBadge status={p.status} /></td>
-                  <td className="px-4 py-3 text-right">
-                    {p.status !== 'paid' && (
-                      <button onClick={() => handleMarkPaid(p._id)} className="px-3 py-1 text-xs font-medium bg-green-600 text-white rounded hover:bg-green-700">
-                        Mark Paid
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
+                    </td>
+
+                    {/* Client / Branch */}
+                    <td className="px-3 py-3">
+                      <p className="text-xs font-semibold text-gray-900 whitespace-nowrap">{p.customerId?.companyName || '—'}</p>
+                      <p className="text-[10px] text-gray-400 whitespace-nowrap">{p.branchId?.companyName || p.branchId?.branchName || 'HQ'}</p>
+                    </td>
+
+                    {/* Consolidated Invoice */}
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      {inv?._id ? (
+                        <button
+                          onClick={() => navigate(`/invoices/${inv._id}`)}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-colors"
+                        >
+                          <Layers className="w-3 h-3" />{inv.invoiceNumber}<ExternalLink className="w-2.5 h-2.5" />
+                        </button>
+                      ) : <span className="text-[10px] text-gray-300">—</span>}
+                      {inv?.invoiceDate && <p className="text-[10px] text-gray-400 mt-0.5">{fmt(inv.invoiceDate)}</p>}
+                    </td>
+
+                    {/* Terms / Orders — stacked */}
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      {inv?.paymentTerms
+                        ? <span className="inline-flex text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200">{inv.paymentTerms}</span>
+                        : <span className="text-[10px] text-gray-300">—</span>}
+                      <p className="text-[10px] text-gray-500 mt-0.5">{orderCount} order{orderCount !== 1 ? 's' : ''}</p>
+                    </td>
+
+                    {/* Breakdown — all 4 figures stacked */}
+                    <td className="px-3 py-3 whitespace-nowrap text-right">
+                      <p className="text-[10px] text-gray-400">Vendor <span className="text-gray-600 font-medium">{formatCurrency(p.vendorPrice)}</span></p>
+                      <p className="text-[10px] text-gray-400">Margin <span className="text-emerald-600 font-semibold">{formatCurrency(p.marginApplied)}{p.vendorPrice > 0 ? ` (${Math.round(p.marginApplied / (p.vendorPrice + p.marginApplied) * 100)}%)` : ''}</span></p>
+                      <p className="text-[10px] text-gray-400">Taxable <span className="text-gray-700 font-medium">{formatCurrency(p.tradeNxtPrice)}</span></p>
+                      <p className="text-[10px] text-gray-400">GST <span className="text-gray-600">{formatCurrency(p.gstAmount)}</span></p>
+                    </td>
+
+                    {/* Total Due */}
+                    <td className="px-3 py-3 whitespace-nowrap text-right">
+                      <p className="text-sm font-bold text-gray-900">{formatCurrency(p.totalDue)}</p>
+                      <p className="text-[10px] text-gray-400">incl. GST</p>
+                    </td>
+
+                    {/* Due Date */}
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      {p.dueDate ? (
+                        <>
+                          <p className={`text-xs ${isOverdue ? 'text-red-600 font-semibold' : 'text-gray-900'}`}>{fmt(p.dueDate)}</p>
+                          {isOverdue && daysDiff > 0
+                            ? <span className="inline-block mt-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-red-100 text-red-600">{daysDiff}d overdue</span>
+                            : !isPaid && daysDiff < 0
+                              ? <span className={`inline-block mt-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${Math.abs(daysDiff) <= 7 ? 'bg-amber-100 text-amber-600' : 'bg-green-50 text-green-600'}`}>in {Math.abs(daysDiff)}d</span>
+                              : isPaid && p.paidAt
+                                ? <p className="text-[10px] text-emerald-600 mt-0.5">Paid {fmt(p.paidAt)}</p>
+                                : null}
+                        </>
+                      ) : <span className="text-[10px] text-gray-300">—</span>}
+                    </td>
+
+                    {/* Status */}
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${cfg.badge}`}>
+                        <StatusIcon className="w-2.5 h-2.5" />{cfg.label}
+                      </span>
+                      {isPaid && p.paymentReference && (
+                        <p className="text-[10px] text-gray-400 mt-0.5 font-mono truncate max-w-[90px]">{p.paymentReference}</p>
+                      )}
+                    </td>
+
+                    {/* Action */}
+                    <td className="px-3 py-3 whitespace-nowrap text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          onClick={() => navigate(`/payments/${p._id}`)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors whitespace-nowrap"
+                        >
+                          <Receipt className="w-3 h-3" /> Receipt
+                        </button>
+                        {!isPaid && (
+                          <button
+                            onClick={() => handleMarkPaid(p._id)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors whitespace-nowrap"
+                          >
+                            <CheckCircle2 className="w-3 h-3" /> Mark Paid
+                          </button>
+                        )}
+                      </div>
+                    </td>
+
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {!loading && payments.length > 0 && (
+        <div className="px-6 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-between">
+          <p className="text-xs text-gray-400">
+            Showing <span className="font-semibold text-gray-600">{((page - 1) * LIMIT) + 1}–{Math.min(page * LIMIT, total)}</span> of <span className="font-semibold text-gray-600">{total}</span> payment{total !== 1 ? 's' : ''}
+          </p>
+          <div className="flex items-center gap-3">
+            <p className="text-xs text-gray-500">
+              Total outstanding: <span className="font-bold text-gray-900">{formatCurrency(payments.filter(p => p.status !== 'paid').reduce((s: number, p: any) => s + p.totalDue, 0))}</span>
+              <span className="mx-2 text-gray-300">·</span>
+              Total margin: <span className="font-bold text-emerald-600">{formatCurrency(payments.reduce((s: number, p: any) => s + (p.marginApplied || 0), 0))}</span>
+            </p>
+            {pages > 1 && (
+              <div className="flex gap-1">
+                <button onClick={() => setPage(page - 1)} disabled={page === 1} className="px-3 py-1.5 text-xs font-medium border border-gray-200 rounded-lg bg-white hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">Previous</button>
+                {Array.from({ length: pages }, (_, i) => i + 1).filter(p => p === 1 || p === pages || Math.abs(p - page) <= 1).reduce((acc: (number|string)[], p, i, arr) => {
+                  if (i > 0 && (p as number) - (arr[i-1] as number) > 1) acc.push('…');
+                  acc.push(p); return acc;
+                }, []).map((p, i) => p === '…'
+                  ? <span key={`e${i}`} className="px-2 py-1.5 text-xs text-gray-400">…</span>
+                  : <button key={p} onClick={() => setPage(p as number)} className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${page === p ? 'bg-primary-600 text-white' : 'border border-gray-200 bg-white hover:bg-gray-50 text-gray-600'}`}>{p}</button>
+                )}
+                <button onClick={() => setPage(page + 1)} disabled={page === pages} className="px-3 py-1.5 text-xs font-medium border border-gray-200 rounded-lg bg-white hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">Next</button>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>
   )
 }
 
-// ─── Vendor Payables ──────────────────────────────────────────────────────────
+// ─── Vendor Payables (logic unchanged) ───────────────────────────────────────
 
 function VendorPayablesTab() {
-  const [payments, setPayments] = useState<any[]>([])
-  const [loading, setLoading] = useState(true)
-  const [filter, setFilter] = useState('')
+  const [payments, setPayments]         = useState<any[]>([])
+  const [loading, setLoading]           = useState(true)
+  const [filterStatus, setFilterStatus] = useState('')
+  const [page, setPage]   = useState(1)
+  const [total, setTotal] = useState(0)
+  const [pages, setPages] = useState(0)
+  const LIMIT = 10
 
-  const fetch = async () => {
+  const fetchData = async () => {
     setLoading(true)
     try {
-      const params: any = { limit: 50 }
-      if (filter) params.status = filter
-      const res = await api.get('/payments/vendor', { params })
-      setPayments(res.data.data || [])
+      const params: any = { limit: LIMIT, page }
+      if (filterStatus) params.status = filterStatus
+      const r = await api.get('/payments/vendor', { params })
+      setPayments(r.data.data || [])
+      setTotal(r.data.pagination?.total || 0)
+      setPages(r.data.pagination?.pages || 0)
     } catch {}
     setLoading(false)
   }
 
-  useEffect(() => { fetch() }, [filter])
+  useEffect(() => { setPage(1) }, [filterStatus])
+  useEffect(() => { fetchData() }, [filterStatus, page])
 
   const handleSettle = async (id: string) => {
     if (!confirm('Mark this vendor payment as settled?')) return
-    try {
-      await api.post(`/payments/vendor/${id}/settle`)
-      fetch()
-    } catch (e: any) { alert(e.response?.data?.error || 'Failed') }
+    try { await api.post(`/payments/vendor/${id}/settle`); fetchData() }
+    catch (e: any) { alert(e.response?.data?.error || 'Failed') }
   }
 
   const handleConfirmDelivery = async (id: string) => {
-    if (!confirm('Confirm delivery for this order? This will trigger settlement countdown.')) return
-    try {
-      await api.post(`/payments/vendor/${id}/confirm-delivery`)
-      fetch()
-    } catch (e: any) { alert(e.response?.data?.error || 'Failed') }
+    if (!confirm('Confirm delivery? This will trigger the settlement countdown.')) return
+    try { await api.post(`/payments/vendor/${id}/confirm-delivery`); fetchData() }
+    catch (e: any) { alert(e.response?.data?.error || 'Failed') }
   }
 
-  if (loading) return <Loader />
-
   return (
-    <div className="space-y-4">
-      <div className="flex gap-4 items-center">
-        <select value={filter} onChange={e => setFilter(e.target.value)} className="px-3 py-2 border rounded-lg text-sm">
-          <option value="">All Status</option>
-          <option value="pending">Pending</option>
-          <option value="delivery_confirmed">Delivery Confirmed</option>
-          <option value="settled">Settled</option>
-          <option value="on_hold">On Hold</option>
-        </select>
+    <div className="card overflow-hidden">
+
+      {/* Toolbar */}
+      <div className="px-5 py-3 border-b border-gray-100 flex items-center gap-3 bg-gray-50">
+        <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Status</span>
+        {[['', 'All'], ['pending', 'Pending'], ['delivery_confirmed', 'Delivered'], ['settled', 'Settled']].map(([val, label]) => (
+          <button
+            key={val}
+            onClick={() => setFilterStatus(val)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              filterStatus === val ? 'bg-primary-600 text-white shadow-sm' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-100'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
-      {payments.length === 0 ? (
-        <EmptyState text="No vendor payments found" />
+      {loading ? (
+        <div className="flex justify-center py-16"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" /></div>
+      ) : payments.length === 0 ? (
+        <div className="flex flex-col items-center py-16 text-center px-6">
+          <CreditCard className="w-12 h-12 text-gray-300 mb-3" />
+          <p className="text-gray-500">No vendor payment records found</p>
+        </div>
       ) : (
-        <div className="card overflow-hidden">
-          <table className="min-w-full text-sm">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-100">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-4 py-3 text-left font-medium text-gray-500">Settlement ID</th>
-                <th className="px-4 py-3 text-left font-medium text-gray-500">Vendor</th>
-                <th className="px-4 py-3 text-left font-medium text-gray-500">Order</th>
-                <th className="px-4 py-3 text-right font-medium text-gray-500">Vendor Price</th>
-                <th className="px-4 py-3 text-right font-medium text-gray-500">Platform Fee</th>
-                <th className="px-4 py-3 text-right font-medium text-gray-500">Net Payable</th>
-                <th className="px-4 py-3 text-center font-medium text-gray-500">Status</th>
-                <th className="px-4 py-3 text-left font-medium text-gray-500">Settlement</th>
-                <th className="px-4 py-3 text-right font-medium text-gray-500">Actions</th>
+                {[
+                  ['Settlement ID', 'pl-5 pr-3 text-left'],
+                  ['Vendor',        'px-3 text-left'],
+                  ['Order',         'px-3 text-left'],
+                  ['Vendor Price',  'px-3 text-right'],
+                  ['Platform Fee',  'px-3 text-right'],
+                  ['Net Payable',   'px-3 text-right'],
+                  ['Status',        'px-3 text-left'],
+                  ['Settlement Date','px-3 text-left'],
+                  ['',              'px-3 text-right'],
+                ].map(([h, cls]) => (
+                  <th key={h} className={`${cls} py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap`}>{h}</th>
+                ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-200">
-              {payments.map(p => (
-                <tr key={p._id} className="hover:bg-gray-50">
-                  <td className="px-4 py-3 font-semibold text-primary-600">{p.settlementNumber || '—'}</td>
-                  <td className="px-4 py-3 font-medium text-gray-900">{p.vendorId?.companyName || '—'}</td>
-                  <td className="px-4 py-3 text-gray-700">{p.orderId?.orderNumber || '—'}</td>
-                  <td className="px-4 py-3 text-right text-gray-800">{formatCurrency(p.vendorPrice)}</td>
-                  <td className="px-4 py-3 text-right text-amber-600">{formatCurrency(p.platformFeeAmount)} ({p.platformFeePercent}%)</td>
-                  <td className="px-4 py-3 text-right font-bold text-gray-900">{formatCurrency(p.netPayable)}</td>
-                  <td className="px-4 py-3 text-center"><VendorStatusBadge status={p.status} /></td>
-                  <td className="px-4 py-3 text-gray-600 text-xs">{p.settlementDate ? formatDate(p.settlementDate) : '—'}</td>
-                  <td className="px-4 py-3 text-right space-x-2">
-                    {p.status === 'pending' && (
-                      <button onClick={() => handleConfirmDelivery(p._id)} className="px-3 py-1 text-xs font-medium bg-blue-600 text-white rounded hover:bg-blue-700">
-                        Confirm Delivery
-                      </button>
-                    )}
-                    {p.status === 'delivery_confirmed' && (
-                      <button onClick={() => handleSettle(p._id)} className="px-3 py-1 text-xs font-medium bg-green-600 text-white rounded hover:bg-green-700">
-                        Settle
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
+            <tbody className="divide-y divide-gray-100 bg-white">
+              {payments.map(p => {
+                const vs = VENDOR_STATUS[p.status] ?? VENDOR_STATUS['pending']
+                return (
+                  <tr key={p._id} className="hover:bg-gray-50 transition-colors">
+                    <td className="pl-5 pr-3 py-3 whitespace-nowrap">
+                      <p className="text-xs font-bold text-primary-600">{p.settlementNumber || '—'}</p>
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      <p className="text-xs font-semibold text-gray-900">{p.vendorId?.companyName || '—'}</p>
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      <p className="text-xs text-gray-600">{p.orderId?.orderNumber || '—'}</p>
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap text-right">
+                      <p className="text-xs text-gray-700">{formatCurrency(p.vendorPrice)}</p>
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap text-right">
+                      <p className="text-xs text-amber-600">{formatCurrency(p.platformFeeAmount)}</p>
+                      <p className="text-[10px] text-gray-400">{p.platformFeePercent}%</p>
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap text-right">
+                      <p className="text-xs font-bold text-gray-900">{formatCurrency(p.netPayable)}</p>
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${vs.cls}`}>{vs.label}</span>
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      <p className="text-xs text-gray-600">{p.settlementDate ? fmt(p.settlementDate) : '—'}</p>
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap text-right space-x-2">
+                      {p.status === 'pending' && (
+                        <button onClick={() => handleConfirmDelivery(p._id)} className="px-2.5 py-1.5 text-[11px] font-semibold bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+                          Confirm Delivery
+                        </button>
+                      )}
+                      {p.status === 'delivery_confirmed' && (
+                        <button onClick={() => handleSettle(p._id)} className="px-2.5 py-1.5 text-[11px] font-semibold bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors">
+                          Settle
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
       )}
-    </div>
-  )
-}
 
-// ─── Shared Components ────────────────────────────────────────────────────────
-
-function StatusBadge({ status }: { status: string }) {
-  const styles: Record<string, string> = {
-    pending: 'bg-gray-100 text-gray-700',
-    invoiced: 'bg-blue-100 text-blue-800',
-    paid: 'bg-green-100 text-green-800',
-    overdue: 'bg-red-100 text-red-800',
-  }
-  return <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${styles[status] || 'bg-gray-100 text-gray-600'}`}>{status.toUpperCase()}</span>
-}
-
-function VendorStatusBadge({ status }: { status: string }) {
-  const styles: Record<string, string> = {
-    pending: 'bg-gray-100 text-gray-700',
-    delivery_confirmed: 'bg-blue-100 text-blue-800',
-    settled: 'bg-green-100 text-green-800',
-    on_hold: 'bg-amber-100 text-amber-800',
-  }
-  const labels: Record<string, string> = { pending: 'PENDING', delivery_confirmed: 'DELIVERED', settled: 'SETTLED', on_hold: 'ON HOLD' }
-  return <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${styles[status] || 'bg-gray-100 text-gray-600'}`}>{labels[status] || status.toUpperCase()}</span>
-}
-
-function Loader() {
-  return <div className="flex justify-center py-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" /></div>
-}
-
-function EmptyState({ text }: { text: string }) {
-  return (
-    <div className="card p-12 text-center">
-      <CreditCard className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-      <p className="text-gray-500">{text}</p>
+      {!loading && payments.length > 0 && (
+        <div className="px-6 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-between">
+          <p className="text-xs text-gray-400">
+            Showing <span className="font-semibold text-gray-600">{((page - 1) * LIMIT) + 1}–{Math.min(page * LIMIT, total)}</span> of <span className="font-semibold text-gray-600">{total}</span> settlement{total !== 1 ? 's' : ''}
+          </p>
+          <div className="flex items-center gap-3">
+            <p className="text-xs text-gray-500">
+              Total payable: <span className="font-bold text-gray-900">{formatCurrency(payments.filter(p => p.status !== 'settled').reduce((s: number, p: any) => s + p.netPayable, 0))}</span>
+            </p>
+            {pages > 1 && (
+              <div className="flex gap-1">
+                <button onClick={() => setPage(page - 1)} disabled={page === 1} className="px-3 py-1.5 text-xs font-medium border border-gray-200 rounded-lg bg-white hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">Previous</button>
+                {Array.from({ length: pages }, (_, i) => i + 1).filter(p => p === 1 || p === pages || Math.abs(p - page) <= 1).reduce((acc: (number|string)[], p, i, arr) => {
+                  if (i > 0 && (p as number) - (arr[i-1] as number) > 1) acc.push('…');
+                  acc.push(p); return acc;
+                }, []).map((p, i) => p === '…'
+                  ? <span key={`e${i}`} className="px-2 py-1.5 text-xs text-gray-400">…</span>
+                  : <button key={p} onClick={() => setPage(p as number)} className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${page === p ? 'bg-primary-600 text-white' : 'border border-gray-200 bg-white hover:bg-gray-50 text-gray-600'}`}>{p}</button>
+                )}
+                <button onClick={() => setPage(page + 1)} disabled={page === pages} className="px-3 py-1.5 text-xs font-medium border border-gray-200 rounded-lg bg-white hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">Next</button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
