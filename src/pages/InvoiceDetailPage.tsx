@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Download, CheckCircle, FileText } from 'lucide-react';
+import { ArrowLeft, Download, FileText } from 'lucide-react';
 import { invoiceService } from '@/services/invoiceService';
 import InvoicePrintTemplate from '@/components/Invoice/InvoicePrintTemplate';
 import companyConfig from '@/constants/companyConfig';
@@ -10,7 +10,6 @@ export default function InvoiceDetailPage() {
   const navigate = useNavigate();
   const [invoice, setInvoice] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [showPaymentDialog, setShowPaymentDialog] = useState(false);
 
   useEffect(() => { if (id) fetchInvoice(); }, [id]);
 
@@ -22,16 +21,6 @@ export default function InvoiceDetailPage() {
       console.error('Failed to fetch invoice:', error);
     } finally {
       setLoading(false);
-    }
-  };
-
-  const confirmPayment = async () => {
-    try {
-      await invoiceService.updateInvoiceStatus(id!, 'paid');
-      setShowPaymentDialog(false);
-      fetchInvoice();
-    } catch {
-      alert('Failed to update invoice');
     }
   };
 
@@ -108,14 +97,6 @@ export default function InvoiceDetailPage() {
           <span className={`px-3 py-1 text-sm font-semibold rounded-full ${getStatusColor(invoice.status)}`}>
             {invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)}
           </span>
-          {invoice.status !== 'paid' && (
-            <button onClick={() => setShowPaymentDialog(true)} className="btn-primary flex items-center gap-2">
-              <CheckCircle className="h-4 w-4" /> Mark as Paid
-            </button>
-          )}
-          {!invoice.orderId && (
-            <></>
-          )}
           {invoice.orderId && (
             <button
               onClick={() => navigate(`/orders/${invoice.orderId._id || invoice.orderId}`)}
@@ -135,19 +116,6 @@ export default function InvoiceDetailPage() {
         <InvoicePrintTemplate invoice={printInvoice} company={companyConfig} />
       </div>
 
-      {/* Payment dialog */}
-      {showPaymentDialog && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-96">
-            <h3 className="text-lg font-semibold mb-4">Mark as Paid</h3>
-            <p className="text-gray-600 mb-6">Are you sure you want to mark this invoice as paid?</p>
-            <div className="flex gap-3 justify-end">
-              <button onClick={() => setShowPaymentDialog(false)} className="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50">No</button>
-              <button onClick={confirmPayment} className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">Yes</button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

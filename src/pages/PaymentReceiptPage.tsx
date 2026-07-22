@@ -6,6 +6,7 @@ import {
   ArrowLeft, Printer, CheckCircle2, Clock, AlertCircle, Send,
   Layers, Building2, MapPin, Hash, CreditCard, Shield
 } from 'lucide-react'
+import companyConfig from '@/constants/companyConfig'
 
 function fmt(d: string) {
   return new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -19,13 +20,13 @@ const STATUS_CONFIG: Record<string, { label: string; badge: string; bg: string; 
 }
 
 const COMPANY = {
-  name: 'ProcurAI Technologies Pvt. Ltd.',
-  address: 'Easy Works, #349-354, 3rd Floor, JMD Megapolis,',
-  address2: 'Sohna Road, Sector 48, Gurgaon, Haryana 122018',
-  gstin: '06AAQCP0348B1ZM',
-  phone: '8884020208',
-  email: 'hello@procurai.tech',
-  bank: 'ICICI Bank · A/C 589405000247 · IFSC ICIC0005894',
+  name: companyConfig.name,
+  address: companyConfig.address,
+  address2: companyConfig.address2,
+  gstin: companyConfig.gstin,
+  phone: companyConfig.phone,
+  email: companyConfig.email,
+  bank: `${companyConfig.bankDetails.bankName} · A/C ${companyConfig.bankDetails.accountNumber} · IFSC ${companyConfig.bankDetails.ifsc}`,
 }
 
 export default function PaymentReceiptPage() {

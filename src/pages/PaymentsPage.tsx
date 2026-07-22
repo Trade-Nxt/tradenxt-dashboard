@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { api } from '@/services/api'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import {
@@ -138,7 +138,7 @@ function ClientReceivablesTab({ navigate }: { navigate: any }) {
   const [pages, setPages] = useState(0)
   const LIMIT = 10
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true)
     try {
       const params: any = { limit: LIMIT, page }
@@ -149,10 +149,10 @@ function ClientReceivablesTab({ navigate }: { navigate: any }) {
       setPages(r.data.pagination?.pages || 0)
     } catch {}
     setLoading(false)
-  }
+  }, [filterStatus, page])
 
   useEffect(() => { setPage(1) }, [filterStatus])
-  useEffect(() => { fetchData() }, [filterStatus, page])
+  useEffect(() => { fetchData() }, [fetchData])
 
   const handleMarkPaid = async (id: string) => {
     if (!confirm('Mark this consolidated invoice payment as received from client?')) return
@@ -367,7 +367,7 @@ function VendorPayablesTab() {
   const [pages, setPages] = useState(0)
   const LIMIT = 10
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true)
     try {
       const params: any = { limit: LIMIT, page }
@@ -378,10 +378,10 @@ function VendorPayablesTab() {
       setPages(r.data.pagination?.pages || 0)
     } catch {}
     setLoading(false)
-  }
+  }, [filterStatus, page])
 
   useEffect(() => { setPage(1) }, [filterStatus])
-  useEffect(() => { fetchData() }, [filterStatus, page])
+  useEffect(() => { fetchData() }, [fetchData])
 
   const handleSettle = async (id: string) => {
     if (!confirm('Mark this vendor payment as settled?')) return
