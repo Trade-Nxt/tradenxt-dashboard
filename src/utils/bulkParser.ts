@@ -17,15 +17,20 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 function buildLocation(row: Record<string, any>, companyName: string, isHQ: boolean): BulkLocationEntry {
   const rawName = String(row.location_name || '').trim()
   const defaultName = companyName ? `${companyName} ${isHQ ? 'Headquarters' : 'Branch'}` : ''
+  const rawType = String(row.location_type || '').trim().toLowerCase()
+  const locType: 'plant' | 'warehouse' | 'office' =
+    rawType === 'plant' ? 'plant' : rawType === 'warehouse' ? 'warehouse' : 'office'
+  const budget = parseFloat(String(row.loc_monthly_budget || '').trim())
   return {
     name: rawName || defaultName,
-    type: 'office',
+    type: locType,
     address: {
       street: String(row.loc_street || '').trim(),
       city: String(row.loc_city || '').trim(),
       state: String(row.loc_state || '').trim(),
       pincode: String(row.loc_pincode || '').trim()
     },
+    ...(budget > 0 ? { monthlyBudget: budget } : {}),
     isActive: true
   }
 }
@@ -38,6 +43,7 @@ function buildUser(row: Record<string, any>): BulkUserEntry {
     firstName: String(row.user_first_name || '').trim(),
     lastName: String(row.user_last_name || '').trim(),
     email: String(row.user_email || '').trim(),
+    phone: String(row.user_phone || '').trim(),
     password: String(row.user_password || '').trim(),
     role
   }
@@ -101,6 +107,7 @@ function validateCustomer(c: BulkCustomerPayload, rowIndex: number): string[] {
       if (!u.firstName) errors.push(`user[${i}] user_first_name is required`)
       if (!u.lastName) errors.push(`user[${i}] user_last_name is required`)
       if (!EMAIL_REGEX.test(u.email)) errors.push(`user[${i}] user_email is invalid`)
+      if (u.phone && u.phone.replace(/\D/g, '').length < 10) errors.push(`user[${i}] user_phone must be 10 digits`)
       // password is optional — blank means server will auto-generate
       if (u.password && u.password.length < 8) errors.push(`user[${i}] password must be at least 8 characters`)
       if (!['central_admin', 'branch_admin'].includes(u.role))
@@ -169,6 +176,7 @@ export function parseSheetRows(rows: Record<string, any>[]): ParsedBulkData {
         companyName,
         customerType,
         parentCompanyName: customerType === 'branch' ? String(row.parent_company_name || '').trim() : undefined,
+        branchName: customerType === 'branch' ? String(row.branch_name || '').trim() || undefined : undefined,
         panNumber: String(row.pan_number || '').trim(),
         gstNumber: gstNumbers[0]?.number || '',
         gstNumbers,

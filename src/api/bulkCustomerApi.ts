@@ -2,8 +2,9 @@ export type GSTEntry = { number: string; state: string }
 
 export type BulkLocationEntry = {
   name: string
-  type: 'office'
+  type: 'plant' | 'warehouse' | 'office'
   address: { street: string; city: string; state: string; pincode: string }
+  monthlyBudget?: number
   isActive: true
 }
 
@@ -11,6 +12,7 @@ export type BulkUserEntry = {
   firstName: string
   lastName: string
   email: string
+  phone: string
   password: string
   role: 'central_admin' | 'branch_admin'
 }
@@ -19,6 +21,7 @@ export type BulkCustomerPayload = {
   companyName: string
   customerType: 'main_admin' | 'branch'
   parentCompanyName?: string          // resolved to parentCustomerId server-side
+  branchName?: string
   panNumber: string
   gstNumber?: string                  // primary GST (first entry)
   gstNumbers: GSTEntry[]
