@@ -7,6 +7,7 @@ import {
   Layers, Building2, MapPin, Hash, CreditCard, Shield
 } from 'lucide-react'
 import companyConfig from '@/constants/companyConfig'
+import ProofOfPaymentModal from '@/components/modals/ProofOfPaymentModal'
 
 function fmt(d: string) {
   return new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -34,7 +35,7 @@ export default function PaymentReceiptPage() {
   const navigate = useNavigate()
   const [payment, setPayment] = useState<any>(null)
   const [loading, setLoading] = useState(true)
-  const [marking, setMarking] = useState(false)
+  const [showProof, setShowProof] = useState(false)
 
   useEffect(() => {
     api.get(`/payments/client/${id}`)
@@ -43,17 +44,10 @@ export default function PaymentReceiptPage() {
       .finally(() => setLoading(false))
   }, [id])
 
-  const handleMarkPaid = async () => {
-    if (!confirm('Mark this payment as received from client?')) return
-    setMarking(true)
-    try {
-      await api.post(`/payments/client/${id}/pay`)
-      const r = await api.get(`/payments/client/${id}`)
-      setPayment(r.data.data)
-    } catch (e: any) {
-      alert(e.response?.data?.error || 'Failed')
-    }
-    setMarking(false)
+  const refetchPayment = () => {
+    api.get(`/payments/client/${id}`)
+      .then(r => setPayment(r.data.data))
+      .catch(() => {})
   }
 
   const handlePrint = () => {
@@ -282,11 +276,10 @@ export default function PaymentReceiptPage() {
           </span>
           {!isPaid && (
             <button
-              onClick={handleMarkPaid}
-              disabled={marking}
-              className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white text-sm font-semibold rounded-xl hover:bg-green-700 disabled:opacity-50 transition-colors shadow-sm"
+              onClick={() => setShowProof(true)}
+              className="flex items-center gap-2 px-4 py-2 bg-green-600 text-black text-sm font-semibold rounded-xl hover:bg-green-700 transition-colors shadow-sm"
             >
-              <CheckCircle2 className="w-4 h-4" /> {marking ? 'Processing…' : 'Mark as Paid'}
+              <CheckCircle2 className="w-4 h-4" /> Mark as Paid
             </button>
           )}
           <button
@@ -490,14 +483,23 @@ export default function PaymentReceiptPage() {
               <p className="text-xs text-gray-500 mt-0.5">This will update the payment status and mark the consolidated invoice as paid.</p>
             </div>
             <button
-              onClick={handleMarkPaid}
-              disabled={marking}
-              className="flex items-center gap-2 px-6 py-3 bg-green-600 text-white font-bold rounded-xl hover:bg-green-700 disabled:opacity-50 transition-colors shadow-md text-sm"
+              onClick={() => setShowProof(true)}
+              className="flex items-center gap-2 px-6 py-3 bg-green-600 text-black font-bold rounded-xl hover:bg-green-700 transition-colors shadow-md text-sm"
             >
-              <CheckCircle2 className="w-4 h-4" /> {marking ? 'Processing…' : 'Mark Payment Received'}
+              <CheckCircle2 className="w-4 h-4" /> Mark Payment Received
             </button>
           </div>
         </div>
+      )}
+
+      {showProof && payment && (
+        <ProofOfPaymentModal
+          paymentId={payment._id}
+          invoiceNumber={payment.consolidatedInvoiceId?.invoiceNumber || payment.paymentNumber}
+          amount={payment.totalDue}
+          onClose={() => setShowProof(false)}
+          onSuccess={() => { setShowProof(false); refetchPayment(); }}
+        />
       )}
 
     </div>

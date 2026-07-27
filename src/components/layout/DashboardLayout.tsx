@@ -11,7 +11,6 @@ import {
   LogOut,
   Menu,
   ChevronsLeft,
-  Hash,
   Truck,
   IndianRupee,
   ScrollText,
@@ -25,8 +24,10 @@ import {
   Percent,
   Wallet,
   History,
-  Trophy
+  Trophy,
+  ScanText
 } from 'lucide-react'
+import { billParserApi } from '@/services/api'
 import { useAuthStore } from '@/stores/authStore'
 import { cn } from '@/lib/utils'
 
@@ -49,7 +50,6 @@ const navigation = [
   { name: 'Transactions', href: '/transactions', icon: History },
   { name: 'Challans', href: '/challans', icon: Truck },
   { name: 'Reports', href: '/reports', icon: BarChart3 },
-  { name: 'HSN Codes', href: '/hsn', icon: Hash },
   { name: 'Vendor Rate Cards', href: '/vendor-rate-cards', icon: IndianRupee },
   { name: 'Rate Contracts', href: '/vendor-rate-contracts', icon: ScrollText },
   { name: 'Vendor Compare', href: '/vendor-comparison', icon: GitCompare },
@@ -67,7 +67,9 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [pendingCount, setPendingCount] = useState(0)
   const [showUpcoming, setShowUpcoming] = useState(false)
+  const [billParsing, setBillParsing] = useState(false)
   const upcomingRef = useRef<HTMLDivElement>(null)
+  const billFileRef = useRef<HTMLInputElement>(null)
   const location = useLocation()
   const { user, logout, checkAuth } = useAuthStore()
 
@@ -155,6 +157,38 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             <div className="flex flex-1" />
             <div className="flex items-center gap-x-4 lg:gap-x-6">
               <div className="flex items-center gap-x-3">
+                {/* Bill Parser */}
+                <input
+                  ref={billFileRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0]
+                    if (!file) return
+                    e.target.value = ''
+                    setBillParsing(true)
+                    try {
+                      const res = await billParserApi.parse(file)
+                      console.log('[BillParser] Result:', JSON.stringify(res.data, null, 2))
+                    } catch (err: any) {
+                      console.error('[BillParser] Error:', err?.response?.data || err.message)
+                    } finally {
+                      setBillParsing(false)
+                    }
+                  }}
+                />
+                <button
+                  onClick={() => billFileRef.current?.click()}
+                  disabled={billParsing}
+                  className="flex items-center justify-center w-8 h-8 rounded-full bg-blue-100 hover:bg-blue-200 text-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  title="Parse Bill / Invoice"
+                >
+                  {billParsing
+                    ? <span className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+                    : <ScanText className="h-4 w-4" />}
+                </button>
+
                 {/* Upcoming features */}
                 <div ref={upcomingRef} className="relative">
                   <button

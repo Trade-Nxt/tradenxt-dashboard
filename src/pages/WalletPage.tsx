@@ -249,7 +249,18 @@ function AllWalletsTab() {
           <tbody className="divide-y divide-gray-200">
             {wallets.map(w => (
               <tr key={w._id} className="hover:bg-gray-50">
-                <td className="px-4 py-3 font-medium text-gray-900">{w.ownerName || '—'}</td>
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-gray-900">{w.ownerName || '—'}</span>
+                    {w.branchId ? (
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-cyan-100 text-cyan-700">
+                        {w.branchId.branchName || w.branchId.branchCode || 'Branch'}
+                      </span>
+                    ) : (
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-700">HQ</span>
+                    )}
+                  </div>
+                </td>
                 <td className="px-4 py-3 text-center">
                   <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${w.ownerType === 'client' ? 'bg-blue-100 text-blue-800' : w.ownerType === 'vendor' ? 'bg-violet-100 text-violet-800' : 'bg-indigo-100 text-indigo-800'}`}>
                     {w.ownerType.toUpperCase()}

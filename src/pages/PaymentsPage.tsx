@@ -4,9 +4,11 @@ import { formatCurrency, formatDate } from '@/lib/utils'
 import {
   CreditCard, IndianRupee, CheckCircle2, Clock, AlertCircle,
   Wallet, ArrowDownToLine, ArrowUpFromLine, Shield, Lock,
-  Layers, ExternalLink, Send, Receipt
+  Layers, ExternalLink, Send, Receipt, Truck
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import ConfirmModal from '@/components/modals/ConfirmModal'
+import ProofOfPaymentModal from '@/components/modals/ProofOfPaymentModal'
 
 function fmt(d: string) {
   return new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -136,6 +138,8 @@ function ClientReceivablesTab({ navigate }: { navigate: any }) {
   const [page, setPage]   = useState(1)
   const [total, setTotal] = useState(0)
   const [pages, setPages] = useState(0)
+  const [proofModal, setProofModal] = useState<{ id: string; amount: number; invoiceNumber?: string } | null>(null)
+  const [marking, setMarking] = useState(false)
   const LIMIT = 10
 
   const fetchData = useCallback(async () => {
@@ -154,10 +158,12 @@ function ClientReceivablesTab({ navigate }: { navigate: any }) {
   useEffect(() => { setPage(1) }, [filterStatus])
   useEffect(() => { fetchData() }, [fetchData])
 
-  const handleMarkPaid = async (id: string) => {
-    if (!confirm('Mark this consolidated invoice payment as received from client?')) return
-    try { await api.post(`/payments/client/${id}/pay`); fetchData() }
+  const handleMarkPaid = async () => {
+    if (!proofModal) return
+    setMarking(true)
+    try { await api.post(`/payments/client/${proofModal.id}/pay`); fetchData(); setProofModal(null) }
     catch (e: any) { alert(e.response?.data?.error || 'Failed') }
+    setMarking(false)
   }
 
   return (
@@ -308,8 +314,8 @@ function ClientReceivablesTab({ navigate }: { navigate: any }) {
                         </button>
                         {!isPaid && (
                           <button
-                            onClick={() => handleMarkPaid(p._id)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors whitespace-nowrap"
+                            onClick={() => setProofModal({ id: p._id, amount: p.totalDue, invoiceNumber: p.consolidatedInvoiceId?.invoiceNumber })}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-green-600 text-black rounded-lg hover:bg-green-700 transition-colors whitespace-nowrap"
                           >
                             <CheckCircle2 className="w-3 h-3" /> Mark Paid
                           </button>
@@ -352,6 +358,15 @@ function ClientReceivablesTab({ navigate }: { navigate: any }) {
           </div>
         </div>
       )}
+      {proofModal && (
+        <ProofOfPaymentModal
+          paymentId={proofModal.id}
+          invoiceNumber={proofModal.invoiceNumber || ''}
+          amount={proofModal.amount}
+          onClose={() => setProofModal(null)}
+          onSuccess={() => { setProofModal(null); fetchData(); }}
+        />
+      )}
     </div>
   )
 }
@@ -365,6 +380,9 @@ function VendorPayablesTab() {
   const [page, setPage]   = useState(1)
   const [total, setTotal] = useState(0)
   const [pages, setPages] = useState(0)
+  const [confirmSettle, setConfirmSettle]     = useState<{ id: string; amount: number; vendor?: string } | null>(null)
+  const [confirmDelivery, setConfirmDelivery] = useState<{ id: string; vendor?: string } | null>(null)
+  const [actioning, setActioning] = useState(false)
   const LIMIT = 10
 
   const fetchData = useCallback(async () => {
@@ -383,16 +401,20 @@ function VendorPayablesTab() {
   useEffect(() => { setPage(1) }, [filterStatus])
   useEffect(() => { fetchData() }, [fetchData])
 
-  const handleSettle = async (id: string) => {
-    if (!confirm('Mark this vendor payment as settled?')) return
-    try { await api.post(`/payments/vendor/${id}/settle`); fetchData() }
+  const handleSettle = async () => {
+    if (!confirmSettle) return
+    setActioning(true)
+    try { await api.post(`/payments/vendor/${confirmSettle.id}/settle`); fetchData(); setConfirmSettle(null) }
     catch (e: any) { alert(e.response?.data?.error || 'Failed') }
+    setActioning(false)
   }
 
-  const handleConfirmDelivery = async (id: string) => {
-    if (!confirm('Confirm delivery? This will trigger the settlement countdown.')) return
-    try { await api.post(`/payments/vendor/${id}/confirm-delivery`); fetchData() }
+  const handleConfirmDelivery = async () => {
+    if (!confirmDelivery) return
+    setActioning(true)
+    try { await api.post(`/payments/vendor/${confirmDelivery.id}/confirm-delivery`); fetchData(); setConfirmDelivery(null) }
     catch (e: any) { alert(e.response?.data?.error || 'Failed') }
+    setActioning(false)
   }
 
   return (
@@ -473,12 +495,12 @@ function VendorPayablesTab() {
                     </td>
                     <td className="px-3 py-3 whitespace-nowrap text-right space-x-2">
                       {p.status === 'pending' && (
-                        <button onClick={() => handleConfirmDelivery(p._id)} className="px-2.5 py-1.5 text-[11px] font-semibold bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+                        <button onClick={() => setConfirmDelivery({ id: p._id, vendor: p.vendorId?.companyName })} className="px-2.5 py-1.5 text-[11px] font-semibold bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
                           Confirm Delivery
                         </button>
                       )}
                       {p.status === 'delivery_confirmed' && (
-                        <button onClick={() => handleSettle(p._id)} className="px-2.5 py-1.5 text-[11px] font-semibold bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors">
+                        <button onClick={() => setConfirmSettle({ id: p._id, amount: p.netPayable, vendor: p.vendorId?.companyName })} className="px-2.5 py-1.5 text-[11px] font-semibold bg-green-600 text-black rounded-lg hover:bg-green-700 transition-colors">
                           Settle
                         </button>
                       )}
@@ -515,6 +537,35 @@ function VendorPayablesTab() {
             )}
           </div>
         </div>
+      )}
+      {confirmDelivery && (
+        <ConfirmModal
+          icon={<Truck className="w-6 h-6 text-white" />}
+          iconBg="bg-gradient-to-br from-blue-500 to-blue-600"
+          title="Confirm Delivery"
+          subtitle={confirmDelivery.vendor}
+          amountSub="This will trigger the settlement countdown"
+          confirmLabel="Confirm Delivery"
+          confirmCls="bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700"
+          loading={actioning}
+          onConfirm={handleConfirmDelivery}
+          onClose={() => setConfirmDelivery(null)}
+        />
+      )}
+      {confirmSettle && (
+        <ConfirmModal
+          icon={<CheckCircle2 className="w-6 h-6 text-white" />}
+          iconBg="bg-gradient-to-br from-green-500 to-emerald-600"
+          title="Settle Payment"
+          subtitle={confirmSettle.vendor}
+          amount={formatCurrency(confirmSettle.amount)}
+          amountSub="will be paid to vendor"
+          confirmLabel="Settle"
+          confirmCls="bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700"
+          loading={actioning}
+          onConfirm={handleSettle}
+          onClose={() => setConfirmSettle(null)}
+        />
       )}
     </div>
   )

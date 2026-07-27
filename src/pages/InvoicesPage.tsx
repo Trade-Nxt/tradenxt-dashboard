@@ -1,9 +1,11 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FileText, Download, Layers, ChevronDown, ExternalLink } from 'lucide-react';
+import { FileText, Download, Layers, ExternalLink, Search, X, CheckCircle2, CreditCard, Lock } from 'lucide-react';
 import { invoiceService } from '@/services/invoiceService';
+import { paymentService } from '@/services/paymentService';
 import { customersApi } from '@/services/api';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
+import ProofModal from '@/components/modals/ProofOfPaymentModal';
 
 const STATUS_COLOR: Record<string, string> = {
   paid:      'bg-green-100 text-green-800',
@@ -17,7 +19,15 @@ const SECTION_TABS = [
   { key: 'invoices',     label: 'Invoices',              icon: FileText },
 ];
 
-const SELECT_CLS = 'w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-primary-500 focus:border-primary-500 disabled:bg-gray-50 disabled:text-gray-400';
+const SELECT_CLS = 'px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-primary-500 focus:border-primary-500 disabled:bg-gray-50 disabled:text-gray-400';
+
+const STATUS_TABS = [
+  { key: '', label: 'All' },
+  { key: 'sent', label: 'Sent' },
+  { key: 'overdue', label: 'Overdue' },
+  { key: 'paid', label: 'Paid' },
+  { key: 'cancelled', label: 'Cancelled' },
+];
 
 export default function InvoicesPage() {
   const navigate = useNavigate();
@@ -29,6 +39,7 @@ export default function InvoicesPage() {
   const [filterClient, setFilterClient]   = useState('');
   const [filterBranch, setFilterBranch]   = useState('');
   const [filterStatus, setFilterStatus]   = useState('');
+  const [search, setSearch]               = useState('');
 
   // Solo invoices
   const [invoices, setInvoices] = useState<any[]>([]);
@@ -43,6 +54,9 @@ export default function InvoicesPage() {
   const [conPage, setConPage]           = useState(1);
   const [conTotal, setConTotal]         = useState(0);
   const [conPages, setConPages]         = useState(0);
+  const [payments, setPayments]         = useState<Record<string, any>>({});
+  const [markingId, setMarkingId]       = useState<string | null>(null);
+  const [proofModal, setProofModal]     = useState<{ paymentId: string; invoiceNumber: string; amount?: number } | null>(null);
 
   // Load clients once
   useEffect(() => {
@@ -70,76 +84,99 @@ export default function InvoicesPage() {
     try {
       setLoading(true);
       const params: any = { page, limit: 10 };
-      if (filterStatus) params.status   = filterStatus;
+      if (filterStatus) params.status     = filterStatus;
       if (filterClient) params.customerId = filterClient;
       if (filterBranch) params.branchId   = filterBranch;
+      if (search)       params.search     = search;
       const r = await invoiceService.getAllInvoices(params);
       setInvoices(r.invoices || []);
       setTotal(r.total || 0);
       setPages(r.totalPages || 0);
     } catch { /* silent */ } finally { setLoading(false); }
-  }, [page, filterStatus, filterClient, filterBranch]);
+  }, [page, filterStatus, filterClient, filterBranch, search]);
 
   const fetchConsolidated = useCallback(async () => {
     try {
       setConLoading(true);
       const params: any = { page: conPage, limit: 10 };
-      if (filterStatus) params.status   = filterStatus;
+      if (filterStatus) params.status     = filterStatus;
       if (filterClient) params.customerId = filterClient;
       if (filterBranch) params.branchId   = filterBranch;
+      if (search)       params.search     = search;
       const r = await invoiceService.getConsolidatedInvoices(params);
       setConsolidated(r.invoices || []);
       setConTotal(r.total || 0);
       setConPages(r.totalPages || 0);
+      // Fetch payment for each consolidated invoice
+      (r.invoices || []).forEach((inv: any) => {
+        paymentService.getPaymentByInvoice(inv._id)
+          .then((res: any) => setPayments(prev => ({ ...prev, [inv._id]: res.data })))
+          .catch(() => setPayments(prev => ({ ...prev, [inv._id]: null })));
+      });
     } catch { /* silent */ } finally { setConLoading(false); }
-  }, [conPage, filterStatus, filterClient, filterBranch]);
+  }, [conPage, filterStatus, filterClient, filterBranch, search]);
 
-  useEffect(() => { setPage(1); }, [filterStatus, filterClient, filterBranch]);
-  useEffect(() => { setConPage(1); }, [filterStatus, filterClient, filterBranch]);
+  useEffect(() => { setPage(1); }, [filterStatus, filterClient, filterBranch, search]);
+  useEffect(() => { setConPage(1); }, [filterStatus, filterClient, filterBranch, search]);
   useEffect(() => { fetchInvoices(); }, [fetchInvoices]);
   useEffect(() => { fetchConsolidated(); }, [fetchConsolidated]);
 
   // Shared filter bar
   const FilterBar = () => (
-    <div className="card p-4">
-      <div className="flex flex-wrap gap-3">
+    <div className="card p-3">
+      <div className="flex gap-3">
+        {/* Search — 40% */}
+        <div className="relative w-[40%]">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
+          <input
+            type="text"
+            placeholder="Search invoice / order…"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            className="w-full pl-9 pr-8 py-2 bg-white border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500"
+          />
+          {search && (
+            <button onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2">
+              <X className="w-3.5 h-3.5 text-gray-400 hover:text-gray-600" />
+            </button>
+          )}
+        </div>
+        {/* Status pill tabs */}
+        <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide bg-gray-50 border border-gray-200 rounded-lg px-2 py-1 flex-1">
+          {STATUS_TABS.map(tab => (
+            <button
+              key={tab.key}
+              onClick={() => setFilterStatus(tab.key)}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap transition-all flex-shrink-0 ${
+                filterStatus === tab.key
+                  ? 'bg-primary-600 text-white shadow-sm'
+                  : 'text-gray-500 hover:text-gray-800 hover:bg-gray-200'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
         {/* Client */}
-        <div className="relative min-w-[180px] flex-1">
-          <select value={filterClient} onChange={e => setFilterClient(e.target.value)} className={SELECT_CLS}>
-            <option value="">All Clients</option>
-            {clients.map(c => <option key={c._id} value={c._id}>{c.companyName}</option>)}
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
-        </div>
+        <select value={filterClient} onChange={e => setFilterClient(e.target.value)} className={SELECT_CLS}>
+          <option value="">All Clients</option>
+          {clients.map(c => <option key={c._id} value={c._id}>{c.companyName}</option>)}
+        </select>
         {/* Branch */}
-        <div className="relative min-w-[180px] flex-1">
-          <select
-            value={filterBranch}
-            onChange={e => setFilterBranch(e.target.value)}
-            disabled={!filterClient}
-            className={SELECT_CLS}
-          >
-            <option value="">{!filterClient ? 'Select client first' : branches.length === 0 ? 'No branches' : 'All Branches'}</option>
-            {filterClient && <option value="none">Headquarters</option>}
-            {branches.map(b => <option key={b._id} value={b._id}>{b.branchName || b.companyName}</option>)}
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
-        </div>
-        {/* Status */}
-        <div className="relative min-w-[150px]">
-          <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)} className={SELECT_CLS}>
-            <option value="">All Status</option>
-            <option value="sent">Sent</option>
-            <option value="paid">Paid</option>
-            <option value="overdue">Overdue</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
-        </div>
-        {(filterClient || filterBranch || filterStatus) && (
+        <select
+          value={filterBranch}
+          onChange={e => setFilterBranch(e.target.value)}
+          disabled={!filterClient}
+          className={SELECT_CLS}
+        >
+          <option value="">{!filterClient ? 'Select client first' : branches.length === 0 ? 'No branches' : 'All Branches'}</option>
+          {filterClient && <option value="none">Headquarters</option>}
+          {branches.map(b => <option key={b._id} value={b._id}>{b.branchName || b.companyName}</option>)}
+        </select>
+        {(filterClient || filterBranch || filterStatus || search) && (
           <button
-            onClick={() => { setFilterClient(''); setFilterBranch(''); setFilterStatus(''); }}
-            className="text-sm text-gray-500 hover:text-gray-700 px-3 py-2 rounded-lg hover:bg-gray-100 transition-colors"
+            onClick={() => { setFilterClient(''); setFilterBranch(''); setFilterStatus(''); setSearch(''); }}
+            className="text-sm text-gray-500 hover:text-gray-700 px-3 py-2 rounded-lg hover:bg-gray-100 transition-colors whitespace-nowrap flex-shrink-0"
           >
             Clear
           </button>
@@ -345,6 +382,42 @@ export default function InvoicesPage() {
                         <span className="text-gray-200 text-[11px]">|</span>
                         <span className="text-[11px] font-semibold text-gray-600">{inv.orderIds?.length || 0} order{(inv.orderIds?.length || 0) !== 1 ? 's' : ''}</span>
                       </div>
+
+                      {/* Pay Now / Mark Paid */}
+                      {(() => {
+                        const pmt = payments[inv._id];
+                        const pmtLoaded = inv._id in payments;
+                        if (!pmtLoaded) return null;
+                        if (!pmt) return (
+                          <div className="mt-2" onClick={e => e.stopPropagation()}>
+                            <button disabled className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200">
+                              <CreditCard className="w-3.5 h-3.5" /> Payment Slip Not Yet Generated
+                            </button>
+                          </div>
+                        );
+                        if (pmt.status === 'paid') return (
+                          <div className="mt-2" onClick={e => e.stopPropagation()}>
+                            <button
+                              onClick={() => navigate(`/payments/${pmt._id}`)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" /> Payment Completed &middot; View Receipt
+                            </button>
+                          </div>
+                        );
+                        return (
+                          <div className="mt-2" onClick={e => e.stopPropagation()}>
+                            <button
+                              onClick={() => setProofModal({ paymentId: pmt._id, invoiceNumber: inv.invoiceNumber, amount: pmt.totalDue })}
+                              disabled={markingId === pmt._id}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-green-600 text-black hover:bg-green-700 disabled:opacity-50 transition-colors shadow-sm"
+                            >
+                              <Lock className="w-3.5 h-3.5" /> Mark as Paid
+                            </button>
+                          </div>
+                        );
+                      })()}
+
                     </div>
                   </div>
                 );
@@ -361,6 +434,15 @@ export default function InvoicesPage() {
             </div>
           )}
         </>
+      )}
+      {proofModal && (
+        <ProofModal
+          paymentId={proofModal.paymentId}
+          invoiceNumber={proofModal.invoiceNumber}
+          amount={proofModal.amount}
+          onClose={() => setProofModal(null)}
+          onSuccess={(id) => { setProofModal(null); navigate(`/payments/${id}`); }}
+        />
       )}
     </div>
   );

@@ -20,7 +20,6 @@ import OrderDetailPage from './pages/OrderDetailPage'
 import InvoicesPage from './pages/InvoicesPage'
 import InvoiceDetailPage from './pages/InvoiceDetailPage'
 import ReportsPage from './pages/ReportsPage'
-import HSNManagementPage from './pages/HSNManagementPage'
 import ChallansPage from './pages/ChallansPage'
 import DeliveryChallanPage from './pages/DeliveryChallanPage'
 import VendorRateCardsPage from './pages/VendorRateCardsPage'
@@ -95,7 +94,6 @@ function App() {
               <Route path="/invoices" element={<InvoicesPage />} />
               <Route path="/invoices/:id" element={<InvoiceDetailPage />} />
               <Route path="/reports" element={<ReportsPage />} />
-              <Route path="/hsn" element={<HSNManagementPage />} />
               <Route path="/challans" element={<ChallansPage />} />
               <Route path="/challans/:id" element={<DeliveryChallanPage />} />
               <Route path="/orders/:orderId/challan" element={<DeliveryChallanPage />} />

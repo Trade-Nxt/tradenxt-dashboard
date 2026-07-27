@@ -342,15 +342,7 @@ export default function ChallansPage() {
                         </td>
                         <td className="px-4 py-3.5 text-right">
                           {c.invoiceStatus === 'invoiced' ? (
-                            <div className="flex flex-col items-end gap-1">
-                              <span className="text-xs font-bold px-2.5 py-1 rounded-full border bg-sky-50 text-sky-700 border-sky-200">Invoiced</span>
-                              {c.invoiceId && (
-                                <button onClick={() => navigate(`/invoices/${typeof c.invoiceId === 'object' ? c.invoiceId._id : c.invoiceId}`)}
-                                  className="text-[11px] text-primary-600 hover:underline font-mono">
-                                  {typeof c.invoiceId === 'object' ? c.invoiceId.invoiceNumber : 'View'}
-                                </button>
-                              )}
-                            </div>
+                            <span className="text-xs font-bold px-2.5 py-1 rounded-full border bg-sky-50 text-sky-700 border-sky-200">Invoiced</span>
                           ) : (
                             <span className="text-xs font-bold px-2.5 py-1 rounded-full border bg-amber-50 text-amber-700 border-amber-200">Uninvoiced</span>
                           )}

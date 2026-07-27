@@ -435,6 +435,17 @@ export const routingApi = {
     api.post<any>(`/routing/split-order/${orderId}`, { vendorAssignments }),
 }
 
+export const billParserApi = {
+  parse: (file: File) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return api.post<any>('/bill-parser/parse', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000
+    })
+  }
+}
+
 export const challansApi = {
   getAll: (params?: {
     page?: number; limit?: number; status?: string; challanType?: string;

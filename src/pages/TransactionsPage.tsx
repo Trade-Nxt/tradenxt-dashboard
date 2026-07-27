@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '@/services/api'
 import { formatCurrency, formatDate } from '@/lib/utils'
-import { ArrowDownToLine, ArrowUpFromLine, Clock, Filter, Search } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromLine, Clock, Search } from 'lucide-react'
 
 export default function TransactionsPage() {
   const [transactions, setTransactions] = useState<any[]>([])
@@ -77,8 +77,6 @@ export default function TransactionsPage() {
               <tr>
                 <th className="px-4 py-3 text-left font-medium text-gray-500">Txn ID</th>
                 <th className="px-4 py-3 text-left font-medium text-gray-500">Date</th>
-                <th className="px-4 py-3 text-left font-medium text-gray-500">Order</th>
-                <th className="px-4 py-3 text-left font-medium text-gray-500">Placed By</th>
                 <th className="px-4 py-3 text-left font-medium text-gray-500">Wallet</th>
                 <th className="px-4 py-3 text-left font-medium text-gray-500">Description</th>
                 <th className="px-4 py-3 text-center font-medium text-gray-500">Type</th>
@@ -92,25 +90,38 @@ export default function TransactionsPage() {
                 <tr key={txn._id} className="hover:bg-gray-50">
                   <td className="px-4 py-3 text-xs font-semibold text-primary-600 whitespace-nowrap">{txn.transactionNumber || '—'}</td>
                   <td className="px-4 py-3 text-gray-600 text-xs whitespace-nowrap">{formatDate(txn.createdAt)}</td>
-                  <td className="px-4 py-3 text-xs font-medium text-gray-900">{txn.referenceId?.orderNumber || '—'}</td>
-                  <td className="px-4 py-3">
-                    {txn.referenceId?.placedBy ? (
-                      <div>
-                        <p className="text-xs text-gray-900">{txn.referenceId.placedBy.firstName} {txn.referenceId.placedBy.lastName}</p>
-                        <p className="text-[10px] text-gray-400 uppercase">{txn.referenceId.placedBy.userType?.replace('_', ' ')}</p>
-                      </div>
-                    ) : <span className="text-xs text-gray-400">—</span>}
-                  </td>
                   <td className="px-4 py-3">
                     <span className="font-medium text-gray-900 text-xs">{txn.walletOwnerName || '—'}</span>
                     <span className={`ml-2 px-1.5 py-0.5 rounded text-[10px] font-medium ${txn.walletOwnerType === 'client' ? 'bg-blue-100 text-blue-700' : txn.walletOwnerType === 'vendor' ? 'bg-violet-100 text-violet-700' : 'bg-indigo-100 text-indigo-700'}`}>
                       {txn.walletOwnerType?.toUpperCase()}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-gray-700 text-xs max-w-[250px] truncate">{txn.description}</td>
+                  <td className="px-4 py-3 text-gray-700 text-xs max-w-[300px]">
+                    <p>{txn.description}</p>
+                    {(() => {
+                      const ref = txn.referenceId?.orderNumber || txn.referenceId?.invoiceNumber;
+                      const p = txn.referenceId?.placedBy;
+                      if (!ref) return null;
+                      if (!p) return <p className="text-gray-400 mt-0.5">Reference: {ref}</p>;
+                      const parts = [`${p.firstName} ${p.lastName}`];
+                      const company = p.customerId?.companyName || p.branchId?.companyName;
+                      const branch = p.branchId?.branchName;
+                      const role = p.userType?.replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase());
+                      if (company) parts.push(company);
+                      if (branch) parts.push(branch);
+                      if (role) parts.push(role);
+                      return <p className="text-gray-400 mt-0.5">This transaction was done for {ref} placed by {parts.join(' - ')}</p>;
+                    })()}
+                  </td>
                   <td className="px-4 py-3 text-center">
-                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${txn.type === 'credit' ? 'bg-green-100 text-green-800' : txn.type === 'withdrawal' ? 'bg-red-100 text-red-800' : 'bg-orange-100 text-orange-800'}`}>
-                      {txn.type === 'credit' ? <ArrowDownToLine className="w-3 h-3" /> : <ArrowUpFromLine className="w-3 h-3" />}
+                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${
+                      txn.type === 'credit' ? 'bg-green-100 text-green-800' :
+                      txn.type === 'hold' ? 'bg-amber-100 text-amber-800' :
+                      'bg-red-100 text-red-800'
+                    }`}>
+                      {txn.type === 'credit' ? <ArrowDownToLine className="w-3 h-3" /> :
+                       txn.type === 'hold' ? <Clock className="w-3 h-3" /> :
+                       <ArrowUpFromLine className="w-3 h-3" />}
                       {txn.type.toUpperCase()}
                     </span>
                   </td>
