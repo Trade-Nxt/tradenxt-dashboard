@@ -168,8 +168,19 @@ export default function InvoiceDetailPage() {
               <FileText className="h-4 w-4" /> View Order
             </button>
           )}
-          <button onClick={() => window.print()} className="btn-secondary flex items-center gap-2">
-            <Download className="h-4 w-4" /> Download PDF
+          <button onClick={() => {
+            const iframe = document.createElement('iframe');
+            iframe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;border:none;opacity:0;';
+            iframe.src = `/invoices/${id}/print`;
+            document.body.appendChild(iframe);
+            iframe.onload = () => {
+              setTimeout(() => {
+                iframe.contentWindow?.print();
+                setTimeout(() => document.body.removeChild(iframe), 2000);
+              }, 500);
+            };
+          }} className="flex items-center gap-2 gradient-brand text-white px-5 py-2 rounded-xl text-sm font-semibold shadow-brand hover:opacity-90 transition-all">
+            <Download className="h-4 w-4" /> Download Consolidated Invoice
           </button>
         </div>
       </div>

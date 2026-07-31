@@ -19,6 +19,7 @@ import OrdersPage from './pages/OrdersPage'
 import OrderDetailPage from './pages/OrderDetailPage'
 import InvoicesPage from './pages/InvoicesPage'
 import InvoiceDetailPage from './pages/InvoiceDetailPage'
+import InvoicePrintPage from './pages/InvoicePrintPage'
 import ReportsPage from './pages/ReportsPage'
 import ChallansPage from './pages/ChallansPage'
 import DeliveryChallanPage from './pages/DeliveryChallanPage'
@@ -64,10 +65,10 @@ function App() {
   return (
     <Routes>
       {/* Public */}
-      <Route
-        path="/login"
-        element={isAuthenticated ? <Navigate to="/" replace /> : <LoginPage />}
-      />
+      <Route path="/login" element={isAuthenticated ? <Navigate to="/" replace /> : <LoginPage />} />
+
+      {/* Standalone print page — NO layout */}
+      <Route path="/invoices/:id/print" element={<InvoicePrintPage />} />
 
       {/* Protected — all wrapped in DashboardLayout */}
       <Route path="/*" element={
