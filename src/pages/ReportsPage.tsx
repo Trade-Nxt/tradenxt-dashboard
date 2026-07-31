@@ -20,6 +20,255 @@ function getDateRange(range: string) {
   return { startDate: start.toISOString().split('T')[0], endDate: end.toISOString() }
 }
 
+function formatCur(v: number) {
+  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(v)
+}
+
+function exportAsHTML({ salesData, customerData, orderStatusData, dateRange }: any) {
+  const summary = salesData?.summary || {}
+  const customerSummary = customerData?.summary || {}
+  const { startDate, endDate } = getDateRange(dateRange)
+
+  const dailySales = (salesData?.dailySales || []).map((d: any) => ({
+    date: `${String(d._id?.day).padStart(2, '0')}/${String(d._id?.month).padStart(2, '0')}`,
+    revenue: d.revenue || 0,
+    orders: d.orderCount || 0,
+  }))
+
+  const statusDist = (orderStatusData?.statusDistribution || []).map((s: any) => ({
+    name: (s._id || 'unknown').replace(/_/g, ' '),
+    value: s.count,
+    color: STATUS_COLORS[s._id] || '#94a3b8',
+  }))
+
+  const topProducts = salesData?.topProducts || []
+  const topCustomers = (customerData?.customerPerformance || []).slice(0, 10)
+
+  const maxRevenue = Math.max(...dailySales.map((d: any) => d.revenue), 1)
+  const maxOrders = Math.max(...dailySales.map((d: any) => d.orders), 1)
+  const maxProdRev = Math.max(...topProducts.map((p: any) => p.totalRevenue || 0), 1)
+  const maxCustVal = Math.max(...topCustomers.map((c: any) => c.totalValue || 0), 1)
+  const totalStatusCount = statusDist.reduce((a: number, b: any) => a + b.value, 0)
+
+  const kpis = [
+    { label: 'Total Revenue', value: formatCur(summary.totalRevenue || 0), color: '#3b82f6', bg: '#eff6ff' },
+    { label: 'Total Orders', value: (summary.totalOrders || 0).toLocaleString('en-IN'), color: '#10b981', bg: '#ecfdf5' },
+    { label: 'Active Customers', value: (customerSummary.activeCustomers || 0).toLocaleString('en-IN'), color: '#8b5cf6', bg: '#f5f3ff' },
+    { label: 'Avg Order Value', value: formatCur(Math.round(summary.averageOrderValue || 0)), color: '#f97316', bg: '#fff7ed' },
+  ]
+
+  const revenueChartH = 180
+  const revenueBarW = dailySales.length ? Math.max(8, Math.floor(700 / dailySales.length) - 4) : 12
+  const revenueChart = dailySales.map((d: any, i: number) => {
+    const h = Math.round((d.revenue / maxRevenue) * revenueChartH)
+    return `<div style="display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;min-width:${revenueBarW}px">
+      <span style="font-size:9px;color:#6b7280">${formatCur(d.revenue)}</span>
+      <div style="width:100%;background:#3b82f6;border-radius:3px 3px 0 0;height:${h}px;opacity:0.85"></div>
+      <span style="font-size:9px;color:#9ca3af;white-space:nowrap">${d.date}</span>
+    </div>`
+  }).join('')
+
+  const ordersChartH = 160
+  const ordersChart = dailySales.map((d: any) => {
+    const h = Math.round((d.orders / maxOrders) * ordersChartH)
+    return `<div style="display:flex;flex-direction:column;align-items:center;gap:4px;flex:1">
+      <span style="font-size:9px;color:#6b7280">${d.orders}</span>
+      <div style="width:100%;background:linear-gradient(to bottom,#10b981,#34d399);border-radius:3px 3px 0 0;height:${h}px"></div>
+      <span style="font-size:9px;color:#9ca3af;white-space:nowrap">${d.date}</span>
+    </div>`
+  }).join('')
+
+  const statusRows = statusDist.map((s: any) => {
+    const pct = totalStatusCount ? Math.round((s.value / totalStatusCount) * 100) : 0
+    return `<tr>
+      <td style="padding:8px 12px">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="width:10px;height:10px;border-radius:50%;background:${s.color};display:inline-block"></span>
+          <span style="text-transform:capitalize;font-size:13px;color:#374151">${s.name}</span>
+        </div>
+      </td>
+      <td style="padding:8px 12px;text-align:right;font-weight:600;color:#111827">${s.value}</td>
+      <td style="padding:8px 12px;text-align:right">
+        <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px">
+          <div style="width:80px;background:#f3f4f6;border-radius:9999px;height:6px;overflow:hidden">
+            <div style="height:6px;border-radius:9999px;background:${s.color};width:${pct}%"></div>
+          </div>
+          <span style="font-size:11px;color:#9ca3af;width:32px;text-align:right">${pct}%</span>
+        </div>
+      </td>
+    </tr>`
+  }).join('')
+
+  const rankColors = ['#fef3c7|#92400e', '#f3f4f6|#374151', '#ffedd5|#9a3412']
+  const productRows = topProducts.map((p: any, i: number) => {
+    const pct = Math.round(((p.totalRevenue || 0) / maxProdRev) * 100)
+    const [bg, fg] = (rankColors[i] || '#f9fafb|#9ca3af').split('|')
+    return `<tr style="border-bottom:1px solid #f9fafb">
+      <td style="padding:10px 16px"><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;font-size:11px;font-weight:700;background:${bg};color:${fg}">${i + 1}</span></td>
+      <td style="padding:10px 16px;font-weight:500;color:#111827">${p.name}</td>
+      <td style="padding:10px 16px;color:#9ca3af;font-family:monospace;font-size:11px">${p.sku || ''}</td>
+      <td style="padding:10px 16px;text-align:right;font-weight:600;color:#374151">${(p.totalQuantity || 0).toLocaleString('en-IN')}</td>
+      <td style="padding:10px 16px;text-align:right;font-weight:600;color:#059669">${formatCur(p.totalRevenue || 0)}</td>
+      <td style="padding:10px 16px;text-align:right">
+        <div style="display:flex;align-items:center;justify-content:flex-end;gap:6px">
+          <div style="width:64px;background:#f3f4f6;border-radius:9999px;height:5px;overflow:hidden">
+            <div style="height:5px;border-radius:9999px;background:#10b981;width:${pct}%"></div>
+          </div>
+          <span style="font-size:11px;color:#9ca3af">${pct}%</span>
+        </div>
+      </td>
+    </tr>`
+  }).join('')
+
+  const customerRows = topCustomers.map((c: any, i: number) => {
+    const pct = Math.round(((c.totalValue || 0) / maxCustVal) * 100)
+    const [bg, fg] = (rankColors[i] || '#eff6ff|#3b82f6').split('|')
+    return `<tr style="border-bottom:1px solid #f9fafb">
+      <td style="padding:10px 16px">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;background:${bg};color:${fg};flex-shrink:0">${i + 1}</div>
+          <div>
+            <div style="font-weight:600;color:#111827">${c.companyName}</div>
+            <div style="font-size:11px;color:#9ca3af">${c.customerCode || ''}</div>
+          </div>
+        </div>
+      </td>
+      <td style="padding:10px 16px;text-align:right;font-weight:600;color:#374151">${c.orderCount}</td>
+      <td style="padding:10px 16px;text-align:right;font-weight:700;color:#1d4ed8">${formatCur(c.totalValue || 0)}</td>
+      <td style="padding:10px 16px;text-align:right;color:#374151">${formatCur(Math.round(c.avgOrderValue || 0))}</td>
+      <td style="padding:10px 16px;text-align:right">
+        <div style="display:flex;align-items:center;justify-content:flex-end;gap:6px">
+          <div style="width:64px;background:#f3f4f6;border-radius:9999px;height:5px;overflow:hidden">
+            <div style="height:5px;border-radius:9999px;background:#3b82f6;width:${pct}%"></div>
+          </div>
+          <span style="font-size:11px;color:#9ca3af">${pct}%</span>
+        </div>
+      </td>
+    </tr>`
+  }).join('')
+
+  const insightStats = [
+    { label: 'Active Customers', value: customerData?.summary?.activeCustomers || 0, color: '#1d4ed8', bg: '#eff6ff' },
+    { label: 'New Customers', value: customerData?.summary?.newCustomers || 0, color: '#059669', bg: '#ecfdf5' },
+    { label: 'Repeat Customers', value: customerData?.summary?.repeatCustomers || 0, color: '#7c3aed', bg: '#f5f3ff' },
+    { label: 'Avg Orders / Customer', value: (customerData?.summary?.avgOrdersPerCustomer || 0).toFixed(1), color: '#c2410c', bg: '#fff7ed' },
+  ]
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Reports & Analytics — TradeNXT</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f8fafc; color: #111827; padding: 32px; }
+    .card { background: #fff; border: 1px solid #f1f5f9; border-radius: 12px; padding: 24px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+    .section-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: #9ca3af; }
+    .section-title { font-size: 15px; font-weight: 700; color: #1f2937; margin-top: 2px; margin-bottom: 16px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    thead tr { background: #f9fafb; }
+    th { padding: 10px 16px; text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #9ca3af; }
+    th.right { text-align: right; }
+    @media print { body { padding: 16px; } }
+  </style>
+</head>
+<body>
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:28px">
+    <div>
+      <h1 style="font-size:22px;font-weight:800;color:#111827">Reports &amp; Analytics</h1>
+      <p style="font-size:13px;color:#6b7280;margin-top:2px">Business performance insights · powered by TradeNXT</p>
+    </div>
+    <div style="text-align:right;font-size:12px;color:#9ca3af">
+      <div>${startDate} → ${endDate.split('T')[0]}</div>
+      <div>Exported ${new Date().toLocaleString('en-IN')}</div>
+    </div>
+  </div>
+
+  <!-- KPIs -->
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px">
+    ${kpis.map(k => `<div style="background:${k.bg};border:1px solid ${k.color}22;border-radius:12px;padding:18px">
+      <p style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.08em;color:#6b7280">${k.label}</p>
+      <p style="font-size:22px;font-weight:800;color:${k.color};margin-top:4px">${k.value}</p>
+    </div>`).join('')}
+  </div>
+
+  <!-- Revenue Trend -->
+  ${dailySales.length ? `<div class="card">
+    <div class="section-label">Sales Performance</div>
+    <div class="section-title">Revenue Trend</div>
+    <div style="display:flex;align-items:flex-end;gap:2px;height:${revenueChartH + 40}px;padding-bottom:24px;border-bottom:1px solid #f3f4f6;overflow-x:auto">
+      ${revenueChart}
+    </div>
+  </div>` : ''}
+
+  <!-- Daily Orders -->
+  ${dailySales.length ? `<div class="card">
+    <div class="section-label">Order Volume</div>
+    <div class="section-title">Daily Orders</div>
+    <div style="display:flex;align-items:flex-end;gap:2px;height:${ordersChartH + 40}px;padding-bottom:24px;border-bottom:1px solid #f3f4f6;overflow-x:auto">
+      ${ordersChart}
+    </div>
+  </div>` : ''}
+
+  <!-- Order Status -->
+  ${statusDist.length ? `<div class="card">
+    <div class="section-label">Fulfillment</div>
+    <div class="section-title">Order Status Breakdown</div>
+    <table><tbody>${statusRows}</tbody></table>
+  </div>` : ''}
+
+  <!-- Top Products -->
+  ${topProducts.length ? `<div class="card" style="padding:0;overflow:hidden">
+    <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9;display:flex;justify-content:space-between;align-items:center">
+      <div><div class="section-label">Products</div><div class="section-title" style="margin-bottom:0">Top Selling Products</div></div>
+      <span style="font-size:11px;color:#9ca3af">${topProducts.length} products</span>
+    </div>
+    <table>
+      <thead><tr>
+        <th>#</th><th>Product</th><th>SKU</th><th class="right">Qty Sold</th><th class="right">Revenue</th><th class="right">Share</th>
+      </tr></thead>
+      <tbody>${productRows}</tbody>
+    </table>
+  </div>` : ''}
+
+  <!-- Top Customers -->
+  ${topCustomers.length ? `<div class="card" style="padding:0;overflow:hidden">
+    <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9;display:flex;justify-content:space-between;align-items:center">
+      <div><div class="section-label">Customers</div><div class="section-title" style="margin-bottom:0">Top Customers by Revenue</div></div>
+      <span style="font-size:11px;color:#9ca3af">Top ${topCustomers.length}</span>
+    </div>
+    <table>
+      <thead><tr>
+        <th>Customer</th><th class="right">Orders</th><th class="right">Total Revenue</th><th class="right">Avg Order Value</th><th class="right">Share</th>
+      </tr></thead>
+      <tbody>${customerRows}</tbody>
+    </table>
+  </div>` : ''}
+
+  <!-- Customer Insights -->
+  ${customerData?.summary ? `<div class="card">
+    <div class="section-label">Customers</div>
+    <div class="section-title">Customer Insights</div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px">
+      ${insightStats.map(s => `<div style="background:${s.bg};border-radius:10px;padding:14px">
+        <p style="font-size:11px;color:#6b7280;font-weight:500">${s.label}</p>
+        <p style="font-size:24px;font-weight:800;color:${s.color};margin-top:4px">${s.value}</p>
+      </div>`).join('')}
+    </div>
+  </div>` : ''}
+
+</body>
+</html>`
+
+  const blob = new Blob([html], { type: 'text/html' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `reports-${startDate}-to-${endDate.split('T')[0]}.html`
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
 const STATUS_COLORS: Record<string, string> = {
   pending: '#f59e0b', approved: '#3b82f6', processing: '#8b5cf6',
   shipped: '#06b6d4', delivered: '#10b981', rejected: '#ef4444', cancelled: '#6b7280',
@@ -99,7 +348,7 @@ export default function ReportsPage() {
             <RefreshCw className="h-4 w-4" />
           </button>
           <button
-            onClick={() => { const { startDate, endDate } = getDateRange(dateRange); window.open(`/api/v1/reports/sales?startDate=${startDate}&endDate=${endDate}&format=csv`, '_blank') }}
+            onClick={() => exportAsHTML({ salesData, customerData, orderStatusData, dateRange })}
             className="flex items-center gap-2 px-4 py-2 text-sm font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700"
           >
             <Download className="h-4 w-4" /> Export

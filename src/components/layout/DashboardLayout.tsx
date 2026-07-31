@@ -51,6 +51,7 @@ const navigation = [
   { name: 'Challans', href: '/challans', icon: Truck },
   { name: 'Reports', href: '/reports', icon: BarChart3 },
   { name: 'Vendor Rate Cards', href: '/vendor-rate-cards', icon: IndianRupee },
+  { name: 'Client Rate Cards', href: '/client-rate-cards', icon: IndianRupee },
   { name: 'Rate Contracts', href: '/vendor-rate-contracts', icon: ScrollText },
   { name: 'Vendor Compare', href: '/vendor-comparison', icon: GitCompare },
   { name: 'Vendor Priority', href: '/vendor-priority', icon: Trophy },
@@ -59,7 +60,6 @@ const navigation = [
 ]
 
 const UPCOMING_FEATURES = [
-  'Client Rate Cards',
   'Audit Log',
 ]
 

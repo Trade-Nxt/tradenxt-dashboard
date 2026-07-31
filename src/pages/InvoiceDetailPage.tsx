@@ -94,6 +94,11 @@ export default function InvoiceDetailPage() {
           <ArrowLeft className="h-4 w-4" /> Back to Inbound Invoices
         </button>
         <div className="flex items-center gap-3">
+          {invoice.forceClosedDueToSettingChange && (
+            <span className="text-xs font-bold px-3 py-1 rounded-full bg-orange-100 text-orange-700 border border-orange-200">
+              ⚡ Force Closed · Invoice Setting Change
+            </span>
+          )}
           <span className={`px-3 py-1 text-sm font-semibold rounded-full ${getStatusColor(invoice.status)}`}>
             {invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)}
           </span>

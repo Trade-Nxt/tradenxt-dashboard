@@ -261,6 +261,11 @@ function ClientReceivablesTab({ navigate }: { navigate: any }) {
                         ? <span className="inline-flex text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200">{inv.paymentTerms}</span>
                         : <span className="text-[10px] text-gray-300">—</span>}
                       <p className="text-[10px] text-gray-500 mt-0.5">{orderCount} order{orderCount !== 1 ? 's' : ''}</p>
+                      {inv?.forceClosedDueToSettingChange && (
+                        <span className="inline-block mt-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-orange-100 text-orange-700">
+                          ⚡ Force Closed
+                        </span>
+                      )}
                     </td>
 
                     {/* Breakdown — all 4 figures stacked */}

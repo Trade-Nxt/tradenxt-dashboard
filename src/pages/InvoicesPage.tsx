@@ -295,6 +295,11 @@ export default function InvoicesPage() {
                             }`}>in {Math.abs(daysDiff)}d</span>
                           : null
                       }
+                      {invoice.consolidatedInvoice?.forceClosedDueToSettingChange && (
+                        <span className="inline-block mt-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-orange-100 text-orange-700">
+                          ⚡ Force Closed
+                        </span>
+                      )}
                     </td>
                     <td className="px-6 py-2.5 whitespace-nowrap">
                       <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${STATUS_COLOR[invoice.status] || 'bg-gray-100 text-gray-800'}`}>
@@ -381,6 +386,11 @@ export default function InvoicesPage() {
                         <span className="text-[11px] text-gray-500">{start} → <span className="font-medium text-gray-700">{dueStr}</span></span>
                         <span className="text-gray-200 text-[11px]">|</span>
                         <span className="text-[11px] font-semibold text-gray-600">{inv.orderIds?.length || 0} order{(inv.orderIds?.length || 0) !== 1 ? 's' : ''}</span>
+                        {inv.forceClosedDueToSettingChange && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 border border-orange-200">
+                            ⚡ Force Closed · Setting Change
+                          </span>
+                        )}
                       </div>
 
                       {/* Pay Now / Mark Paid */}

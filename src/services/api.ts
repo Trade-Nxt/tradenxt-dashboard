@@ -49,6 +49,8 @@ export const authApi = {
 export const dashboardApi = {
   getStats: () =>
     api.get<ApiResponse<DashboardStats>>('/admin/dashboard'),
+  getOrderAnalytics: (period = '90') =>
+    api.get<any>('/admin/analytics/orders', { params: { period } }),
 }
 
 export const customersApi = {
@@ -252,7 +254,7 @@ export const hsnApi = {
 }
 
 export const vendorRateCardsApi = {
-  getAll: (params?: { vendorId?: string; customerId?: string; productId?: string; approvalStatus?: string; excludeStatus?: string; expired?: string; page?: number; limit?: number }) =>
+  getAll: (params?: { vendorId?: string; productId?: string; status?: string; expired?: string; page?: number; limit?: number }) =>
     api.get<any>('/vendor-rate-cards', { params }),
 
   getById: (id: string) =>
@@ -267,22 +269,10 @@ export const vendorRateCardsApi = {
   deactivate: (id: string) =>
     api.patch<any>(`/vendor-rate-cards/${id}/deactivate`),
 
-  approve: (id: string, note?: string) =>
-    api.patch<any>(`/vendor-rate-cards/${id}/approve`, { note }),
-
-  reject: (id: string, note?: string) =>
-    api.patch<any>(`/vendor-rate-cards/${id}/reject`, { note }),
-
-  getPendingApprovals: (params?: { customerId?: string; page?: number; limit?: number }) =>
-    api.get<any>('/vendor-rate-cards/pending-approvals', { params }),
-
   remove: (id: string) =>
     api.delete<any>(`/vendor-rate-cards/${id}`),
 
-  bulkCreate: (entries: any[]) =>
-    api.post<any>('/vendor-rate-cards/bulk', { entries }),
-
-  priceLookup: (params: { vendorId: string; customerId?: string; productId: string; city?: string; quantity?: number }) =>
+  priceLookup: (params: { vendorId: string; productId: string }) =>
     api.get<any>('/vendor-rate-cards/price-lookup', { params }),
 
   getStats: () =>
@@ -411,10 +401,7 @@ export const clientRateCardsApi = {
   remove: (id: string) =>
     api.delete<any>(`/client-rate-cards/${id}`),
 
-  bulkCreate: (entries: any[]) =>
-    api.post<any>('/client-rate-cards/bulk', { entries }),
-
-  priceLookup: (params: { customerId: string; productId: string; branchId?: string; quantity?: number }) =>
+  priceLookup: (params: { customerId: string; productId: string }) =>
     api.get<any>('/client-rate-cards/price-lookup', { params }),
 
   getStats: () =>

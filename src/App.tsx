@@ -24,6 +24,8 @@ import ChallansPage from './pages/ChallansPage'
 import DeliveryChallanPage from './pages/DeliveryChallanPage'
 import VendorRateCardsPage from './pages/VendorRateCardsPage'
 import CreateVendorRateCardPage from './pages/CreateVendorRateCardPage'
+import ClientRateCardsPage from './pages/ClientRateCardsPage'
+import CreateClientRateCardPage from './pages/CreateClientRateCardPage'
 import VendorRateContractsPage from './pages/VendorRateContractsPage'
 import CreateVendorRateContractPage from './pages/CreateVendorRateContractPage'
 import VendorRateContractDetailPage from './pages/VendorRateContractDetailPage'
@@ -100,6 +102,9 @@ function App() {
               <Route path="/vendor-rate-cards" element={<VendorRateCardsPage />} />
               <Route path="/vendor-rate-cards/create" element={<CreateVendorRateCardPage />} />
               <Route path="/vendor-rate-cards/edit/:id" element={<CreateVendorRateCardPage />} />
+              <Route path="/client-rate-cards" element={<ClientRateCardsPage />} />
+              <Route path="/client-rate-cards/create" element={<CreateClientRateCardPage />} />
+              <Route path="/client-rate-cards/edit/:id" element={<CreateClientRateCardPage />} />
               <Route path="/vendor-rate-contracts" element={<VendorRateContractsPage />} />
               <Route path="/vendor-rate-contracts/create" element={<CreateVendorRateContractPage />} />
               <Route path="/vendor-rate-contracts/edit/:id" element={<CreateVendorRateContractPage />} />

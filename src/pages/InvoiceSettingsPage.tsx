@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '@/services/api'
 import { Settings, Trash2, Plus, Pencil, Check, X, ChevronDown, ChevronRight, Building2, GitBranch } from 'lucide-react'
+import ConfirmPopup from '@/components/ui/ConfirmPopup'
 
 const PAYMENT_TERMS_OPTIONS = [
   { value: 'Immediate', label: 'Immediate Payment' },
@@ -24,6 +25,10 @@ export default function InvoiceSettingsPage() {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editTerms, setEditTerms] = useState('')
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set())
+
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [saveError, setSaveError] = useState('')
+  const [editError, setEditError] = useState('')
 
   // Form state
   const [selectedCustomer, setSelectedCustomer] = useState('')
@@ -50,6 +55,7 @@ export default function InvoiceSettingsPage() {
   const handleSave = async () => {
     if (!selectedCustomer || !selectedTerms) return
     setSaving(true)
+    setSaveError('')
     try {
       await api.post('/invoice-settings', {
         customerId: selectedCustomer,
@@ -59,17 +65,17 @@ export default function InvoiceSettingsPage() {
       setSelectedCustomer('')
       setSelectedTerms('')
     } catch (e: any) {
-      alert(e.response?.data?.error || 'Failed to save')
+      setSaveError(e.response?.data?.error || 'Failed to save')
     }
     setSaving(false)
   }
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Remove this invoice setting?')) return
     try {
       await api.delete(`/invoice-settings/${id}`)
       await fetchSettings()
     } catch (e) { console.error(e) }
+    setConfirmDeleteId(null)
   }
 
   const handleEdit = (s: any) => {
@@ -80,6 +86,7 @@ export default function InvoiceSettingsPage() {
   const handleEditSave = async (s: any) => {
     if (!editTerms) return
     setSaving(true)
+    setEditError('')
     try {
       await api.post('/invoice-settings', {
         customerId: s.customerId?._id || s.customerId,
@@ -89,7 +96,7 @@ export default function InvoiceSettingsPage() {
       setEditingId(null)
       setEditTerms('')
     } catch (e: any) {
-      alert(e.response?.data?.error || 'Failed to update')
+      setEditError(e.response?.data?.error || 'Failed to update')
     }
     setSaving(false)
   }
@@ -172,15 +179,18 @@ export default function InvoiceSettingsPage() {
         </td>
         <td className="px-6 py-4">
           {editingId === s._id ? (
-            <select
-              value={editTerms}
-              onChange={(e) => setEditTerms(e.target.value)}
-              className="px-2 py-1 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500"
-            >
-              {PAYMENT_TERMS_OPTIONS.map(opt => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
+            <div>
+              <select
+                value={editTerms}
+                onChange={(e) => setEditTerms(e.target.value)}
+                className="px-2 py-1 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500"
+              >
+                {PAYMENT_TERMS_OPTIONS.map(opt => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+              {editError && <p className="text-xs text-red-600 mt-1">{editError}</p>}
+            </div>
           ) : (
             <span className="inline-flex px-2.5 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800">
               {getTermsLabel(s.paymentTerms)}
@@ -199,7 +209,7 @@ export default function InvoiceSettingsPage() {
                 <button onClick={() => handleEditSave(s)} disabled={saving} className="text-green-600 hover:text-green-800" title="Save">
                   <Check className="h-4 w-4" />
                 </button>
-                <button onClick={() => { setEditingId(null); setEditTerms('') }} className="text-gray-500 hover:text-gray-700" title="Cancel">
+                <button onClick={() => { setEditingId(null); setEditTerms(''); setEditError('') }} className="text-gray-500 hover:text-gray-700" title="Cancel">
                   <X className="h-4 w-4" />
                 </button>
               </>
@@ -208,7 +218,7 @@ export default function InvoiceSettingsPage() {
                 <button onClick={() => handleEdit(s)} className="text-primary-600 hover:text-primary-800" title="Edit">
                   <Pencil className="h-4 w-4" />
                 </button>
-                <button onClick={() => handleDelete(s._id)} className="text-red-500 hover:text-red-700" title="Delete">
+                <button onClick={() => setConfirmDeleteId(s._id)} className="text-red-500 hover:text-red-700" title="Delete">
                   <Trash2 className="h-4 w-4" />
                 </button>
               </>
@@ -221,6 +231,14 @@ export default function InvoiceSettingsPage() {
 
   return (
     <div className="space-y-6">
+      {confirmDeleteId && (
+        <ConfirmPopup
+          message="Remove this invoice setting? This cannot be undone."
+          confirmLabel="Remove"
+          onConfirm={() => handleDelete(confirmDeleteId)}
+          onCancel={() => setConfirmDeleteId(null)}
+        />
+      )}
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Invoice Settings</h1>
         <p className="text-gray-600">Configure invoice payment terms per client (HQ or branch). Each branch can have its own setting; if not set, it inherits from HQ.</p>
@@ -271,6 +289,7 @@ export default function InvoiceSettingsPage() {
             </button>
           </div>
         </div>
+        {saveError && <p className="text-sm text-red-600 mt-3">{saveError}</p>}
       </div>
 
       {/* Grouped Settings */}
