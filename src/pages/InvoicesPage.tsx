@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FileText, Download, Layers, ExternalLink, Search, X, CheckCircle2, CreditCard, Lock } from 'lucide-react';
+import { FileText, Download, Layers, ExternalLink, Search, X, CheckCircle2, CreditCard, Lock, ShieldAlert, AlertTriangle } from 'lucide-react';
 import { invoiceService } from '@/services/invoiceService';
 import { paymentService } from '@/services/paymentService';
 import { customersApi } from '@/services/api';
@@ -17,6 +17,26 @@ const STATUS_COLOR: Record<string, string> = {
 const SECTION_TABS = [
   { key: 'consolidated', label: 'Consolidated Invoices', icon: Layers },
   { key: 'invoices',     label: 'Invoices',              icon: FileText },
+  { key: 'vendor',       label: 'Vendor Invoices',       icon: ShieldAlert },
+];
+
+const MATCH_STATUS_STYLES: Record<string, string> = {
+  matched:        'bg-green-100 text-green-800',
+  partial:        'bg-yellow-100 text-yellow-800',
+  pending_review: 'bg-orange-100 text-orange-800',
+  approved:       'bg-green-100 text-green-800',
+  rejected:       'bg-red-100 text-red-800',
+  mismatched:     'bg-red-100 text-red-800',
+  pending:        'bg-gray-100 text-gray-600',
+};
+
+const MATCH_FILTER_TABS = [
+  { key: '',               label: 'All' },
+  { key: 'pending_review', label: 'Needs Review' },
+  { key: 'matched',        label: 'Matched' },
+  { key: 'partial',        label: 'Partial' },
+  { key: 'approved',       label: 'Approved' },
+  { key: 'rejected',       label: 'Rejected' },
 ];
 
 const SELECT_CLS = 'px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-primary-500 focus:border-primary-500 disabled:bg-gray-50 disabled:text-gray-400';
@@ -31,7 +51,15 @@ const STATUS_TABS = [
 
 export default function InvoicesPage() {
   const navigate = useNavigate();
-  const [section, setSection] = useState<'invoices' | 'consolidated'>('consolidated');
+  const [section, setSection] = useState<'invoices' | 'consolidated' | 'vendor'>('consolidated');
+
+  // Vendor invoices
+  const [vendorInvoices, setVendorInvoices]         = useState<any[]>([]);
+  const [vendorLoading, setVendorLoading]           = useState(true);
+  const [vendorPage, setVendorPage]                 = useState(1);
+  const [vendorTotal, setVendorTotal]               = useState(0);
+  const [vendorPages, setVendorPages]               = useState(0);
+  const [vendorMatchFilter, setVendorMatchFilter]   = useState('');
 
   // Filter state — shared across both sections
   const [clients, setClients]   = useState<any[]>([]);
@@ -116,10 +144,25 @@ export default function InvoicesPage() {
     } catch { /* silent */ } finally { setConLoading(false); }
   }, [conPage, filterStatus, filterClient, filterBranch, search]);
 
+  const fetchVendorInvoices = useCallback(async () => {
+    try {
+      setVendorLoading(true);
+      const params: any = { page: vendorPage, limit: 10, isVendorInvoice: true };
+      if (vendorMatchFilter) params['threeWayMatchStatus'] = vendorMatchFilter;
+      if (search) params.search = search;
+      const r = await invoiceService.getAllInvoices(params);
+      setVendorInvoices(r.invoices || []);
+      setVendorTotal(r.total || 0);
+      setVendorPages(r.totalPages || 0);
+    } catch { /* silent */ } finally { setVendorLoading(false); }
+  }, [vendorPage, vendorMatchFilter, search]);
+
   useEffect(() => { setPage(1); }, [filterStatus, filterClient, filterBranch, search]);
   useEffect(() => { setConPage(1); }, [filterStatus, filterClient, filterBranch, search]);
+  useEffect(() => { setVendorPage(1); }, [vendorMatchFilter, search]);
   useEffect(() => { fetchInvoices(); }, [fetchInvoices]);
   useEffect(() => { fetchConsolidated(); }, [fetchConsolidated]);
+  useEffect(() => { fetchVendorInvoices(); }, [fetchVendorInvoices]);
 
   // Shared filter bar
   const FilterBar = () => (
@@ -453,6 +496,113 @@ export default function InvoicesPage() {
           onClose={() => setProofModal(null)}
           onSuccess={(id) => { setProofModal(null); navigate(`/payments/${id}`); }}
         />
+      )}
+
+      {/* ── VENDOR INVOICES SECTION ── */}
+      {section === 'vendor' && (
+        <div className="space-y-4">
+          {/* Match status filter */}
+          <div className="flex items-center gap-1 bg-gray-50 border border-gray-200 rounded-lg px-2 py-1 w-fit">
+            {MATCH_FILTER_TABS.map(tab => (
+              <button
+                key={tab.key}
+                onClick={() => setVendorMatchFilter(tab.key)}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap transition-all ${
+                  vendorMatchFilter === tab.key
+                    ? 'bg-primary-600 text-white shadow-sm'
+                    : 'text-gray-500 hover:text-gray-800 hover:bg-gray-200'
+                }`}
+              >
+                {tab.label}
+                {tab.key === 'pending_review' && vendorTotal > 0 && vendorMatchFilter !== 'pending_review' && (
+                  <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-orange-500 text-white text-[10px] font-bold">
+                    !
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+
+          {vendorLoading ? (
+            <div className="flex justify-center py-12">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" />
+            </div>
+          ) : vendorInvoices.length === 0 ? (
+            <div className="card p-12 flex flex-col items-center text-center">
+              <ShieldAlert className="h-12 w-12 text-gray-300 mb-3" />
+              <p className="text-gray-900 font-semibold">No vendor invoices found</p>
+              <p className="text-gray-500 text-sm mt-1">Vendor invoices will appear here once submitted.</p>
+            </div>
+          ) : (
+            <div className="card divide-y divide-gray-100">
+              {vendorInvoices.map(inv => {
+                const twm       = inv.threeWayMatch;
+                const matchSt   = twm?.status || 'pending';
+                const score     = twm?.matchScore ?? null;
+                const flagCount = twm?.flags?.length || 0;
+                const critCount = twm?.flags?.filter((f: any) => f.severity === 'critical').length || 0;
+                return (
+                  <div
+                    key={inv._id}
+                    onClick={() => navigate(`/invoices/${inv._id}`)}
+                    className="flex gap-4 px-6 py-4 hover:bg-gray-50 cursor-pointer"
+                  >
+                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5 ${
+                      matchSt === 'pending_review' ? 'bg-orange-50' : 'bg-violet-50'
+                    }`}>
+                      {matchSt === 'pending_review'
+                        ? <AlertTriangle className="w-4 h-4 text-orange-500" />
+                        : <ShieldAlert className="w-4 h-4 text-violet-500" />}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-start justify-between gap-4">
+                        <div>
+                          <p className="text-sm font-bold text-gray-900">{inv.invoiceNumber}</p>
+                          <p className="text-xs text-gray-500 mt-0.5">
+                            {inv.vendorId?.companyName || inv.vendorOrderId?.vendorOrderNumber || '—'}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          {score !== null && (
+                            <span className="text-xs font-semibold text-gray-600">{score}% match</span>
+                          )}
+                          <span className={`px-2 py-0.5 text-[11px] font-semibold rounded-full ${
+                            MATCH_STATUS_STYLES[matchSt] || 'bg-gray-100 text-gray-600'
+                          }`}>
+                            {matchSt.replace('_', ' ').toUpperCase()}
+                          </span>
+                        </div>
+                      </div>
+                      {flagCount > 0 && (
+                        <div className="flex items-center gap-2 mt-1.5">
+                          {critCount > 0 && (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-700 bg-red-50 px-2 py-0.5 rounded-full border border-red-200">
+                              <AlertTriangle className="w-3 h-3" />{critCount} critical
+                            </span>
+                          )}
+                          {flagCount - critCount > 0 && (
+                            <span className="text-[11px] text-yellow-700 bg-yellow-50 px-2 py-0.5 rounded-full border border-yellow-200">
+                              {flagCount - critCount} warning{flagCount - critCount !== 1 ? 's' : ''}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+              {vendorPages > 1 && (
+                <div className="px-6 py-3 border-t border-gray-200 flex items-center justify-between">
+                  <div className="text-sm text-gray-700">Showing {((vendorPage - 1) * 10) + 1}–{Math.min(vendorPage * 10, vendorTotal)} of {vendorTotal}</div>
+                  <div className="flex gap-2">
+                    <button onClick={() => setVendorPage(vendorPage - 1)} disabled={vendorPage === 1} className="btn-secondary disabled:opacity-50">Previous</button>
+                    <button onClick={() => setVendorPage(vendorPage + 1)} disabled={vendorPage === vendorPages} className="btn-secondary disabled:opacity-50">Next</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       )}
     </div>
   );
