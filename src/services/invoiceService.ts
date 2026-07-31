@@ -101,5 +101,21 @@ export const invoiceService = {
       headers: getAuthHeader()
     });
     return response.data;
+  },
+
+  // Get 3-way match result for an invoice
+  getThreeWayMatch: async (invoiceId: string) => {
+    const response = await axios.get(`${API_URL}/invoices/${invoiceId}/three-way-match`, {
+      headers: getAuthHeader()
+    });
+    return response.data;
+  },
+
+  // Submit a review action (approve / reject / override) on a pending_review invoice
+  reviewThreeWayMatch: async (invoiceId: string, body: { action: 'approve' | 'reject' | 'override'; overrideReason?: string }) => {
+    const response = await axios.post(`${API_URL}/invoices/${invoiceId}/three-way-match/review`, body, {
+      headers: getAuthHeader()
+    });
+    return response.data;
   }
 };
