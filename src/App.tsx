@@ -27,9 +27,7 @@ import VendorRateCardsPage from './pages/VendorRateCardsPage'
 import CreateVendorRateCardPage from './pages/CreateVendorRateCardPage'
 import ClientRateCardsPage from './pages/ClientRateCardsPage'
 import CreateClientRateCardPage from './pages/CreateClientRateCardPage'
-import VendorRateContractsPage from './pages/VendorRateContractsPage'
-import CreateVendorRateContractPage from './pages/CreateVendorRateContractPage'
-import VendorRateContractDetailPage from './pages/VendorRateContractDetailPage'
+import RateAgreementsPage from './pages/RateAgreementsPage'
 import VendorComparisonPage from './pages/VendorComparisonPage'
 import VendorPriorityPage from './pages/VendorPriorityPage'
 import VendorsListPage from './pages/VendorsListPage'
@@ -106,11 +104,7 @@ function App() {
               <Route path="/client-rate-cards" element={<ClientRateCardsPage />} />
               <Route path="/client-rate-cards/create" element={<CreateClientRateCardPage />} />
               <Route path="/client-rate-cards/edit/:id" element={<CreateClientRateCardPage />} />
-              <Route path="/vendor-rate-contracts" element={<VendorRateContractsPage />} />
-              <Route path="/vendor-rate-contracts/create" element={<CreateVendorRateContractPage />} />
-              <Route path="/vendor-rate-contracts/edit/:id" element={<CreateVendorRateContractPage />} />
-              <Route path="/vendor-rate-contracts/revise/:id" element={<CreateVendorRateContractPage />} />
-              <Route path="/vendor-rate-contracts/:id" element={<VendorRateContractDetailPage />} />
+              <Route path="/vendor-rate-contracts" element={<RateAgreementsPage />} />
               <Route path="/vendor-comparison" element={<VendorComparisonPage />} />
               <Route path="/vendor-priority" element={<VendorPriorityPage />} />
               <Route path="/vendors" element={<VendorsListPage />} />

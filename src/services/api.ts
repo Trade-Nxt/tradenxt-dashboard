@@ -350,36 +350,20 @@ export const vendorComparisonApi = {
     api.get('/vendor-comparison/scoring-pdf', { responseType: 'blob' }),
 }
 
-export const vendorRateContractsApi = {
-  getAll: (params?: { vendorId?: string; status?: string; expiringSoon?: string; search?: string; page?: number; limit?: number }) =>
-    api.get<any>('/vendor-rate-contracts', { params }),
+export const rateAgreementsApi = {
+  getAll: () =>
+    api.get<any>('/vendor-rate-contracts'),
 
-  getById: (id: string) =>
-    api.get<any>(`/vendor-rate-contracts/${id}`),
-
-  create: (data: any) =>
-    api.post<any>('/vendor-rate-contracts', data),
-
-  update: (id: string, data: any) =>
-    api.put<any>(`/vendor-rate-contracts/${id}`, data),
-
-  approve: (id: string) =>
-    api.post<any>(`/vendor-rate-contracts/${id}/approve`),
-
-  terminate: (id: string, reason: string) =>
-    api.post<any>(`/vendor-rate-contracts/${id}/terminate`, { reason }),
-
-  revise: (id: string, data: any) =>
-    api.post<any>(`/vendor-rate-contracts/${id}/revise`, data),
+  upload: (file: File) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return api.post<any>('/vendor-rate-contracts/upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+  },
 
   remove: (id: string) =>
     api.delete<any>(`/vendor-rate-contracts/${id}`),
-
-  getStats: () =>
-    api.get<any>('/vendor-rate-contracts/stats'),
-
-  priceLookup: (params: { vendorId: string; productId: string; city?: string }) =>
-    api.get<any>('/vendor-rate-contracts/price-lookup', { params }),
 }
 
 export const clientRateCardsApi = {
