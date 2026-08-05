@@ -25,98 +25,11 @@ import {
   Wallet,
   History,
   Trophy,
-  Terminal,
+  ScanText
 } from 'lucide-react'
+import { billParserApi } from '@/services/api'
 import { useAuthStore } from '@/stores/authStore'
 import { cn } from '@/lib/utils'
-
-const ALLOWED_SCRIPTS = [
-  'seedDemoReadyData.js',
-  'seedBasicData.js',
-  'clearData.js',
-  'createAdminUser.js',
-  'migrateVendorRateCards.js',
-]
-
-function ServerConsole({ onClose }: { onClose: () => void }) {
-  const [script, setScript] = useState(ALLOWED_SCRIPTS[0])
-  const [lines, setLines] = useState<{ type: string; text: string }[]>([])
-  const [running, setRunning] = useState(false)
-  const outputRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (outputRef.current) outputRef.current.scrollTop = outputRef.current.scrollHeight
-  }, [lines])
-
-  const run = async () => {
-    setLines([])
-    setRunning(true)
-    const token = localStorage.getItem('adminToken')
-    const { api } = await import('@/services/api')
-    const baseURL = (api.defaults.baseURL || '').replace(/\/api\/v1$/, '')
-    const res = await fetch(`${baseURL}/api/v1/admin/run-script`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ script }),
-    })
-    const reader = res.body!.getReader()
-    const decoder = new TextDecoder()
-    let buf = ''
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      buf += decoder.decode(value, { stream: true })
-      const parts = buf.split('\n\n')
-      buf = parts.pop() ?? ''
-      for (const part of parts) {
-        const line = part.replace(/^data: /, '').trim()
-        if (!line) continue
-        try {
-          const msg = JSON.parse(line)
-          if (msg.type === 'exit') setRunning(false)
-          else setLines(prev => [...prev, msg])
-        } catch { /* ignore */ }
-      }
-    }
-    setRunning(false)
-  }
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={onClose}>
-      <div className="w-[700px] max-w-[95vw] bg-gray-950 rounded-xl shadow-2xl border border-gray-700 flex flex-col" style={{ height: '520px' }} onClick={e => e.stopPropagation()}>
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-700">
-          <Terminal className="h-4 w-4 text-green-400" />
-          <span className="text-green-400 font-mono text-sm font-semibold">Server Console</span>
-          <select
-            value={script}
-            onChange={e => setScript(e.target.value)}
-            disabled={running}
-            className="ml-auto bg-gray-800 text-gray-200 text-xs font-mono border border-gray-600 rounded px-2 py-1 focus:outline-none"
-          >
-            {ALLOWED_SCRIPTS.map(s => <option key={s} value={s}>{s}</option>)}
-          </select>
-          <button
-            onClick={run}
-            disabled={running}
-            className="px-3 py-1 text-xs font-mono bg-green-700 hover:bg-green-600 disabled:opacity-50 text-white rounded"
-          >
-            {running ? 'Running…' : '▶ Run'}
-          </button>
-          <button onClick={onClose} className="text-gray-400 hover:text-white text-lg leading-none ml-1">✕</button>
-        </div>
-        <div ref={outputRef} className="flex-1 overflow-y-auto p-4 font-mono text-xs space-y-0.5">
-          {lines.length === 0 && !running && (
-            <p className="text-gray-500">Select a script and press Run.</p>
-          )}
-          {lines.map((l, i) => (
-            <pre key={i} className={cn('whitespace-pre-wrap break-all', l.type === 'stderr' ? 'text-red-400' : 'text-green-300')}>{l.text}</pre>
-          ))}
-          {running && <span className="text-yellow-400 animate-pulse">● running…</span>}
-        </div>
-      </div>
-    </div>
-  )
-}
 
 interface DashboardLayoutProps {
   children: ReactNode
@@ -139,10 +52,10 @@ const navigation = [
   { name: 'Reports', href: '/reports', icon: BarChart3 },
   { name: 'Vendor Rate Cards', href: '/vendor-rate-cards', icon: IndianRupee },
   { name: 'Client Rate Cards', href: '/client-rate-cards', icon: IndianRupee },
-  { name: 'Rate Agreements', href: '/vendor-rate-contracts', icon: ScrollText },
+  { name: 'Rate Contracts', href: '/vendor-rate-contracts', icon: ScrollText },
   { name: 'Vendor Compare', href: '/vendor-comparison', icon: GitCompare },
   { name: 'Vendor Priority', href: '/vendor-priority', icon: Trophy },
-  { name: 'Onboarding Requests', href: '/vendor-requests', icon: ClipboardList, badge: true },
+  { name: 'Onboarding Requests', href: '/vendor-requests', icon: ClipboardList },
   { name: 'Catalog Uploads', href: '/vendor-catalog-uploads', icon: Upload },
 ]
 
@@ -154,8 +67,9 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [pendingCount, setPendingCount] = useState(0)
   const [showUpcoming, setShowUpcoming] = useState(false)
-  const [showConsole, setShowConsole] = useState(false)
+  const [billParsing, setBillParsing] = useState(false)
   const upcomingRef = useRef<HTMLDivElement>(null)
+  const billFileRef = useRef<HTMLInputElement>(null)
   const location = useLocation()
   const { user, logout, checkAuth } = useAuthStore()
 
@@ -243,16 +157,38 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             <div className="flex flex-1" />
             <div className="flex items-center gap-x-4 lg:gap-x-6">
               <div className="flex items-center gap-x-3">
-                {/* Server Console — super_admin only */}
-                {user?.role === 'super_admin' && (
-                  <button
-                    onClick={() => setShowConsole(true)}
-                    className="flex items-center justify-center w-8 h-8 rounded-full bg-gray-800 hover:bg-gray-700 text-green-400"
-                    title="Server Console"
-                  >
-                    <Terminal className="h-4 w-4" />
-                  </button>
-                )}
+                {/* Bill Parser */}
+                <input
+                  ref={billFileRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0]
+                    if (!file) return
+                    e.target.value = ''
+                    setBillParsing(true)
+                    try {
+                      const res = await billParserApi.parse(file)
+                      console.log('[BillParser] Result:', JSON.stringify(res.data, null, 2))
+                    } catch (err: any) {
+                      console.error('[BillParser] Error:', err?.response?.data || err.message)
+                    } finally {
+                      setBillParsing(false)
+                    }
+                  }}
+                />
+                <button
+                  onClick={() => billFileRef.current?.click()}
+                  disabled={billParsing}
+                  className="flex items-center justify-center w-8 h-8 rounded-full bg-blue-100 hover:bg-blue-200 text-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  title="Parse Bill / Invoice"
+                >
+                  {billParsing
+                    ? <span className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+                    : <ScanText className="h-4 w-4" />}
+                </button>
+
                 {/* Upcoming features */}
                 <div ref={upcomingRef} className="relative">
                   <button
@@ -296,9 +232,6 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           {children}
         </main>
       </div>
-
-      {/* Server Console modal */}
-      {showConsole && <ServerConsole onClose={() => setShowConsole(false)} />}
     </div>
   )
 }
