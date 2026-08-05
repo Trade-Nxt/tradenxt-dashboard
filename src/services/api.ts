@@ -94,7 +94,7 @@ export const usersApi = {
 }
 
 export const productsApi = {
-  getAll: (params?: { page?: number; limit?: number; search?: string; category?: string }) =>
+  getAll: (params?: { page?: number; limit?: number; search?: string; category?: string; categoryId?: string }) =>
     api.get<ApiResponse<{ products: Product[]; total: number; pages: number }>>('/products', { params }),
   
   getById: (id: string) =>

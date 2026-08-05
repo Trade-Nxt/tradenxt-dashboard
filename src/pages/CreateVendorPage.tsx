@@ -44,8 +44,6 @@ interface VendorData {
     portalAccess?: boolean
     password?: string
   }
-  ownerType?: string
-  ownerClientId?: string
 }
 
 const STEPS = [
@@ -78,8 +76,6 @@ export default function CreateVendorPage() {
     categories: [],
     documents: [],
     settings: { paymentTerms: 'net_30', creditDays: 30, preferredDeliveryDays: ['Mon','Tue','Wed','Thu','Fri'], isActive: true, portalAccess: true },
-    ownerType: 'tradenxt',
-    ownerClientId: ''
   })
   // Note: Categories step removed — vendor mapping with all categories is auto-created on backend
 
@@ -150,8 +146,6 @@ export default function CreateVendorPage() {
           isActive: v.isActive ?? true,
           portalAccess: v.portalAccess ?? false,
         },
-        ownerType: v.ownerType || 'tradenxt',
-        ownerClientId: v.ownerClientId?._id || v.ownerClientId || '',
       })
     } catch (error) {
       notify.error('Failed to load vendor data')
@@ -167,7 +161,6 @@ export default function CreateVendorPage() {
 
   const validateStep = (): string => {
     if (currentStep === 1) {
-      if (!vendorData.ownerClientId) return 'Please select a client for this vendor'
       const cd = vendorData.companyDetails
       if (!cd.companyName?.trim()) return 'Company name is required'
       if (!cd.contactDetails?.primaryContact?.trim()) return 'Primary contact is required'
@@ -205,8 +198,8 @@ export default function CreateVendorPage() {
     bankDetails: vendorData.bankDetails,
     addresses: vendorData.addresses,
     settings: vendorData.settings,
-    ownerType: vendorData.ownerType || 'tradenxt',
-    ownerClientId: vendorData.ownerClientId || null,
+    ownerType: 'tradenxt',
+    ownerClientId: null,
   })
 
   // Persist data silently (no success toast)

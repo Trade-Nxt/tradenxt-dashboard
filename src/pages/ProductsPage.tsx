@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Search, Edit, Trash2, Upload, Image } from 'lucide-react'
 import { toast } from 'sonner'
-import { productsApi, api } from '@/services/api'
+import { productsApi, categoriesApi, api } from '@/services/api'
 
 interface Product {
   _id: string
@@ -31,6 +31,8 @@ export default function ProductsPage() {
   const [bulkDeleting, setBulkDeleting] = useState(false)
   const [categoryMargins, setCategoryMargins] = useState<Record<string, number>>({})
   const [itemOverrides, setItemOverrides] = useState<Record<string, number>>({})
+  const [categories, setCategories] = useState<{ _id: string; label: string }[]>([])
+  const searchDebounce = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const allSelected = products.length > 0 && products.every(p => selectedIds.has(p._id))
   const someSelected = selectedIds.size > 0
@@ -85,7 +87,8 @@ export default function ProductsPage() {
       const response = await productsApi.getAll({
         page,
         limit: 10,
-        search: search || undefined
+        search: search || undefined,
+        categoryId: category || undefined
       })
       setProducts(response.data.products || [])
       setTotal(response.data.pagination?.total || 0)
@@ -101,9 +104,32 @@ export default function ProductsPage() {
   useEffect(() => {
     setSelectedIds(new Set())
     fetchProducts()
-  }, [page, search, category])
+  }, [page, category])
 
   useEffect(() => {
+    if (searchDebounce.current) clearTimeout(searchDebounce.current)
+    searchDebounce.current = setTimeout(() => {
+      setPage(1)
+      fetchProducts()
+    }, 300)
+    return () => { if (searchDebounce.current) clearTimeout(searchDebounce.current) }
+  }, [search])
+
+  useEffect(() => {
+    categoriesApi.getAll({ limit: 200 }).then(res => {
+      const cats = res.data.categories || []
+      const seen = new Set<string>()
+      const list: { _id: string; label: string }[] = []
+      cats.forEach((c: any) => {
+        if (!seen.has(c._id)) {
+          seen.add(c._id)
+          list.push({ _id: c._id, label: c.level2SubCategory || c.level1MainCategory || c.name || c._id })
+        }
+      })
+      list.sort((a, b) => a.label.localeCompare(b.label))
+      setCategories(list)
+    }).catch(() => {})
+
     api.get('/margins/category').then(res => {
       const margins = res.data.data || []
       const map: Record<string, number> = {}
@@ -124,10 +150,9 @@ export default function ProductsPage() {
     }).catch(() => {})
   }, [])
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault()
+  const handleCategoryChange = (val: string) => {
+    setCategory(val)
     setPage(1)
-    fetchProducts()
   }
 
   return (
@@ -174,24 +199,30 @@ export default function ProductsPage() {
 
       {/* Search and Filters */}
       <div className="card p-4">
-        <form onSubmit={handleSearch} className="flex gap-4">
+        <div className="flex gap-4">
           <div className="flex-1">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
               <input
                 type="text"
-                placeholder="Search products..."
+                placeholder="Search by name, SKU, or brand..."
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => { setSearch(e.target.value); setPage(1) }}
                 className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
               />
             </div>
           </div>
-
-          <button type="submit" className="btn-primary">
-            Search
-          </button>
-        </form>
+          <select
+            value={category}
+            onChange={(e) => handleCategoryChange(e.target.value)}
+            className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 min-w-[180px]"
+          >
+            <option value="">All Categories</option>
+            {categories.map(c => (
+              <option key={c._id} value={c._id}>{c.label}</option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {/* Products Table */}

@@ -33,14 +33,18 @@ type Tab = 'receivables' | 'payables'
 export default function PaymentsPage() {
   const [tab, setTab]       = useState<Tab>('receivables')
   const [escrow, setEscrow] = useState<any>(null)
+  const [platformBalance, setPlatformBalance] = useState<number | null>(null)
   const navigate = useNavigate()
 
-  useEffect(() => {
+  const refreshKpis = () => {
     api.get('/payments/escrow').then(r => setEscrow(r.data.data)).catch(() => {})
-  }, [])
+    api.get('/wallet/admin/platform').then(r => setPlatformBalance(r.data.data?.wallet?.balance ?? null)).catch(() => {})
+  }
+
+  useEffect(() => { refreshKpis() }, [])
 
   const escrowKpis = escrow ? [
-    { icon: Wallet,          label: 'Escrow Balance',  value: escrow.escrowBalance,                              color: 'bg-blue-50 text-blue-600',   sub: 'Platform wallet',       onClick: () => navigate('/wallet') },
+    { icon: Wallet,          label: 'Escrow Balance',  value: platformBalance ?? escrow.escrowBalance,                              color: 'bg-blue-50 text-blue-600',   sub: 'Platform wallet',       onClick: () => navigate('/wallet') },
     { icon: ArrowDownToLine, label: 'Client Pending',  value: escrow.clientPendingTotal,                         color: 'bg-amber-50 text-amber-600', sub: 'Closed cycles — payment due', openCycles: escrow.clientOpenCyclesTotal, openCount: escrow.clientOpenCyclesCount, totalExposure: escrow.clientTotalExposure },
     { icon: ArrowUpFromLine, label: 'Vendor Pending',  value: escrow.vendorPendingTotal,                         color: 'bg-violet-50 text-violet-600', sub: 'Payables outstanding' },
     { icon: IndianRupee,     label: 'Margin Earned',   value: escrow.marginEarned + escrow.platformFeesEarned,   color: 'bg-green-50 text-green-600', sub: 'Net platform revenue' },
@@ -123,15 +127,15 @@ export default function PaymentsPage() {
         </nav>
       </div>
 
-      {tab === 'receivables' && <ClientReceivablesTab navigate={navigate} />}
-      {tab === 'payables'    && <VendorPayablesTab />}
+      {tab === 'receivables' && <ClientReceivablesTab navigate={navigate} onAction={refreshKpis} />}
+      {tab === 'payables'    && <VendorPayablesTab onAction={refreshKpis} />}
     </div>
   )
 }
 
 // ─── Client Receivables ───────────────────────────────────────────────────────
 
-function ClientReceivablesTab({ navigate }: { navigate: any }) {
+function ClientReceivablesTab({ navigate, onAction }: { navigate: any; onAction?: () => void }) {
   const [payments, setPayments]         = useState<any[]>([])
   const [loading, setLoading]           = useState(true)
   const [filterStatus, setFilterStatus] = useState('')
@@ -161,7 +165,7 @@ function ClientReceivablesTab({ navigate }: { navigate: any }) {
   const handleMarkPaid = async () => {
     if (!proofModal) return
     setMarking(true)
-    try { await api.post(`/payments/client/${proofModal.id}/pay`); fetchData(); setProofModal(null) }
+    try { await api.post(`/payments/client/${proofModal.id}/pay`); fetchData(); setProofModal(null); onAction?.() }
     catch (e: any) { alert(e.response?.data?.error || 'Failed') }
     setMarking(false)
   }
@@ -369,7 +373,7 @@ function ClientReceivablesTab({ navigate }: { navigate: any }) {
           invoiceNumber={proofModal.invoiceNumber || ''}
           amount={proofModal.amount}
           onClose={() => setProofModal(null)}
-          onSuccess={() => { setProofModal(null); fetchData(); }}
+          onSuccess={() => { setProofModal(null); fetchData(); onAction?.() }}
         />
       )}
     </div>
@@ -378,7 +382,7 @@ function ClientReceivablesTab({ navigate }: { navigate: any }) {
 
 // ─── Vendor Payables (logic unchanged) ───────────────────────────────────────
 
-function VendorPayablesTab() {
+function VendorPayablesTab({ onAction }: { onAction?: () => void }) {
   const [payments, setPayments]         = useState<any[]>([])
   const [loading, setLoading]           = useState(true)
   const [filterStatus, setFilterStatus] = useState('')
@@ -409,7 +413,7 @@ function VendorPayablesTab() {
   const handleSettle = async () => {
     if (!confirmSettle) return
     setActioning(true)
-    try { await api.post(`/payments/vendor/${confirmSettle.id}/settle`); fetchData(); setConfirmSettle(null) }
+    try { await api.post(`/payments/vendor/${confirmSettle.id}/settle`); fetchData(); setConfirmSettle(null); onAction?.() }
     catch (e: any) { alert(e.response?.data?.error || 'Failed') }
     setActioning(false)
   }
@@ -417,7 +421,7 @@ function VendorPayablesTab() {
   const handleConfirmDelivery = async () => {
     if (!confirmDelivery) return
     setActioning(true)
-    try { await api.post(`/payments/vendor/${confirmDelivery.id}/confirm-delivery`); fetchData(); setConfirmDelivery(null) }
+    try { await api.post(`/payments/vendor/${confirmDelivery.id}/confirm-delivery`); fetchData(); setConfirmDelivery(null); onAction?.() }
     catch (e: any) { alert(e.response?.data?.error || 'Failed') }
     setActioning(false)
   }
