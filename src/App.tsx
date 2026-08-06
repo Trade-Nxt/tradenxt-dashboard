@@ -32,6 +32,7 @@ import VendorComparisonPage from './pages/VendorComparisonPage'
 import VendorPriorityPage from './pages/VendorPriorityPage'
 import VendorsListPage from './pages/VendorsListPage'
 import CreateVendorPage from './pages/CreateVendorPage'
+import VendorBulkUploadPage from './pages/VendorBulkUploadPage'
 import VendorCredentialsPage from './pages/VendorCredentialsPage'
 import VendorMappingPage from './pages/VendorMappingPage'
 import VendorRequestsPage from './pages/VendorRequestsPage'
@@ -108,6 +109,7 @@ function App() {
               <Route path="/vendor-comparison" element={<VendorComparisonPage />} />
               <Route path="/vendor-priority" element={<VendorPriorityPage />} />
               <Route path="/vendors" element={<VendorsListPage />} />
+              <Route path="/vendors/bulk-upload" element={<VendorBulkUploadPage />} />
               <Route path="/vendors/create" element={<CreateVendorPage />} />
               <Route path="/vendors/edit/:id" element={<CreateVendorPage />} />
               <Route path="/vendors/:id/credentials" element={<VendorCredentialsPage />} />

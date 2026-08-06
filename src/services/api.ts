@@ -293,6 +293,29 @@ export const vendorOnboardingApi = {
     api.patch<any>(`/vendor-requests/${id}/notes`, { notes }),
 }
 
+export const bulkVendorsApi = {
+  downloadTemplate: () =>
+    api.get('/vendors/bulk/template', { responseType: 'blob' }),
+
+  validate: (file: File) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return api.post<any>('/vendors/bulk/validate', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000,
+    })
+  },
+
+  import: (file: File) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return api.post<any>('/vendors/bulk/import', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 120000,
+    })
+  },
+}
+
 export const vendorsApi = {
   getAll: (params?: { page?: number; limit?: number; search?: string; status?: string; ownerType?: string }) =>
     api.get<any>('/vendors', { params }),

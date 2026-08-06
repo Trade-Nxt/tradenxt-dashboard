@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Search, Edit, Trash2, KeyRound, GitMerge } from 'lucide-react'
+import { Plus, Search, Edit, Trash2, KeyRound, GitMerge, Upload } from 'lucide-react'
 import { toast } from 'sonner'
-import { vendorsApi, api } from '@/services/api'
+import { vendorsApi } from '@/services/api'
 import { formatDate } from '@/lib/utils'
 
 export default function VendorsListPage() {
@@ -16,7 +16,6 @@ export default function VendorsListPage() {
   const [pages, setPages] = useState(0)
 
   const [vendorCredStatus, setVendorCredStatus] = useState<Record<string, boolean>>({})
-  const [vendorInvoiceStatus, setVendorInvoiceStatus] = useState<Record<string, boolean>>({})
 
   const fetchVendors = async () => {
     try {
@@ -35,11 +34,7 @@ export default function VendorsListPage() {
         else statusMap[list[i]._id] = true
       })
       setVendorCredStatus(statusMap)
-      // Fetch invoice setting status in batch
-      try {
-        const invoiceRes = await api.post('/invoice-settings/check-batch', { vendorIds: list.map((v: any) => v._id) })
-        setVendorInvoiceStatus(invoiceRes.data.data || {})
-      } catch { setVendorInvoiceStatus({}) }
+
     } catch (error: any) {
       toast.error(error.response?.data?.error || 'Failed to fetch vendors')
     } finally {
@@ -92,10 +87,16 @@ export default function VendorsListPage() {
           <h1 className="text-2xl font-bold text-gray-900">Vendors</h1>
           <p className="text-gray-600">Manage vendor accounts and onboarding</p>
         </div>
-        <button onClick={() => navigate('/vendors/create')} className="btn-primary flex items-center gap-2">
-          <Plus className="h-4 w-4" />
-          Onboard Vendor
-        </button>
+        <div className="flex items-center gap-3">
+          <button onClick={() => navigate('/vendors/bulk-upload')} className="btn-secondary flex items-center gap-2">
+            <Upload className="h-4 w-4" />
+            Bulk Upload
+          </button>
+          <button onClick={() => navigate('/vendors/create')} className="btn-primary flex items-center gap-2">
+            <Plus className="h-4 w-4" />
+            Onboard Vendor
+          </button>
+        </div>
       </div>
 
       {/* Search + Filter */}
@@ -168,11 +169,7 @@ export default function VendorsListPage() {
                         <div>
                           <div className="text-sm font-medium text-gray-900">{vendor.companyName}</div>
                           <div className="text-sm text-gray-500">{vendor.address?.city}, {vendor.address?.state}</div>
-                          {vendorInvoiceStatus[vendor._id] === false && (
-                            <span className="inline-flex items-center mt-1 px-2 py-0.5 text-xs font-medium rounded-full bg-red-100 text-red-700">
-                              Invoice settings are not configured
-                            </span>
-                          )}
+
                         </div>
                       </div>
                     </td>
