@@ -190,8 +190,8 @@ export default function InvoiceDetailPage() {
         <InvoicePrintTemplate invoice={printInvoice} company={companyConfig} />
       </div>
 
-      {/* ── 3-Way Match Panel ── */}
-      {twm && (
+      {/* ── 3-Way Match Panel ── (disabled for consolidated invoices) */}
+      {twm && invoice.invoiceType !== 'consolidated' && (
         <div className="bg-white rounded-xl border border-gray-200 shadow-sm print:hidden">
           {/* Header */}
           <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
