@@ -11,8 +11,8 @@ const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/;
 const companySchema = z.object({
   companyName: z.string().min(1, 'Company name is required'),
   clientHandle: z.string().regex(/^[a-z0-9-]+$/, 'Only lowercase letters, numbers, and hyphens allowed').or(z.literal('')).optional(),
-  gstNumber: z.string().regex(GST_REGEX, 'Invalid GST format (e.g. 22AAAAA0000A1Z5)').or(z.literal('')).optional(),
-  panNumber: z.string().regex(PAN_REGEX, 'Invalid PAN format (e.g. AAAAA0000A)').or(z.literal('')).optional(),
+  gstNumber: z.string().min(1, 'GST number is required').regex(GST_REGEX, 'Invalid GST format (e.g. 22AAAAA0000A1Z5)'),
+  panNumber: z.string().min(1, 'PAN number is required').regex(PAN_REGEX, 'Invalid PAN format (e.g. AAAAA0000A)'),
   primaryContact: z.string().min(1, 'Primary contact is required'),
   email: z.string().email('Invalid email'),
   phone: z.string().regex(/^[0-9]{10}$/, 'Phone must be exactly 10 digits'),
@@ -330,7 +330,7 @@ export default function CompanyDetailsStep({ data, onUpdate, savedCustomerId }: 
         )}
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">GST Number</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">GST Number *</label>
           <input
             {...register('gstNumber')}
             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-sm uppercase"
@@ -340,7 +340,7 @@ export default function CompanyDetailsStep({ data, onUpdate, savedCustomerId }: 
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">PAN Number</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">PAN Number *</label>
           <input
             {...register('panNumber')}
             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-sm uppercase"
