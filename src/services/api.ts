@@ -72,6 +72,14 @@ export const customersApi = {
   toggleBYV: (id: string, byvEnabled: boolean) =>
     api.patch<ApiResponse<{ byvEnabled: boolean }>>(`/customers/${id}/byv`, { byvEnabled }),
 
+  uploadLogo: (id: string, file: File) => {
+    const formData = new FormData()
+    formData.append('logo', file)
+    return api.post<{ logoUrl: string }>(`/customers/${id}/logo`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+  },
+
   exportAll: () =>
     api.get<ApiResponse<{ customers: any[] }>>('/customers', { params: { limit: 1000, page: 1 } }),
 
@@ -351,6 +359,14 @@ export const vendorsApi = {
     api.post<any>(`/vendors/${id}/documents`, formData, {
       headers: { 'Content-Type': 'multipart/form-data' }
     }),
+
+  uploadLogo: (id: string, file: File) => {
+    const formData = new FormData()
+    formData.append('logo', file)
+    return api.post<{ logoUrl: string }>(`/vendors/${id}/logo`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+  },
 }
 
 export const vendorComparisonApi = {

@@ -12,6 +12,9 @@ import VendorSettingsStep from '@/components/vendors/steps/VendorSettingsStep'
 interface VendorData {
   companyDetails: {
     companyName?: string
+    vendorHandle?: string
+    logoUrl?: string | null
+    _pendingLogoFile?: File
     brandName?: string
     gstNumber?: string
     panNumber?: string
@@ -103,6 +106,8 @@ export default function CreateVendorPage() {
       setVendorData({
         companyDetails: {
           companyName: v.companyName || '',
+          vendorHandle: v.vendorHandle || '',
+          logoUrl: v.logoUrl || null,
           brandName: v.brandName || '',
           gstNumber: v.gstin || '',
           panNumber: v.pan || '',
@@ -163,6 +168,8 @@ export default function CreateVendorPage() {
     if (currentStep === 1) {
       const cd = vendorData.companyDetails
       if (!cd.companyName?.trim()) return 'Company name is required'
+      if (!cd.vendorHandle?.trim()) return 'Vendor handle is required'
+      if (cd.vendorHandle && !/^[a-z0-9-]+$/.test(cd.vendorHandle)) return 'Vendor handle can only contain lowercase letters, numbers, and hyphens'
       if (!cd.contactDetails?.primaryContact?.trim()) return 'Primary contact is required'
       if (!cd.contactDetails?.email?.trim()) return 'Email is required'
       if (cd.contactDetails?.email && !/^[^@]+@[^@]+\.[^@]+$/.test(cd.contactDetails.email)) return 'Invalid email format'
@@ -191,6 +198,8 @@ export default function CreateVendorPage() {
 
   const buildPayload = (): any => ({
     companyName: vendorData.companyDetails.companyName,
+    vendorHandle: vendorData.companyDetails.vendorHandle || undefined,
+    logoUrl: vendorData.companyDetails.logoUrl || undefined,
     brandName: vendorData.companyDetails.brandName || null,
     gstNumber: vendorData.companyDetails.gstNumber,
     panNumber: vendorData.companyDetails.panNumber,
@@ -212,6 +221,13 @@ export default function CreateVendorPage() {
         const res = await vendorsApi.create(buildPayload())
         const newId = res.data?.data?.vendor?.id || res.data?.vendor?._id
         if (newId) setSavedVendorId(newId)
+      }
+      // Upload pending logo if present
+      if (vendorData.companyDetails._pendingLogoFile) {
+        const vid = savedVendorId
+        if (vid) {
+          try { await vendorsApi.uploadLogo(vid, vendorData.companyDetails._pendingLogoFile) } catch { /* non-fatal */ }
+        }
       }
       return true
     } catch {
@@ -269,9 +285,15 @@ export default function CreateVendorPage() {
     try {
       if (savedVendorId) {
         await vendorsApi.update(savedVendorId, buildPayload())
+        if (vendorData.companyDetails._pendingLogoFile) {
+          try { await vendorsApi.uploadLogo(savedVendorId, vendorData.companyDetails._pendingLogoFile) } catch { /* non-fatal */ }
+        }
       } else {
         const res = await vendorsApi.create(buildPayload())
         const vendorId = res.data?.data?.vendor?.id
+        if (vendorId && vendorData.companyDetails._pendingLogoFile) {
+          try { await vendorsApi.uploadLogo(vendorId, vendorData.companyDetails._pendingLogoFile) } catch { /* non-fatal */ }
+        }
         // Upload certifications sequentially after vendor creation
         const certRows: { type: string; file: File }[] = (vendorData as any)._certifications || []
         for (const cert of certRows) {
@@ -373,7 +395,7 @@ export default function CreateVendorPage() {
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" />
             </div>
           ) : (
-            <CurrentStepComponent data={vendorData} onUpdate={updateVendorData} isEditMode={isEditMode} />
+            <CurrentStepComponent data={vendorData} onUpdate={updateVendorData} isEditMode={isEditMode} savedVendorId={savedVendorId} />
           )}
         </div>
 

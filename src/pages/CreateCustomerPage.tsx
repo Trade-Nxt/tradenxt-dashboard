@@ -14,6 +14,9 @@ import SettingsStep from '@/components/customers/steps/SettingsStep'
 interface CustomerData {
   companyDetails: {
     companyName?: string
+    clientHandle?: string
+    logoUrl?: string | null
+    _pendingLogoFile?: File
     gstNumber?: string
     panNumber?: string
     customerType?: 'main_admin' | 'branch'
@@ -79,6 +82,8 @@ export default function CreateCustomerPage() {
       setCustomerData({
         companyDetails: {
           companyName: c.companyName || '',
+          clientHandle: c.clientHandle || '',
+          logoUrl: c.logoUrl || null,
           gstNumber: c.gstNumber || c.gstin || '',
           panNumber: c.panNumber || '',
           customerType: c.customerType || 'main_admin',
@@ -115,6 +120,8 @@ export default function CreateCustomerPage() {
       const cd = customerData.companyDetails
       if (!cd.customerType) return 'Please select a customer type'
       if (!cd.companyName?.trim()) return 'Company name is required'
+      if (cd.customerType === 'main_admin' && !cd.clientHandle?.trim()) return 'Client handle is required for main clients'
+      if (cd.customerType === 'main_admin' && cd.clientHandle && !/^[a-z0-9-]+$/.test(cd.clientHandle)) return 'Client handle can only contain lowercase letters, numbers, and hyphens'
       if (!cd.contactDetails?.email?.trim()) return 'Company email is required'
       if (!cd.contactDetails?.phone?.trim()) return 'Phone number is required'
       if (!cd.contactDetails?.primaryContact?.trim()) return 'Primary contact name is required'
@@ -143,6 +150,8 @@ export default function CreateCustomerPage() {
     const rawGst = data.companyDetails.gstNumber?.trim().toUpperCase() || ''
     const payload: any = {
       companyName: data.companyDetails.companyName,
+      clientHandle: data.companyDetails.clientHandle || undefined,
+      logoUrl: data.companyDetails.logoUrl || undefined,
       gstNumber: rawGst || undefined,
       gstin: GSTIN_REGEX.test(rawGst) ? rawGst : undefined,
       panNumber: data.companyDetails.panNumber,
@@ -157,13 +166,20 @@ export default function CreateCustomerPage() {
       // users intentionally omitted — sent only on final submit
     }
     try {
-      if (savedCustomerId) {
-        await customersApi.update(savedCustomerId, payload)
+      let customerId = savedCustomerId
+      if (customerId) {
+        await customersApi.update(customerId, payload)
       } else {
         const res = await customersApi.create(payload)
         const resData = res.data as any
         const newId = resData?.customer?.id || resData?.id
-        if (newId) setSavedCustomerId(newId)
+        if (newId) { setSavedCustomerId(newId); customerId = newId }
+      }
+      // Upload pending logo file if present
+      if (customerId && data.companyDetails._pendingLogoFile) {
+        try {
+          await customersApi.uploadLogo(customerId, data.companyDetails._pendingLogoFile)
+        } catch { /* non-fatal */ }
       }
       return true
     } catch {
@@ -175,6 +191,8 @@ export default function CreateCustomerPage() {
     const rawGst = customerData.companyDetails.gstNumber?.trim().toUpperCase() || ''
     return {
       companyName: customerData.companyDetails.companyName,
+      clientHandle: customerData.companyDetails.clientHandle || undefined,
+      logoUrl: customerData.companyDetails.logoUrl || undefined,
       gstNumber: rawGst || undefined,
       gstin: GSTIN_REGEX.test(rawGst) ? rawGst : undefined,
       panNumber: customerData.companyDetails.panNumber,
@@ -270,9 +288,19 @@ export default function CreateCustomerPage() {
     try {
       if (savedCustomerId) {
         await customersApi.update(savedCustomerId, buildPayload())
+        // Upload pending logo if present
+        if (customerData.companyDetails._pendingLogoFile) {
+          try { await customersApi.uploadLogo(savedCustomerId, customerData.companyDetails._pendingLogoFile) } catch { /* non-fatal */ }
+        }
         notify.success(isEditMode ? 'Customer updated successfully!' : 'Customer created successfully!')
       } else {
-        await customersApi.create(buildPayload())
+        const res = await customersApi.create(buildPayload())
+        const resData = res.data as any
+        const newId = resData?.customer?.id || resData?.id
+        // Upload pending logo for newly created customer
+        if (newId && customerData.companyDetails._pendingLogoFile) {
+          try { await customersApi.uploadLogo(newId, customerData.companyDetails._pendingLogoFile) } catch { /* non-fatal */ }
+        }
         notify.success('Customer created successfully!')
       }
       navigate('/customers')
@@ -370,7 +398,7 @@ export default function CreateCustomerPage() {
           ) : currentStep === 5 ? (
             <DocumentsStep data={{ ...customerData, _id: savedCustomerId }} onUpdate={updateCustomerData} />
           ) : (
-            <CurrentStepComponent data={customerData} onUpdate={updateCustomerData} />
+            <CurrentStepComponent data={customerData} onUpdate={updateCustomerData} savedCustomerId={savedCustomerId} />
           )}
         </div>
 
