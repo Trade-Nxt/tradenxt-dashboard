@@ -18,6 +18,9 @@ interface VendorData {
     brandName?: string
     gstNumber?: string
     panNumber?: string
+    msmeNumber?: string
+    isMsmeCertified?: boolean | null
+    distributorBrands?: string[]
     contactDetails?: {
       primaryContact?: string
       email?: string
@@ -111,6 +114,9 @@ export default function CreateVendorPage() {
           brandName: v.brandName || '',
           gstNumber: v.gstin || '',
           panNumber: v.pan || '',
+          msmeNumber: v.msmeNumber || '',
+          isMsmeCertified: v.msmeNumber ? true : (v.isMsmeCertified ?? null),
+          distributorBrands: v.distributorBrands || [],
           contactDetails: {
             primaryContact: v.contactPerson?.name || '',
             email: v.contactPerson?.email || '',
@@ -176,6 +182,12 @@ export default function CreateVendorPage() {
       if (!cd.contactDetails?.phone?.trim()) return 'Phone is required'
       if (cd.contactDetails?.phone && !/^[0-9]{10}$/.test(cd.contactDetails.phone)) return 'Phone must be exactly 10 digits'
       if (cd.gstNumber && !GSTIN_REGEX.test(cd.gstNumber.toUpperCase())) return 'Invalid GST format (e.g. 22AAAAA0000A1Z5)'
+      if (!cd.gstNumber?.trim()) return 'GST number is required'
+      if (!cd.panNumber?.trim()) return 'PAN number is required'
+      if (cd.panNumber && !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(cd.panNumber.toUpperCase())) return 'Invalid PAN format (e.g. AAAAA0000A)'
+      if (cd.isMsmeCertified === null || cd.isMsmeCertified === undefined) return 'Please select whether the vendor is MSME certified'
+      if (cd.isMsmeCertified === true && !cd.msmeNumber?.trim()) return 'MSME number is required'
+      if (!cd.distributorBrands || cd.distributorBrands.length === 0) return 'At least one distributor / channel partner is required'
     }
     if (currentStep === 2) {
       const bd = vendorData.bankDetails
@@ -203,6 +215,9 @@ export default function CreateVendorPage() {
     brandName: vendorData.companyDetails.brandName || null,
     gstNumber: vendorData.companyDetails.gstNumber,
     panNumber: vendorData.companyDetails.panNumber,
+    msmeNumber: vendorData.companyDetails.msmeNumber || null,
+    isMsmeCertified: vendorData.companyDetails.isMsmeCertified ?? null,
+    distributorBrands: vendorData.companyDetails.distributorBrands || [],
     contactDetails: vendorData.companyDetails.contactDetails,
     bankDetails: vendorData.bankDetails,
     addresses: vendorData.addresses,

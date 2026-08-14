@@ -3,14 +3,16 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useEffect, useState, useRef } from 'react'
 import { vendorsApi } from '@/services/api'
-import { Upload, X, Loader2 } from 'lucide-react'
+import { Upload, X, Loader2, Plus } from 'lucide-react'
 
 const schema = z.object({
   companyName: z.string().min(1, 'Company name is required'),
   vendorHandle: z.string().min(1, 'Vendor handle is required').regex(/^[a-z0-9-]+$/, 'Only lowercase letters, numbers, and hyphens allowed'),
   brandName: z.string().optional(),
-  gstNumber: z.string().regex(/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/, 'Invalid GST format').or(z.literal('')).optional(),
-  panNumber: z.string().regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, 'Invalid PAN format').or(z.literal('')).optional(),
+  gstNumber: z.string().regex(/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/, 'Invalid GST format (e.g. 22AAAAA0000A1Z5)'),
+  panNumber: z.string().regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, 'Invalid PAN format (e.g. AAAAA0000A)'),
+  msmeNumber: z.string().optional(),
+  distributorBrands: z.array(z.string().min(1)).min(1, 'At least one distributor / channel partner is required'),
   primaryContact: z.string().min(1, 'Primary contact is required'),
   email: z.string().email('Invalid email'),
   phone: z.string().regex(/^[0-9]{10}$/, 'Phone must be exactly 10 digits'),
@@ -27,8 +29,14 @@ interface Props {
 }
 
 export default function VendorCompanyDetailsStep({ data, onUpdate, savedVendorId }: Props) {
-  const { register, formState: { errors }, watch, reset, setValue } = useForm<FormData>({
-    resolver: zodResolver(schema)
+  const [brandInput, setBrandInput] = useState('')
+  const [isMsmeCertified, setIsMsmeCertified] = useState<boolean | null>(
+    data.companyDetails?.msmeNumber ? true : data.companyDetails?.isMsmeCertified === false ? false : null
+  )
+
+  const { register, formState: { errors }, watch, reset, setValue, getValues } = useForm<FormData>({
+    resolver: zodResolver(schema),
+    defaultValues: { distributorBrands: [] }
   })
 
   const [logoPreview, setLogoPreview] = useState<string | null>(data.companyDetails?.logoUrl || null)
@@ -41,12 +49,16 @@ export default function VendorCompanyDetailsStep({ data, onUpdate, savedVendorId
   // Sync form + refs when data loads (edit mode)
   useEffect(() => {
     if (data.companyDetails?.companyName) {
+      if (data.companyDetails.msmeNumber) setIsMsmeCertified(true)
+      else if (data.companyDetails.isMsmeCertified === false) setIsMsmeCertified(false)
       reset({
         companyName: data.companyDetails.companyName,
         vendorHandle: data.companyDetails.vendorHandle || '',
         brandName: data.companyDetails.brandName || '',
         gstNumber: data.companyDetails.gstNumber || '',
         panNumber: data.companyDetails.panNumber || '',
+        msmeNumber: data.companyDetails.msmeNumber || '',
+        distributorBrands: data.companyDetails.distributorBrands || [],
         primaryContact: data.companyDetails.contactDetails?.primaryContact || '',
         email: data.companyDetails.contactDetails?.email || '',
         phone: data.companyDetails.contactDetails?.phone || '',
@@ -112,6 +124,9 @@ export default function VendorCompanyDetailsStep({ data, onUpdate, savedVendorId
       panNumber: watchedData.panNumber,
       logoUrl: logoUrlRef.current ?? undefined,
       _pendingLogoFile: pendingLogoFileRef.current,
+      isMsmeCertified,
+      msmeNumber: isMsmeCertified ? (watchedData.msmeNumber || null) : null,
+      distributorBrands: watchedData.distributorBrands || [],
       contactDetails: {
         primaryContact: watchedData.primaryContact,
         email: watchedData.email,
@@ -119,7 +134,26 @@ export default function VendorCompanyDetailsStep({ data, onUpdate, savedVendorId
         alternatePhone: watchedData.alternatePhone
       }
     }, 'companyDetails')
-  }, [watchedData.companyName, watchedData.vendorHandle, watchedData.brandName, watchedData.gstNumber, watchedData.panNumber, watchedData.primaryContact, watchedData.email, watchedData.phone, watchedData.alternatePhone])
+  }, [watchedData.companyName, watchedData.vendorHandle, watchedData.brandName, watchedData.gstNumber, watchedData.panNumber, watchedData.msmeNumber, isMsmeCertified, watchedData.distributorBrands, watchedData.primaryContact, watchedData.email, watchedData.phone, watchedData.alternatePhone])
+
+  const handleMsmeToggle = (value: boolean) => {
+    setIsMsmeCertified(value)
+    if (!value) setValue('msmeNumber', '')
+  }
+
+  const addBrand = () => {
+    const trimmed = brandInput.trim()
+    if (!trimmed) return
+    const current = getValues('distributorBrands') || []
+    if (current.includes(trimmed)) return
+    setValue('distributorBrands', [...current, trimmed], { shouldValidate: true })
+    setBrandInput('')
+  }
+
+  const removeBrand = (index: number) => {
+    const current = getValues('distributorBrands') || []
+    setValue('distributorBrands', current.filter((_, i) => i !== index), { shouldValidate: true })
+  }
 
   return (
     <div className="space-y-6">
@@ -208,15 +242,90 @@ export default function VendorCompanyDetailsStep({ data, onUpdate, savedVendorId
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">GST Number</label>
+          <label className="block text-sm font-medium text-gray-700 mb-2">GST Number *</label>
           <input {...register('gstNumber')} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500" placeholder="22AAAAA0000A1Z5" />
           {errors.gstNumber && <p className="text-sm text-red-600 mt-1">{errors.gstNumber.message}</p>}
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">PAN Number</label>
+          <label className="block text-sm font-medium text-gray-700 mb-2">PAN Number *</label>
           <input {...register('panNumber')} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500" placeholder="AAAAA0000A" />
           {errors.panNumber && <p className="text-sm text-red-600 mt-1">{errors.panNumber.message}</p>}
+        </div>
+
+        {/* MSME Certification */}
+        <div className="md:col-span-2 space-y-3">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Is the vendor MSME certified? *</label>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => handleMsmeToggle(true)}
+                className={`px-5 py-2 rounded-lg border text-sm font-medium transition-colors ${
+                  isMsmeCertified === true
+                    ? 'bg-primary-600 border-primary-600 text-white'
+                    : 'bg-white border-gray-300 text-gray-700 hover:border-primary-400'
+                }`}
+              >
+                Yes
+              </button>
+              <button
+                type="button"
+                onClick={() => handleMsmeToggle(false)}
+                className={`px-5 py-2 rounded-lg border text-sm font-medium transition-colors ${
+                  isMsmeCertified === false
+                    ? 'bg-gray-700 border-gray-700 text-white'
+                    : 'bg-white border-gray-300 text-gray-700 hover:border-gray-400'
+                }`}
+              >
+                No
+              </button>
+            </div>
+            {isMsmeCertified === null && (
+              <p className="text-sm text-gray-500 mt-1">Please select Yes or No</p>
+            )}
+          </div>
+
+          {isMsmeCertified === true && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">MSME Number *</label>
+              <input
+                {...register('msmeNumber')}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                placeholder="UDYAM-XX-00-0000000"
+              />
+              {errors.msmeNumber && <p className="text-sm text-red-600 mt-1">{errors.msmeNumber.message}</p>}
+            </div>
+          )}
+        </div>
+
+        <div className="md:col-span-2">
+          <label className="block text-sm font-medium text-gray-700 mb-2">Distributor / Channel Partner *</label>
+          <div className="flex gap-2 mb-2">
+            <input
+              value={brandInput}
+              onChange={e => setBrandInput(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addBrand() } }}
+              className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+              placeholder="Type a distributor or channel partner name and press Enter or Add"
+            />
+            <button type="button" onClick={addBrand} className="flex items-center gap-1 px-3 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 text-sm font-medium">
+              <Plus className="h-4 w-4" /> Add
+            </button>
+          </div>
+          {watchedData.distributorBrands && watchedData.distributorBrands.length > 0 && (
+            <div className="flex flex-wrap gap-2 mt-2">
+              {watchedData.distributorBrands.map((brand, i) => (
+                <span key={i} className="flex items-center gap-1 bg-primary-50 border border-primary-200 text-primary-800 text-sm px-3 py-1 rounded-full">
+                  {brand}
+                  <button type="button" onClick={() => removeBrand(i)} className="ml-1 text-primary-500 hover:text-red-500">
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          {errors.distributorBrands && <p className="text-sm text-red-600 mt-1">{errors.distributorBrands.message as string}</p>}
         </div>
 
         <div>

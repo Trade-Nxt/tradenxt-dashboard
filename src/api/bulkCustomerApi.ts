@@ -5,6 +5,7 @@ export type BulkLocationEntry = {
   type: 'plant' | 'warehouse' | 'office'
   address: { street: string; city: string; state: string; pincode: string }
   monthlyBudget?: number
+  budgetPeriod?: 'monthly' | 'quarterly'
   isActive: true
 }
 
