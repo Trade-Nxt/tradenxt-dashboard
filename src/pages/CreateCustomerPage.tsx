@@ -35,6 +35,7 @@ interface CustomerData {
   users: any[]
   documents: any[]
   settings: any
+  cxoLoginEmail?: string | null
 }
 
 const STEPS = [
@@ -67,7 +68,8 @@ export default function CreateCustomerPage() {
     locations: [],
     users: [],
     documents: [],
-    settings: {}
+    settings: {},
+    cxoLoginEmail: null
   })
 
   useEffect(() => {
@@ -101,7 +103,8 @@ export default function CreateCustomerPage() {
         locations: c.locations || [],
         users: c.users || [],
         documents: c.documents || [],
-        settings: c.settings || {}
+        settings: c.settings || {},
+        cxoLoginEmail: c.cxoLoginEmail || null
       })
     } catch {
       notify.error('Failed to load customer data')
@@ -163,6 +166,7 @@ export default function CreateCustomerPage() {
       shipToAddress: data.shipToAddress,
       locations: data.locations,
       settings: { ...data.settings, approvalRequired: true },
+      cxoLogin: data.settings?.cxoLogin ?? undefined,
       // users intentionally omitted — sent only on final submit
     }
     try {
@@ -204,6 +208,7 @@ export default function CreateCustomerPage() {
       shipToAddress: customerData.shipToAddress,
       locations: customerData.locations,
       settings: { ...customerData.settings, approvalRequired: true },
+      cxoLogin: customerData.settings?.cxoLogin ?? undefined,
       users: customerData.users
     }
   }
@@ -398,7 +403,7 @@ export default function CreateCustomerPage() {
           ) : currentStep === 5 ? (
             <DocumentsStep data={{ ...customerData, _id: savedCustomerId }} onUpdate={updateCustomerData} />
           ) : (
-            <CurrentStepComponent data={customerData} onUpdate={updateCustomerData} savedCustomerId={savedCustomerId} />
+            <CurrentStepComponent data={customerData} onUpdate={updateCustomerData} savedCustomerId={savedCustomerId} cxoLoginEmail={customerData.cxoLoginEmail} />
           )}
         </div>
 
