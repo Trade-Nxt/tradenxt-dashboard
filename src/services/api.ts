@@ -427,6 +427,9 @@ export const clientRateCardsApi = {
   create: (data: any) =>
     api.post<any>('/client-rate-cards', data),
 
+  bulkCreate: (data: any) =>
+    api.post<any>('/client-rate-cards/bulk', data),
+
   update: (id: string, data: any) =>
     api.put<any>(`/client-rate-cards/${id}`, data),
 

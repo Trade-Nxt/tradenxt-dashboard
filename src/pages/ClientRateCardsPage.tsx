@@ -6,7 +6,7 @@ import { clientRateCardsApi, customersApi } from '@/services/api'
 
 interface RateCard {
   _id: string
-  customerId: { _id: string; companyName: string; customerCode: string }
+  customerId: { _id: string; companyName: string; customerCode?: string; branchName?: string; branchCode?: string; customerType?: string }
   productId: { _id: string; name: string; sku: string; images?: Array<{ url: string }>; pricing?: { basePrice?: number } }
   basePrice: number
   unit: string
@@ -57,7 +57,7 @@ export default function ClientRateCardsPage() {
   const [deleteId, setDeleteId] = useState<string | null>(null)
 
   useEffect(() => {
-    customersApi.getAll({ limit: 200, customerType: 'main_admin' }).then(res => {
+    customersApi.getAll({ limit: 500 }).then(res => {
       setCustomers((res.data as any)?.customers || [])
     }).catch(() => {})
     refreshStats()
@@ -134,7 +134,22 @@ export default function ClientRateCardsPage() {
         <select value={customerFilter} onChange={e => { setCustomerFilter(e.target.value); setPage(1) }}
           className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 text-sm">
           <option value="">All Clients</option>
-          {customers.map(c => <option key={c._id} value={c._id}>{c.companyName} ({c.customerCode})</option>)}
+          {customers
+            .filter((c: any) => c.customerType === 'main_admin')
+            .map((c: any) => (
+              <option key={c._id} value={c._id}>{c.companyName} ({c.customerCode})</option>
+            ))}
+          {customers.some((c: any) => c.customerType === 'branch') && (
+            <optgroup label="── Branches ──">
+              {customers
+                .filter((c: any) => c.customerType === 'branch')
+                .map((c: any) => (
+                  <option key={c._id} value={c._id}>
+                    {c.companyName} — {c.branchName || c.branchCode || 'Branch'}
+                  </option>
+                ))}
+            </optgroup>
+          )}
         </select>
         <select value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setPage(1) }}
           className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 text-sm">
@@ -179,7 +194,11 @@ export default function ClientRateCardsPage() {
                 <tr key={rc._id} className="hover:bg-gray-50">
                   <td className="px-3 py-3 text-xs">
                     <div className="font-medium text-gray-900 truncate">{rc.customerId?.companyName}</div>
-                    <div className="text-gray-400">{rc.customerId?.customerCode}</div>
+                    <div className="text-gray-400">
+                      {rc.customerId?.customerType === 'branch'
+                        ? rc.customerId.branchName || rc.customerId.branchCode || 'Branch'
+                        : rc.customerId?.customerCode}
+                    </div>
                   </td>
                   <td className="px-3 py-3 text-xs">
                     <div className="flex items-center gap-2">

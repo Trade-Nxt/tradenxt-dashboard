@@ -1,271 +1,342 @@
-import { useEffect, useState } from 'react'
+import React, { useEffect, useState, useMemo, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Package, ChevronLeft, ChevronRight, TrendingDown, TrendingUp } from 'lucide-react'
+import { ArrowLeft, CheckCircle, AlertTriangle, ChevronDown, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { clientRateCardsApi, customersApi, productsApi } from '@/services/api'
+import { clientRateCardsApi, customersApi, productsApi, categoriesApi } from '@/services/api'
 
 const inputCls = 'w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-white transition-colors'
 const labelCls = 'block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5'
 
 export default function CreateClientRateCardPage() {
-  const { id } = useParams()
   const navigate = useNavigate()
+  const { id } = useParams()
   const isEdit = !!id
 
-  const [customers, setCustomers] = useState<any[]>([])
-  const [products, setProducts] = useState<any[]>([])
-  const [selectedProduct, setSelectedProduct] = useState<any>(null)
-  const [selectedCustomer, setSelectedCustomer] = useState<any>(null)
-  const [imgIndex, setImgIndex] = useState(0)
-  const [loading, setLoading] = useState(false)
-  const [saving, setSaving] = useState(false)
+  // ── Edit-mode state ──────────────────────────────────────────────
+  const [editCard, setEditCard]       = useState<any>(null)
+  const [loadingEdit, setLoadingEdit] = useState(false)
+  const [editPrice, setEditPrice]     = useState('')
+  const [editActive, setEditActive]   = useState(true)
+
+  const [customers, setCustomers]         = useState<any[]>([])
+  const [categories, setCategories]       = useState<any[]>([])
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([])
+  const [catDropdownOpen, setCatDropdownOpen] = useState(false)
+  const [catSearch, setCatSearch]         = useState('')
+  const catDropdownRef                    = useRef<HTMLDivElement>(null)
+
+  // productsByCategory: categoryId -> product[]
+  const [productsByCategory, setProductsByCategory] = useState<Record<string, any[]>>({})
+  const [existingCards, setExistingCards] = useState<any[]>([])
+  const [prices, setPrices]               = useState<Record<string, string>>({})
+  const [loadingProducts, setLoadingProducts] = useState(false)
+  const [saving, setSaving]               = useState(false)
+  const [result, setResult]               = useState<{ created: any[]; skipped: any[] } | null>(null)
 
   const [form, setForm] = useState({
     customerId: '',
-    productId: '',
-    basePrice: '' as number | '',
-    validFrom: new Date().toISOString().split('T')[0],
-    validTo: '',
-    notes: '',
+    validFrom:  new Date().toISOString().split('T')[0],
+    validTo:    '',
+    notes:      '',
   })
 
+  // Close category dropdown on outside click
   useEffect(() => {
-    customersApi.getAll({ limit: 200, customerType: 'main_admin' }).then(res => {
-      setCustomers((res.data as any)?.customers || [])
-    }).catch(err => console.error('Failed to load customers', err))
-    productsApi.getAll({ limit: 500 }).then(r => {
-      setProducts((r.data as any)?.products || [])
-    }).catch(err => console.error('Failed to load products', err))
+    const handler = (e: MouseEvent) => {
+      if (catDropdownRef.current && !catDropdownRef.current.contains(e.target as Node))
+        setCatDropdownOpen(false)
+    }
+    document.addEventListener('mousedown', handler)
+    return () => document.removeEventListener('mousedown', handler)
   }, [])
 
-  useEffect(() => {
-    setSelectedCustomer(customers.find((c: any) => c._id === form.customerId) || null)
-  }, [form.customerId, customers])
-
-  useEffect(() => {
-    if (!form.productId) { setSelectedProduct(null); setImgIndex(0); return }
-    productsApi.getById(form.productId).then(r => {
-      const raw = (r.data as any)?.product
-      if (!raw) return
-      setSelectedProduct({
-        ...raw,
-        basePrice: raw.pricing?.basePrice ?? raw.basePrice,
-        mrp: raw.pricing?.mrp ?? raw.mrp,
-        gstRate: raw.pricing?.gstRate ?? raw.gstRate,
-        hsnCode: raw.pricing?.hsnCode ?? raw.hsnCode,
-        unit: raw.inventory?.unit ?? raw.unit,
-        minOrderQty: raw.inventory?.minOrderQty ?? raw.minOrderQty,
-        inStock: raw.inventory?.inStock ?? raw.inStock,
-        category: raw.categoryId ?? raw.category,
-      })
-    }).catch(() => {})
-    setImgIndex(0)
-  }, [form.productId])
-
+  // ── Fetch existing card when in edit mode ───────────────────────
   useEffect(() => {
     if (!isEdit) return
-    setLoading(true)
-    clientRateCardsApi.getById(id!).then(res => {
-      const rc = res.data?.data
-      if (!rc) return
-      setForm({
-        customerId: rc.customerId?._id || '',
-        productId: rc.productId?._id || '',
-        basePrice: rc.basePrice,
-        validFrom: rc.validFrom?.split('T')[0] || '',
-        validTo: rc.validTo?.split('T')[0] || '',
-        notes: rc.notes || '',
+    setLoadingEdit(true)
+    clientRateCardsApi.getById(id!)
+      .then(res => {
+        const rc = res.data?.data
+        if (!rc) return
+        setEditCard(rc)
+        setEditPrice(String(rc.basePrice))
+        setEditActive(rc.isActive)
+        setForm({
+          customerId: rc.customerId?._id || rc.customerId || '',
+          validFrom:  rc.validFrom?.split('T')[0] || '',
+          validTo:    rc.validTo?.split('T')[0] || '',
+          notes:      rc.notes || '',
+        })
       })
-      setSelectedCustomer(rc.customerId)
-      if (rc.productId?._id) {
-        productsApi.getById(rc.productId._id).then(r => {
-          const raw = (r.data as any)?.product
-          if (!raw) return
-          setSelectedProduct({
-            ...raw,
-            basePrice: raw.pricing?.basePrice ?? raw.basePrice,
-            mrp: raw.pricing?.mrp ?? raw.mrp,
-            gstRate: raw.pricing?.gstRate ?? raw.gstRate,
-            hsnCode: raw.pricing?.hsnCode ?? raw.hsnCode,
-            unit: raw.inventory?.unit ?? raw.unit,
-            minOrderQty: raw.inventory?.minOrderQty ?? raw.minOrderQty,
-            inStock: raw.inventory?.inStock ?? raw.inStock,
-            category: raw.categoryId ?? raw.category,
-          })
-        }).catch(() => {})
-      }
-    }).catch(() => toast.error('Failed to load rate card')).finally(() => setLoading(false))
+      .catch(() => toast.error('Failed to load rate card'))
+      .finally(() => setLoadingEdit(false))
   }, [id])
 
-  const f = (field: string, value: any) => setForm(prev => ({ ...prev, [field]: value }))
+  // ── Load customers + categories once ────────────────────────────
+  useEffect(() => {
+    customersApi.getAll({ limit: 500 }).then(res => {
+      setCustomers((res.data as any)?.customers || [])
+    }).catch(() => {})
+    categoriesApi.getAll({ limit: 1000 }).then(res => {
+      setCategories((res.data as any)?.data?.categories || [])
+    }).catch(() => {})
+  }, [])
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // When customer changes, fetch their existing active rate cards for pre-fill
+  useEffect(() => {
+    if (!form.customerId) { setExistingCards([]); return }
+    clientRateCardsApi.getAll({ customerId: form.customerId, isActive: 'true', limit: 1000 })
+      .then(res => setExistingCards((res.data as any)?.data || []))
+      .catch(() => setExistingCards([]))
+  }, [form.customerId])
+
+  // When selected categories change, fetch products for all in parallel
+  useEffect(() => {
+    if (selectedCategoryIds.length === 0) { setProductsByCategory({}); setPrices({}); return }
+    setLoadingProducts(true)
+    Promise.all(
+      selectedCategoryIds.map(catId =>
+        productsApi.getAll({ categoryId: catId, limit: 500 })
+          .then(res => ({ catId, prods: (res.data as any)?.products || [] }))
+          .catch(() => ({ catId, prods: [] }))
+      )
+    ).then(results => {
+      const byCategory: Record<string, any[]> = {}
+      results.forEach(({ catId, prods }) => { byCategory[catId] = prods })
+      setProductsByCategory(byCategory)
+    }).finally(() => setLoadingProducts(false))
+  }, [selectedCategoryIds])
+
+  // Re-apply pre-fills when existingCards or productsByCategory changes
+  useEffect(() => {
+    if (!existingCards.length) return
+    setPrices(prev => {
+      const updated = { ...prev }
+      Object.values(productsByCategory).flat().forEach((p: any) => {
+        const card = existingCards.find((c: any) =>
+          (c.productId?._id || c.productId)?.toString() === p._id?.toString()
+        )
+        if (card && !updated[p._id]) updated[p._id] = String(card.basePrice)
+      })
+      return updated
+    })
+  }, [existingCards, productsByCategory])
+
+  // All products flat (deduplicated by _id — each product has one categoryId so no ambiguity)
+  const allProducts = useMemo(() => {
+    const seen = new Set<string>()
+    return Object.values(productsByCategory).flat().filter((p: any) => {
+      if (seen.has(p._id)) return false
+      seen.add(p._id)
+      return true
+    })
+  }, [productsByCategory])
+
+  const filledCount = useMemo(
+    () => Object.values(prices).filter(v => v !== '' && !isNaN(Number(v)) && Number(v) > 0).length,
+    [prices]
+  )
+
+  const existingCardMap = useMemo(() => {
+    const m: Record<string, any> = {}
+    existingCards.forEach((c: any) => {
+      const pid = (c.productId?._id || c.productId)?.toString()
+      if (pid) m[pid] = c
+    })
+    return m
+  }, [existingCards])
+
+  const toggleCategory = (catId: string) => {
+    setSelectedCategoryIds(prev => {
+      const next = prev.includes(catId) ? prev.filter(id => id !== catId) : [...prev, catId]
+      // if removing, drop prices for that category's products
+      if (prev.includes(catId)) {
+        const removedProductIds = new Set((productsByCategory[catId] || []).map((p: any) => p._id))
+        setPrices(p => {
+          const updated = { ...p }
+          removedProductIds.forEach(pid => delete updated[pid])
+          return updated
+        })
+      }
+      return next
+    })
+    setResult(null)
+  }
+
+  const filteredCategories = useMemo(() =>
+    catSearch
+      ? categories.filter((c: any) =>
+          `${c.level1MainCategory} ${c.level2SubCategory} ${c.level3ProductType}`
+            .toLowerCase().includes(catSearch.toLowerCase())
+        )
+      : categories
+  , [categories, catSearch])
+
+  const categoryLabel = (c: any) => `${c.level1MainCategory} › ${c.level2SubCategory} › ${c.level3ProductType}`
+
+  const f = (field: string, value: string) => {
+    setForm(prev => ({ ...prev, [field]: value }))
+    if (field === 'customerId') { setExistingCards([]); setPrices({}) }
+    setResult(null)
+  }
+
+  const handleEditSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!form.customerId || !form.productId || form.basePrice === '' || !form.validTo) {
-      toast.error('Please fill all required fields')
-      return
-    }
-    if (!selectedProduct) {
-      toast.error('Product details are still loading, please wait')
-      return
-    }
-    const p = selectedProduct
-    const payload = {
-      customerId: form.customerId,
-      productId: form.productId,
-      basePrice: Number(form.basePrice),
-      unit: p?.unit || 'pcs',
-      hsnCode: p?.hsnCode || '',
-      gstRate: p?.gstRate ?? 18,
-      validFrom: form.validFrom,
-      validTo: form.validTo,
-      notes: form.notes,
-    }
+    if (!form.validTo) { toast.error('Valid To is required'); return }
+    const price = Number(editPrice)
+    if (!editPrice || isNaN(price) || price <= 0) { toast.error('Enter a valid price'); return }
     try {
       setSaving(true)
-      if (isEdit) {
-        await clientRateCardsApi.update(id!, payload)
-        toast.success('Rate card updated')
-      } else {
-        await clientRateCardsApi.create(payload)
-        toast.success('Rate card created')
-      }
+      await clientRateCardsApi.update(id!, {
+        basePrice: price,
+        validFrom: form.validFrom,
+        validTo:   form.validTo,
+        isActive:  editActive,
+        notes:     form.notes,
+      })
+      toast.success('Rate card updated')
       navigate('/client-rate-cards')
     } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Failed to save rate card')
+      toast.error(err.response?.data?.error || 'Failed to update rate card')
     } finally {
       setSaving(false)
     }
   }
 
-  const p = selectedProduct
-  const basePrice = form.basePrice !== '' ? Number(form.basePrice) : null
-  const gstRate = p?.gstRate ?? 18
-  const gstAmt = basePrice != null ? basePrice * (gstRate / 100) : null
-  const totalWithGst = basePrice != null && gstAmt != null ? basePrice + gstAmt : null
-  const stdPrice = p?.basePrice ?? null
-  const priceDiff = basePrice != null && stdPrice != null ? basePrice - stdPrice : null
-  const validDays = form.validFrom && form.validTo
-    ? Math.ceil((new Date(form.validTo).getTime() - new Date(form.validFrom).getTime()) / 86400000)
-    : null
-  const images: any[] = p?.images || []
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!form.customerId || selectedCategoryIds.length === 0 || !form.validTo) {
+      toast.error('Please fill Client, at least one Category, and Valid To')
+      return
+    }
+    if (filledCount === 0) {
+      toast.error('Enter at least one negotiated price')
+      return
+    }
 
-  if (loading) return (
-    <div className="flex justify-center items-center py-24">
-      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" />
-    </div>
-  )
+    const items = allProducts
+      .filter((p: any) => prices[p._id] !== '' && !isNaN(Number(prices[p._id])) && Number(prices[p._id]) > 0)
+      .map((p: any) => ({ productId: p._id, basePrice: Number(prices[p._id]) }))
 
-  return (
-    <div className="w-full">
-      <div className="flex items-center gap-3 mb-6">
-        <button onClick={() => navigate('/client-rate-cards')}
-          className="p-2 hover:bg-gray-100 rounded-lg transition-colors flex-shrink-0">
-          <ArrowLeft className="h-5 w-5 text-gray-500" />
-        </button>
-        <div>
-          <h1 className="text-xl font-bold text-gray-900">{isEdit ? 'Edit' : 'Create'} Client Rate Card</h1>
-          <p className="text-sm text-gray-500 mt-0.5">Set a custom price for a client — overrides the standard catalogue price on the web portal</p>
-        </div>
+    try {
+      setSaving(true)
+      const res = await clientRateCardsApi.bulkCreate({
+        customerId: form.customerId,
+        validFrom:  form.validFrom,
+        validTo:    form.validTo,
+        notes:      form.notes,
+        items,
+      })
+      const data = res.data
+      setResult({ created: data.created || [], skipped: data.skipped || [] })
+      if ((data.created || []).length > 0)
+        toast.success(`${data.created.length} rate card${data.created.length !== 1 ? 's' : ''} saved`)
+      if ((data.skipped || []).length > 0)
+        toast.warning(`${data.skipped.length} product${data.skipped.length !== 1 ? 's' : ''} skipped — see summary below`)
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Failed to save rate cards')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // ── Edit mode render ─────────────────────────────────────────────
+  if (isEdit) {
+    const rc = editCard
+    const product = rc?.productId
+    const customer = rc?.customerId
+    const stdPrice = product?.pricing?.basePrice
+    const gstRate  = rc?.gstRate ?? 18
+    const price    = Number(editPrice)
+    const gstAmt   = !isNaN(price) && price > 0 ? price * (gstRate / 100) : null
+    const validDays = form.validFrom && form.validTo
+      ? Math.ceil((new Date(form.validTo).getTime() - new Date(form.validFrom).getTime()) / 86400000)
+      : null
+
+    if (loadingEdit) return (
+      <div className="flex justify-center items-center py-24">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" />
       </div>
+    )
 
-      <form onSubmit={handleSubmit}>
-        <div className="flex flex-col xl:flex-row gap-5 items-start">
+    return (
+      <div className="w-full">
+        <div className="flex items-center gap-3 mb-6">
+          <button onClick={() => navigate('/client-rate-cards')}
+            className="p-2 hover:bg-gray-100 rounded-lg transition-colors flex-shrink-0">
+            <ArrowLeft className="h-5 w-5 text-gray-500" />
+          </button>
+          <div>
+            <h1 className="text-xl font-bold text-gray-900">Edit Client Rate Card</h1>
+            <p className="text-sm text-gray-500 mt-0.5">Update price, validity, or status — client and product cannot be changed</p>
+          </div>
+        </div>
 
-          {/* LEFT: form (63%) */}
-          <div className="w-full xl:w-[63%] min-w-0 space-y-4">
+        <form onSubmit={handleEditSubmit}>
+          <div className="max-w-2xl space-y-4">
 
-            {/* Client & Product */}
+            {/* Locked: Client & Product */}
             <div className="card p-5">
-              <p className={labelCls}>Step 1 — Select Client & Product</p>
+              <p className={labelCls}>Client &amp; Product (read-only)</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Client <span className="text-red-400">*</span></label>
-                  {isEdit ? (
-                    <div className="px-3 py-2.5 border border-gray-200 rounded-lg text-sm bg-gray-50 text-gray-600">
-                      {selectedCustomer?.companyName} {selectedCustomer?.customerCode ? `(${selectedCustomer.customerCode})` : ''}
-                    </div>
-                  ) : (
-                    <select value={form.customerId} onChange={e => f('customerId', e.target.value)} required className={inputCls}>
-                      <option value="">Select client...</option>
-                      {customers.map(c => <option key={c._id} value={c._id}>{c.companyName} ({c.customerCode})</option>)}
-                    </select>
-                  )}
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Client</label>
+                  <div className="px-3 py-2.5 border border-gray-200 rounded-lg text-sm bg-gray-50 text-gray-600">
+                    {customer?.companyName}
+                    {customer?.customerCode ? ` (${customer.customerCode})` : ''}
+                    {customer?.customerType === 'branch' && customer?.branchName ? ` — ${customer.branchName}` : ''}
+                  </div>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Product <span className="text-red-400">*</span></label>
-                  {isEdit ? (
-                    <div className="px-3 py-2.5 border border-gray-200 rounded-lg text-sm bg-gray-50 text-gray-600">
-                      {p?.name} {p?.sku ? `(${p.sku})` : ''}
-                    </div>
-                  ) : (
-                    <select value={form.productId} onChange={e => f('productId', e.target.value)} required className={inputCls}>
-                      <option value="">Select product...</option>
-                      {products.map(pr => <option key={pr._id} value={pr._id}>{pr.name} ({pr.sku})</option>)}
-                    </select>
-                  )}
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Product</label>
+                  <div className="px-3 py-2.5 border border-gray-200 rounded-lg text-sm bg-gray-50 text-gray-600">
+                    {product?.name}{product?.sku ? ` (${product.sku})` : ''}
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* Price */}
+            {/* Editable: Price */}
             <div className="card p-5">
-              <p className={labelCls}>Step 2 — Set Client Price</p>
-
+              <p className={labelCls}>Negotiated Price</p>
               {stdPrice != null && (
                 <div className="flex items-center justify-between bg-gray-50 border border-gray-200 rounded-lg px-4 py-3 mb-4">
                   <div>
                     <p className="text-xs text-gray-400">Standard / catalogue price</p>
-                    <p className="text-lg font-bold text-gray-700 mt-0.5">
-                      ₹{stdPrice.toLocaleString()}
-                      <span className="text-xs font-normal text-gray-400 ml-1">per {p?.unit}</span>
-                    </p>
+                    <p className="text-lg font-bold text-gray-700">₹{stdPrice.toLocaleString()}</p>
                   </div>
                   <div className="text-right">
                     <p className="text-xs text-gray-400">GST</p>
                     <p className="text-sm font-semibold text-gray-600">{gstRate}%</p>
                   </div>
-                  {p?.hsnCode && (
+                  {rc?.hsnCode && (
                     <div className="text-right">
                       <p className="text-xs text-gray-400">HSN</p>
-                      <p className="text-sm font-semibold text-gray-600">{p.hsnCode}</p>
+                      <p className="text-sm font-semibold text-gray-600">{rc.hsnCode}</p>
                     </div>
                   )}
                 </div>
               )}
-
-              <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                  Client Price <span className="text-red-400">*</span>
-                </label>
-                <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-lg font-semibold">₹</span>
-                  <input
-                    type="number" step="0.01" min="0"
-                    value={form.basePrice}
-                    onChange={e => f('basePrice', e.target.value ? Number(e.target.value) : '')}
-                    placeholder="0.00" required
-                    className="w-full pl-9 pr-4 py-3.5 border-2 border-gray-200 rounded-xl text-2xl font-bold focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 bg-white transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                  />
-                  {p && <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-gray-400">per {p.unit}</span>}
-                </div>
-                {priceDiff != null && (
-                  <div className={`inline-flex items-center gap-1.5 mt-2 px-3 py-1.5 rounded-lg text-xs font-semibold ${priceDiff < 0 ? 'bg-green-50 text-green-700' : 'bg-orange-50 text-orange-600'}`}>
-                    {priceDiff < 0
-                      ? <><TrendingDown className="h-3.5 w-3.5" />₹{Math.abs(priceDiff).toLocaleString()} below standard price</>
-                      : <><TrendingUp className="h-3.5 w-3.5" />₹{priceDiff.toLocaleString()} above standard price</>}
-                  </div>
-                )}
+              <div className="relative mb-3">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-lg font-semibold">₹</span>
+                <input
+                  type="number" step="0.01" min="0" required
+                  value={editPrice}
+                  onChange={e => setEditPrice(e.target.value)}
+                  placeholder="0.00"
+                  className="w-full pl-9 pr-4 py-3.5 border-2 border-gray-200 rounded-xl text-2xl font-bold focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 bg-white [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                />
               </div>
-
-              {basePrice != null && (
+              {gstAmt != null && (
                 <div className="grid grid-cols-3 gap-3">
                   {[
-                    { label: 'Client Price', value: `₹${basePrice.toLocaleString()}` },
-                    { label: `GST (${gstRate}%)`, value: `₹${gstAmt!.toLocaleString(undefined, { maximumFractionDigits: 2 })}` },
-                    { label: 'Total with GST', value: `₹${totalWithGst!.toLocaleString(undefined, { maximumFractionDigits: 2 })}`, highlight: true },
+                    { label: 'Base Price', value: `₹${price.toLocaleString()}` },
+                    { label: `GST (${gstRate}%)`, value: `₹${gstAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}` },
+                    { label: 'Total with GST', value: `₹${(price + gstAmt).toLocaleString(undefined, { maximumFractionDigits: 2 })}`, highlight: true },
                   ].map(item => (
-                    <div key={item.label} className={`rounded-lg px-3 py-2.5 text-center ${item.highlight ? 'bg-primary-50 border border-primary-100' : 'bg-gray-50 border border-gray-100'}`}>
+                    <div key={item.label} className={`rounded-lg px-3 py-2.5 text-center ${
+                      item.highlight ? 'bg-primary-50 border border-primary-100' : 'bg-gray-50 border border-gray-100'
+                    }`}>
                       <p className="text-[10px] text-gray-400 uppercase tracking-wide mb-0.5">{item.label}</p>
                       <p className={`text-sm font-bold ${item.highlight ? 'text-primary-700' : 'text-gray-800'}`}>{item.value}</p>
                     </div>
@@ -274,7 +345,281 @@ export default function CreateClientRateCardPage() {
               )}
             </div>
 
-            {/* Validity */}
+            {/* Editable: Validity */}
+            <div className="card p-5">
+              <p className={labelCls}>Validity Period</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Valid From <span className="text-red-400">*</span></label>
+                  <input type="date" value={form.validFrom} onChange={e => f('validFrom', e.target.value)} required className={inputCls} />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Valid To <span className="text-red-400">*</span></label>
+                  <input type="date" value={form.validTo} onChange={e => f('validTo', e.target.value)} required className={inputCls} />
+                </div>
+              </div>
+              {validDays != null && validDays > 0 && (
+                <p className="text-xs text-blue-600 font-semibold mt-2.5">Active for {validDays} day{validDays !== 1 ? 's' : ''}</p>
+              )}
+              {validDays != null && validDays <= 0 && (
+                <p className="text-xs text-red-500 font-semibold mt-2.5">End date must be after start date</p>
+              )}
+            </div>
+
+            {/* Editable: Status */}
+            <div className="card p-5">
+              <p className={labelCls}>Status</p>
+              <label className="flex items-center gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={editActive}
+                  onChange={e => setEditActive(e.target.checked)}
+                  className="w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                />
+                <span className="text-sm font-medium text-gray-700">Active</span>
+                <span className="text-xs text-gray-400">(uncheck to deactivate this rate card)</span>
+              </label>
+            </div>
+
+            {/* Editable: Notes */}
+            <div className="card p-5">
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                Notes <span className="text-gray-400 font-normal text-xs">(optional)</span>
+              </label>
+              <textarea value={form.notes} onChange={e => f('notes', e.target.value)} rows={3}
+                placeholder="e.g. Revised pricing for Q3 contract..."
+                className={inputCls + ' resize-none'} />
+            </div>
+
+            {/* Actions */}
+            <div className="flex flex-col-reverse sm:flex-row gap-3">
+              <button type="button" onClick={() => navigate('/client-rate-cards')} className="btn-secondary flex-1 py-2.5">
+                Cancel
+              </button>
+              <button type="submit" disabled={saving} className="btn-primary flex-1 py-2.5 font-semibold disabled:opacity-50">
+                {saving ? 'Saving...' : 'Update Rate Card'}
+              </button>
+            </div>
+
+          </div>
+        </form>
+      </div>
+    )
+  }
+
+  // ── Create mode render ────────────────────────────────────────────
+  return (
+    <div className="w-full">
+      {/* Page header */}
+      <div className="flex items-center gap-3 mb-6">
+        <button onClick={() => navigate('/client-rate-cards')}
+          className="p-2 hover:bg-gray-100 rounded-lg transition-colors flex-shrink-0">
+          <ArrowLeft className="h-5 w-5 text-gray-500" />
+        </button>
+        <div>
+          <h1 className="text-xl font-bold text-gray-900">Create Client Rate Cards</h1>
+          <p className="text-sm text-gray-500 mt-0.5">Set negotiated prices for a client across an entire product category</p>
+        </div>
+      </div>
+
+      <form onSubmit={handleSubmit}>
+        <div className="flex flex-col xl:flex-row gap-5 items-start">
+
+          {/* LEFT: form */}
+          <div className="w-full xl:w-[65%] min-w-0 space-y-4">
+
+            {/* STEP 1 — Client & Category */}
+            <div className="card p-5">
+              <p className={labelCls}>Step 1 — Select Client &amp; Category</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Client */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                    Client <span className="text-red-400">*</span>
+                  </label>
+                  <select value={form.customerId} onChange={e => f('customerId', e.target.value)} required className={inputCls}>
+                    <option value="">Select client...</option>
+                    {customers.filter((c: any) => c.customerType === 'main_admin').map((c: any) => (
+                      <option key={c._id} value={c._id}>{c.companyName} ({c.customerCode})</option>
+                    ))}
+                    {customers.some((c: any) => c.customerType === 'branch') && (
+                      <optgroup label="── Branches ──">
+                        {customers.filter((c: any) => c.customerType === 'branch').map((c: any) => (
+                          <option key={c._id} value={c._id}>
+                            {c.companyName} — {c.branchName || c.branchCode || 'Branch'}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                  </select>
+                </div>
+
+                {/* Category multi-select dropdown */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                    Category <span className="text-red-400">*</span>
+                  </label>
+                  <div className="relative" ref={catDropdownRef}>
+                    <button
+                      type="button"
+                      onClick={() => setCatDropdownOpen(o => !o)}
+                      className={inputCls + ' flex items-center justify-between text-left'}
+                    >
+                      <span className={selectedCategoryIds.length === 0 ? 'text-gray-400' : 'text-gray-900'}>
+                        {selectedCategoryIds.length === 0
+                          ? 'Select categories...'
+                          : `${selectedCategoryIds.length} selected`}
+                      </span>
+                      <ChevronDown className="h-4 w-4 text-gray-400 flex-shrink-0" />
+                    </button>
+                    {catDropdownOpen && (
+                      <div className="absolute z-20 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg">
+                        <div className="p-2 border-b border-gray-100">
+                          <input
+                            type="text"
+                            placeholder="Search categories..."
+                            value={catSearch}
+                            onChange={e => setCatSearch(e.target.value)}
+                            className="w-full px-2 py-1.5 text-sm border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-primary-500"
+                            autoFocus
+                          />
+                        </div>
+                        <div className="max-h-52 overflow-y-auto">
+                          {filteredCategories.length === 0 ? (
+                            <p className="text-xs text-gray-400 px-3 py-2">No categories found</p>
+                          ) : filteredCategories.map((c: any) => (
+                            <label key={c._id} className="flex items-center gap-2 px-3 py-2 hover:bg-gray-50 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={selectedCategoryIds.includes(c._id)}
+                                onChange={() => toggleCategory(c._id)}
+                                className="w-3.5 h-3.5 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                              />
+                              <span className="text-xs text-gray-700">{categoryLabel(c)}</span>
+                            </label>
+                          ))}
+                        </div>
+                        {selectedCategoryIds.length > 0 && (
+                          <div className="p-2 border-t border-gray-100">
+                            <button
+                              type="button"
+                              onClick={() => { setSelectedCategoryIds([]); setResult(null) }}
+                              className="text-xs text-red-500 hover:text-red-700 flex items-center gap-1"
+                            >
+                              <X className="h-3 w-3" /> Clear all
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  {/* Selected category chips */}
+                  {selectedCategoryIds.length > 0 && (
+                    <div className="flex flex-wrap gap-1 mt-2">
+                      {selectedCategoryIds.map(id => {
+                        const cat = categories.find((c: any) => c._id === id)
+                        return cat ? (
+                          <span key={id} className="inline-flex items-center gap-1 px-2 py-0.5 bg-primary-50 text-primary-700 text-xs rounded-full border border-primary-100">
+                            {cat.level3ProductType}
+                            <button type="button" onClick={() => toggleCategory(id)} className="hover:text-primary-900">
+                              <X className="h-3 w-3" />
+                            </button>
+                          </span>
+                        ) : null
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* STEP 2 — Product price table */}
+            {form.customerId && selectedCategoryIds.length > 0 && (
+              <div className="card p-5">
+                <p className={labelCls}>Step 2 — Price Products</p>
+
+                {loadingProducts ? (
+                  <div className="flex justify-center py-10">
+                    <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-600" />
+                  </div>
+                ) : allProducts.length === 0 ? (
+                  <p className="text-sm text-gray-400 py-6 text-center">No products found in selected categories</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-gray-100">
+                          <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide pb-2 pr-3">Product</th>
+                          <th className="text-right text-xs font-semibold text-gray-500 uppercase tracking-wide pb-2 px-3">MRP</th>
+                          <th className="text-right text-xs font-semibold text-gray-500 uppercase tracking-wide pb-2 px-3">GST</th>
+                          <th className="text-right text-xs font-semibold text-gray-500 uppercase tracking-wide pb-2 px-3">HSN</th>
+                          <th className="text-right text-xs font-semibold text-gray-500 uppercase tracking-wide pb-2 pl-3">Negotiated price</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-50">
+                        {selectedCategoryIds.map(catId => {
+                          const cat = categories.find((c: any) => c._id === catId)
+                          const prods = productsByCategory[catId] || []
+                          return (
+                            <React.Fragment key={catId}>
+                              <tr className="bg-gray-100">
+                                <td colSpan={5} className="py-2 px-3 text-xs font-bold text-gray-700">
+                                  {cat ? categoryLabel(cat) : catId} — {prods.length} product{prods.length !== 1 ? 's' : ''}
+                                </td>
+                              </tr>
+                              {prods.map((p: any) => {
+                                const existing = existingCardMap[p._id?.toString()]
+                                const val = prices[p._id] ?? ''
+                                return (
+                                  <tr key={p._id} className="hover:bg-gray-50/50">
+                                    <td className="py-2.5 pr-3">
+                                      <div className="font-medium text-gray-900">{p.name}</div>
+                                      <div className="text-xs text-gray-400">{p.sku}</div>
+                                    </td>
+                                    <td className="py-2.5 px-3 text-right text-gray-600 whitespace-nowrap">
+                                      {p.pricing?.mrp != null ? `₹${Number(p.pricing.mrp).toLocaleString()}` : '—'}
+                                    </td>
+                                    <td className="py-2.5 px-3 text-right text-gray-600 whitespace-nowrap">
+                                      {p.pricing?.gstRate != null ? `${p.pricing.gstRate}%` : '—'}
+                                    </td>
+                                    <td className="py-2.5 px-3 text-right text-gray-500 whitespace-nowrap">
+                                      {p.pricing?.hsnCode || '—'}
+                                    </td>
+                                    <td className="py-2.5 pl-3">
+                                      <div className="flex flex-col items-end gap-1">
+                                        <div className="relative">
+                                          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs font-semibold">₹</span>
+                                          <input
+                                            type="number"
+                                            min="0"
+                                            step="0.01"
+                                            placeholder="—"
+                                            value={val}
+                                            onChange={e => setPrices(prev => ({ ...prev, [p._id]: e.target.value }))}
+                                            className="w-32 pl-6 pr-2 py-1.5 border border-gray-200 rounded-lg text-sm text-right focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-white [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                          />
+                                        </div>
+                                        {existing && (
+                                          <span className="text-[10px] text-amber-600 font-medium">
+                                            current: ₹{Number(existing.basePrice).toLocaleString()}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </td>
+                                  </tr>
+                                )
+                              })}
+                            </React.Fragment>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* STEP 3 — Validity */}
             <div className="card p-5">
               <p className={labelCls}>Step 3 — Validity Period</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -287,156 +632,129 @@ export default function CreateClientRateCardPage() {
                   <input type="date" value={form.validTo} onChange={e => f('validTo', e.target.value)} required className={inputCls} />
                 </div>
               </div>
-              {validDays != null && validDays > 0 && (
-                <p className="text-xs text-blue-600 font-semibold mt-2.5">This rate card will be active for {validDays} day{validDays !== 1 ? 's' : ''}</p>
-              )}
-              {validDays != null && validDays <= 0 && (
-                <p className="text-xs text-red-500 font-semibold mt-2.5">End date must be after start date</p>
-              )}
+              {form.validFrom && form.validTo && (() => {
+                const days = Math.ceil((new Date(form.validTo).getTime() - new Date(form.validFrom).getTime()) / 86400000)
+                if (days > 0) return <p className="text-xs text-blue-600 font-semibold mt-2.5">Active for {days} day{days !== 1 ? 's' : ''}</p>
+                if (days <= 0) return <p className="text-xs text-red-500 font-semibold mt-2.5">End date must be after start date</p>
+              })()}
             </div>
 
             {/* Notes */}
             <div className="card p-5">
               <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                Notes <span className="text-gray-400 font-normal text-xs">(optional)</span>
+                Notes <span className="text-gray-400 font-normal text-xs">(optional — applies to all rate cards in this submission)</span>
               </label>
               <textarea value={form.notes} onChange={e => f('notes', e.target.value)} rows={3}
                 placeholder="e.g. Special pricing agreed for Q2 contract renewal..."
                 className={inputCls + ' resize-none'} />
             </div>
 
+            {/* Actions */}
             <div className="flex flex-col-reverse sm:flex-row gap-3">
-              <button type="button" onClick={() => navigate('/client-rate-cards')} className="btn-secondary flex-1 py-2.5">Cancel</button>
-              <button type="submit" disabled={saving} className="btn-primary flex-1 py-2.5 font-semibold disabled:opacity-50">
-                {saving ? 'Saving...' : isEdit ? 'Update Rate Card' : 'Create Rate Card'}
+              <button type="button" onClick={() => navigate('/client-rate-cards')} className="btn-secondary flex-1 py-2.5">
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving || filledCount === 0}
+                className="btn-primary flex-1 py-2.5 font-semibold disabled:opacity-50"
+              >
+                {saving ? 'Saving...' : `Save rate cards (${filledCount} filled)`}
               </button>
             </div>
-          </div>
 
-          {/* RIGHT: product card (35%) */}
-          <div className="w-full xl:w-[35%] flex-shrink-0">
-            {p ? (
-              <div className="card overflow-hidden sticky top-6">
-                {/* Image */}
-                <div className="relative flex items-center justify-center"
-                  style={{ height: 220, background: 'linear-gradient(135deg, hsl(210,30%,97%) 0%, hsl(267,20%,96%) 100%)' }}>
-                  {images.length > 0 ? (
-                    <>
-                      <img src={images[imgIndex]?.url} alt={p.name} className="max-h-full max-w-full object-contain p-4" />
-                      {images.length > 1 && (
-                        <>
-                          <button type="button" onClick={() => setImgIndex(i => (i - 1 + images.length) % images.length)}
-                            className="absolute left-2 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-white border border-gray-200 rounded-full p-1 shadow">
-                            <ChevronLeft className="w-3.5 h-3.5 text-gray-600" />
-                          </button>
-                          <button type="button" onClick={() => setImgIndex(i => (i + 1) % images.length)}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-white border border-gray-200 rounded-full p-1 shadow">
-                            <ChevronRight className="w-3.5 h-3.5 text-gray-600" />
-                          </button>
-                        </>
-                      )}
-                    </>
-                  ) : <Package className="w-14 h-14 text-gray-200" />}
-                  {p.inStock != null && (
-                    <span className={`absolute top-2 left-2 text-[10px] font-bold px-2 py-0.5 rounded-full border ${p.inStock ? 'bg-green-50 text-green-700 border-green-200' : 'bg-red-50 text-red-600 border-red-200'}`}>
-                      {p.inStock ? 'In Stock' : 'Out of Stock'}
-                    </span>
-                  )}
-                </div>
-
-                {images.length > 1 && (
-                  <div className="flex gap-1.5 px-4 py-2 border-b border-gray-100 overflow-x-auto">
-                    {images.map((img: any, i: number) => (
-                      <button type="button" key={i} onClick={() => setImgIndex(i)}
-                        className={`w-10 h-10 flex-shrink-0 rounded-lg border-2 overflow-hidden transition-all ${i === imgIndex ? 'border-primary-500 ring-1 ring-primary-200' : 'border-gray-200 hover:border-gray-400'}`}>
-                        <img src={img.url} alt="" className="w-full h-full object-cover" />
-                      </button>
-                    ))}
+            {/* Result summary */}
+            {result && (
+              <div className="card p-5 space-y-3">
+                {result.created.length > 0 && (
+                  <div className="flex items-start gap-2 text-green-700">
+                    <CheckCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
+                    <p className="text-sm font-medium">{result.created.length} rate card{result.created.length !== 1 ? 's' : ''} created successfully</p>
                   </div>
                 )}
-
-                <div className="p-4 space-y-3">
-                  {p.brand && <p className="text-[11px] font-bold text-primary-600 uppercase tracking-widest">{p.brand}</p>}
+                {result.skipped.length > 0 && (
                   <div>
-                    <p className="text-sm font-bold text-gray-900 leading-snug">{p.name}</p>
-                    {p.description && <p className="text-xs text-gray-500 mt-1 leading-relaxed">{p.description}</p>}
-                  </div>
-
-                  <div className="flex flex-wrap gap-1">
-                    {p.category?.level1MainCategory && (
-                      <span className="text-[10px] bg-primary-50 text-primary-700 border border-primary-100 px-1.5 py-0.5 rounded-full font-medium">{p.category.level1MainCategory}</span>
-                    )}
-                    {p.category?.level2SubCategory && (
-                      <span className="text-[10px] bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded-full">{p.category.level2SubCategory}</span>
-                    )}
-                    {p.category?.level3ProductType && (
-                      <span className="text-[10px] bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded-full">{p.category.level3ProductType}</span>
-                    )}
-                  </div>
-
-                  {/* Price block */}
-                  {stdPrice != null && (() => {
-                    const discountPct = p.mrp && p.mrp > stdPrice ? Math.round((1 - stdPrice / p.mrp) * 100) : 0
-                    return (
-                      <div className="bg-gray-50 border border-gray-200 rounded-xl px-3 py-3">
-                        {discountPct > 0 && <span className="inline-block text-[10px] font-bold bg-red-600 text-white px-2 py-0.5 rounded mb-2">Limited time deal</span>}
-                        <div className="flex items-baseline gap-2 flex-wrap">
-                          {discountPct > 0 && <span className="text-sm font-bold text-red-600">-{discountPct}%</span>}
-                          <span className="text-xl font-extrabold text-gray-900">
-                            <span className="text-xs align-super font-semibold">₹</span>{stdPrice.toLocaleString()}
-                          </span>
-                          <span className="text-xs text-gray-400">per {p.unit}</span>
-                        </div>
-                        {discountPct > 0 && <p className="text-xs text-gray-400 mt-0.5">M.R.P: <span className="line-through">₹{Number(p.mrp).toLocaleString()}</span></p>}
-                        <p className="text-[10px] text-gray-400 mt-1">Inclusive of all taxes · {gstRate}% GST</p>
-                      </div>
-                    )
-                  })()}
-
-                  {/* Details */}
-                  <div className="border-t border-gray-100 pt-3">
-                    <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide mb-2">Product Details</p>
-                    <div className="space-y-2">
-                      {([
-                        ['SKU', p.sku],
-                        ['Brand', p.brand],
-                        ['Unit', p.unit],
-                        ['HSN Code', p.hsnCode],
-                        ['GST Rate', p.gstRate != null ? `${p.gstRate}%` : null],
-                        ['Min. Order Qty', p.minOrderQty ? `${p.minOrderQty} ${p.unit}` : null],
-                        ['MRP', p.mrp != null ? `₹${Number(p.mrp).toLocaleString()}` : null],
-                        ['Stock', p.inStock != null ? (p.inStock ? 'In Stock' : 'Out of Stock') : null],
-                      ] as [string, string | null][]).filter(([, v]) => v).map(([label, value]) => (
-                        <div key={label} className="flex justify-between items-start gap-3">
-                          <span className="text-xs text-gray-400 flex-shrink-0 w-24">{label}</span>
-                          <span className={`text-xs font-semibold text-right ${label === 'Stock' ? (p.inStock ? 'text-green-600' : 'text-red-500') : 'text-gray-800'}`}>{value}</span>
-                        </div>
+                    <div className="flex items-start gap-2 text-amber-700 mb-2">
+                      <AlertTriangle className="h-4 w-4 mt-0.5 flex-shrink-0" />
+                      <p className="text-sm font-medium">{result.skipped.length} product{result.skipped.length !== 1 ? 's' : ''} skipped — requires manual attention</p>
+                    </div>
+                    <ul className="space-y-1 pl-6">
+                      {result.skipped.map((s: any, i: number) => (
+                        <li key={i} className="text-xs text-gray-600">
+                          <span className="font-medium">{s.productName || s.productId}</span>
+                          <span className="text-gray-400"> — {s.reason}</span>
+                        </li>
                       ))}
+                    </ul>
+                  </div>
+                )}
+                {result.created.length > 0 && (
+                  <button type="button" onClick={() => navigate('/client-rate-cards')}
+                    className="btn-primary text-sm py-2 px-4">
+                    View all rate cards
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* RIGHT: summary panel */}
+          <div className="w-full xl:w-[33%] flex-shrink-0">
+            <div className="card p-5 sticky top-6 space-y-4">
+              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Summary</p>
+
+              {selectedCategoryIds.length === 0 ? (
+                <p className="text-sm text-gray-400">Select categories to see product counts</p>
+              ) : loadingProducts ? (
+                <div className="flex justify-center py-4">
+                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-600" />
+                </div>
+              ) : (
+                <>
+                  <div className="space-y-1">
+                    <p className="text-xs text-gray-400">Selected {selectedCategoryIds.length} categor{selectedCategoryIds.length !== 1 ? 'ies' : 'y'}</p>
+                    {selectedCategoryIds.map(id => {
+                      const cat = categories.find((c: any) => c._id === id)
+                      return cat ? (
+                        <p key={id} className="text-xs font-medium text-gray-700">{cat.level3ProductType}</p>
+                      ) : null
+                    })}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="bg-gray-50 rounded-lg px-3 py-2.5 text-center">
+                      <p className="text-[10px] text-gray-400 uppercase tracking-wide mb-0.5">Products</p>
+                      <p className="text-xl font-bold text-gray-800">{allProducts.length}</p>
+                    </div>
+                    <div className="bg-primary-50 rounded-lg px-3 py-2.5 text-center">
+                      <p className="text-[10px] text-gray-400 uppercase tracking-wide mb-0.5">Priced</p>
+                      <p className="text-xl font-bold text-primary-700">{filledCount}</p>
                     </div>
                   </div>
 
-                  {p.specifications?.length > 0 && (
-                    <div className="border-t border-gray-100 pt-3">
-                      <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide mb-2">Specifications</p>
-                      <div className="space-y-2">
-                        {p.specifications.map((spec: any, i: number) => (
-                          <div key={i} className="flex justify-between items-start gap-3">
-                            <span className="text-xs text-gray-400 flex-shrink-0 w-24">{spec.name}</span>
-                            <span className="text-xs font-semibold text-gray-800 text-right">{spec.value}{spec.unit ? ` ${spec.unit}` : ''}</span>
-                          </div>
-                        ))}
+                  {allProducts.length > 0 && (
+                    <div>
+                      <div className="flex justify-between text-xs text-gray-500 mb-1">
+                        <span>{filledCount} priced</span>
+                        <span>{allProducts.length - filledCount} remaining</span>
+                      </div>
+                      <div className="w-full bg-gray-100 rounded-full h-1.5">
+                        <div
+                          className="bg-primary-500 h-1.5 rounded-full transition-all"
+                          style={{ width: `${allProducts.length > 0 ? (filledCount / allProducts.length) * 100 : 0}%` }}
+                        />
                       </div>
                     </div>
                   )}
-                </div>
-              </div>
-            ) : (
-              <div className="card p-8 flex flex-col items-center justify-center text-center">
-                <Package className="h-12 w-12 text-gray-200 mb-3" />
-                <p className="text-sm font-medium text-gray-400">Product preview</p>
-                <p className="text-xs text-gray-300 mt-1">Select a product to see its details here</p>
-              </div>
-            )}
+
+                  {Object.keys(existingCardMap).length > 0 && (
+                    <p className="text-xs text-amber-600 font-medium">
+                      {Object.keys(existingCardMap).length} product{Object.keys(existingCardMap).length !== 1 ? 's' : ''} already have an active rate card — pre-filled above
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
           </div>
 
         </div>
