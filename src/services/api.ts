@@ -136,6 +136,18 @@ export const productsApi = {
 
   downloadTemplate: () =>
     api.get('/products/excel-template', { responseType: 'blob' }),
+
+  getClients: (id: string) =>
+    api.get<any>(`/products/${id}/clients`),
+
+  getClientCounts: (ids: string[]) =>
+    api.get<{ counts: Record<string, number> }>('/products/client-counts', { params: { ids: ids.join(',') } }),
+
+  assignClients: (id: string, customerIds: string[]) =>
+    api.post<any>(`/products/${id}/clients`, { customerIds }),
+
+  unassignClients: (id: string, customerIds: string[]) =>
+    api.delete<any>(`/products/${id}/clients`, { data: { customerIds } }),
 }
 
 export const ordersApi = {

@@ -12,6 +12,7 @@ import CreateCategoryPage from './pages/CreateCategoryPage'
 import CategoryDetailPage from './pages/CategoryDetailPage'
 import CategoryBulkUploadPage from './pages/CategoryBulkUploadPage'
 import ProductBulkUploadPage from './pages/ProductBulkUploadPage'
+import ProductBulkVisibilityPage from './pages/ProductBulkVisibilityPage'
 import CustomerCatalogPage from './pages/CustomerCatalogPage'
 import ProductsPage from './pages/ProductsPage'
 import CreateProductPage from './pages/CreateProductPage'
@@ -89,6 +90,7 @@ function App() {
               <Route path="/products" element={<ProductsPage />} />
               <Route path="/products/upload" element={<ProductBulkUploadPage />} />
               <Route path="/products/bulk-images" element={<BulkImageUploadPage />} />
+              <Route path="/products/bulk-visibility" element={<ProductBulkVisibilityPage />} />
               <Route path="/products/create" element={<CreateProductPage />} />
               <Route path="/products/edit/:id" element={<CreateProductPage />} />
               <Route path="/orders" element={<OrdersPage />} />
