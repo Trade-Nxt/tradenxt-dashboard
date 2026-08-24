@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { Users, ArrowLeft, Edit, Trash2, Shield, UserCheck, AlertTriangle, X, Save, Building2 } from 'lucide-react'
+import { Users, ArrowLeft, Edit, Trash2, Shield, UserCheck, AlertTriangle, X, Save, Building2, BarChart2 } from 'lucide-react'
 import { usersApi, customersApi } from '@/services/api'
 import { toast } from 'sonner'
 
@@ -39,6 +39,11 @@ export default function CustomerUsersPage() {
   const [editingUser, setEditingUser] = useState<UserData | null>(null)
   const [editForm, setEditForm] = useState<EditForm>({ firstName: '', lastName: '', phone: '', password: '', changePassword: false })
   const [saving, setSaving] = useState(false)
+  const [cxoLogins, setCxoLogins] = useState<any[]>([])
+  const [deleteCxoId, setDeleteCxoId] = useState<string | null>(null)
+  const [editingCxo, setEditingCxo] = useState<any | null>(null)
+  const [cxoPassword, setCxoPassword] = useState('')
+  const [savingCxo, setSavingCxo] = useState(false)
 
   useEffect(() => { fetchData() }, [customerId])
 
@@ -50,7 +55,9 @@ export default function CustomerUsersPage() {
         customersApi.getById(customerId!)
       ])
       setUsers(usersResponse.data.users || usersResponse.data || [])
-      setCustomer(customerResponse.data)
+      const c = customerResponse.data as any
+      setCustomer(c)
+      setCxoLogins(c.cxoLogins || [])
     } catch {
       toast.error('Failed to load user data')
     } finally {
@@ -88,6 +95,38 @@ export default function CustomerUsersPage() {
     } catch (error: any) {
       toast.error(error.response?.data?.error || 'Failed to update user')
     } finally { setSaving(false) }
+  }
+
+  const handleSaveCxo = async () => {
+    if (!editingCxo) return
+    setSavingCxo(true)
+    try {
+      const updated = cxoLogins.map((l: any) =>
+        l._id === editingCxo._id
+          ? { ...l, ...(cxoPassword ? { password: cxoPassword } : {}) }
+          : l
+      )
+      await customersApi.update(customerId!, { cxoLogins: updated } as any)
+      toast.success('CXO login updated')
+      setEditingCxo(null)
+      setCxoPassword('')
+      fetchData()
+    } catch (error: any) {
+      toast.error(error.response?.data?.error || 'Failed to update CXO login')
+    } finally { setSavingCxo(false) }
+  }
+
+  const handleDeleteCxo = async () => {
+    if (!deleteCxoId) return
+    try {
+      const updated = cxoLogins.filter((l: any) => l._id !== deleteCxoId)
+      await customersApi.update(customerId!, { cxoLogins: updated } as any)
+      toast.success('CXO login removed')
+      setDeleteCxoId(null)
+      fetchData()
+    } catch (error: any) {
+      toast.error(error.response?.data?.error || 'Failed to delete CXO login')
+    }
   }
 
   const activeCount = users.filter(u => u.isActive).length
@@ -205,6 +244,60 @@ export default function CustomerUsersPage() {
       {users.length > 0 && (
         <p className="text-center text-xs text-slate-400">Showing {users.length} users</p>
       )}
+
+      {/* CXO Logins Section */}
+      <div className="space-y-3">
+        <div className="flex items-center gap-2">
+          <BarChart2 className="h-4 w-4 text-orange-500" />
+          <h2 className="text-sm font-semibold text-slate-700">CXO Logins</h2>
+          <span className="text-xs text-slate-400">({cxoLogins.length})</span>
+        </div>
+        {cxoLogins.length === 0 ? (
+          <div className="bg-white border border-slate-100 rounded-2xl shadow-sm p-8 text-center">
+            <BarChart2 className="w-8 h-8 text-slate-200 mx-auto mb-2" />
+            <p className="text-sm font-medium text-slate-400">No CXO logins configured</p>
+            <p className="text-xs text-slate-300 mt-1">Add CXO logins via the customer edit page → CXO Users step</p>
+          </div>
+        ) : (
+          <div className="bg-white border border-slate-100 rounded-2xl shadow-sm overflow-hidden">
+            <div className="grid grid-cols-[2fr_2fr_1.5fr_auto] gap-4 px-4 py-2.5 bg-slate-50 border-b border-slate-100 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+              <span>Email</span>
+              <span>Label</span>
+              <span>Dashboard</span>
+              <span className="w-16 text-right">Actions</span>
+            </div>
+            <div className="divide-y divide-slate-50">
+              {cxoLogins.map((login: any) => (
+                <div key={login._id} className="grid grid-cols-[2fr_2fr_1.5fr_auto] gap-4 px-4 py-3 items-center hover:bg-slate-50/60 transition-colors">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-400 to-amber-500 flex items-center justify-center shrink-0">
+                      <BarChart2 className="w-4 h-4 text-white" />
+                    </div>
+                    <p className="text-sm font-semibold text-slate-900 truncate">{login.email}</p>
+                  </div>
+                  <div>
+                    {login.label
+                      ? <span className="inline-flex px-2 py-0.5 text-[10px] font-semibold rounded-md bg-orange-50 text-orange-700">{login.label}</span>
+                      : <span className="text-xs text-slate-300">—</span>}
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-orange-50 text-orange-700 w-fit">
+                    <BarChart2 className="w-2.5 h-2.5" />
+                    CXO
+                  </span>
+                  <div className="flex gap-1 w-16 justify-end">
+                    <button onClick={() => { setEditingCxo(login); setCxoPassword('') }} className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors" title="Edit">
+                      <Edit className="w-3.5 h-3.5" />
+                    </button>
+                    <button onClick={() => setDeleteCxoId(login._id)} className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors" title="Delete">
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Edit Modal */}
       {editingUser && (
@@ -332,6 +425,71 @@ export default function CustomerUsersPage() {
                   className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-3 rounded-xl text-sm transition-colors">Cancel</button>
                 <button onClick={handleDelete}
                   className="flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold py-3 rounded-xl text-sm transition-colors">Delete User</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* CXO Edit Modal */}
+      {editingCxo && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 bg-gradient-to-br from-orange-400 to-amber-500 rounded-lg flex items-center justify-center">
+                  <BarChart2 className="w-4 h-4 text-white" />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-slate-900">{editingCxo.email}</p>
+                  <p className="text-xs text-slate-400">{editingCxo.label || 'CXO Login'}</p>
+                </div>
+              </div>
+              <button onClick={() => setEditingCxo(null)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="px-6 py-5 space-y-4">
+              <div className="px-3 py-2.5 bg-slate-50 rounded-lg">
+                <p className="text-[10px] text-slate-400 uppercase tracking-wide mb-0.5">Email (read-only)</p>
+                <p className="text-sm font-semibold text-slate-700">{editingCxo.email}</p>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">New Password <span className="text-slate-400 font-normal">(leave blank to keep existing)</span></label>
+                <input type="password" autoComplete="new-password" value={cxoPassword}
+                  onChange={e => setCxoPassword(e.target.value)}
+                  placeholder="Min 8 characters"
+                  className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" />
+              </div>
+            </div>
+            <div className="px-6 py-4 border-t border-slate-100 flex justify-end gap-3">
+              <button onClick={() => setEditingCxo(null)} className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg text-sm transition-colors">Cancel</button>
+              <button onClick={handleSaveCxo} disabled={savingCxo}
+                className="flex items-center gap-2 px-5 py-2 bg-slate-800 hover:bg-slate-700 text-white font-semibold rounded-lg text-sm transition-colors disabled:opacity-50">
+                <Save className="w-3.5 h-3.5" />{savingCxo ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CXO Delete Confirmation */}
+      {deleteCxoId && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+            <div className="p-6">
+              <div className="flex items-center gap-4 mb-4">
+                <div className="w-12 h-12 bg-red-100 rounded-xl flex items-center justify-center">
+                  <AlertTriangle className="w-6 h-6 text-red-600" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">Remove CXO Login</h3>
+                  <p className="text-xs text-slate-500">This action cannot be undone</p>
+                </div>
+              </div>
+              <p className="text-sm text-slate-700 mb-6">This CXO login will no longer be able to access the dashboard.</p>
+              <div className="flex gap-3">
+                <button onClick={() => setDeleteCxoId(null)} className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-3 rounded-xl text-sm transition-colors">Cancel</button>
+                <button onClick={handleDeleteCxo} className="flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold py-3 rounded-xl text-sm transition-colors">Remove</button>
               </div>
             </div>
           </div>

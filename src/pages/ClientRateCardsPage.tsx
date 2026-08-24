@@ -136,20 +136,22 @@ export default function ClientRateCardsPage() {
           <option value="">All Clients</option>
           {customers
             .filter((c: any) => c.customerType === 'main_admin')
-            .map((c: any) => (
-              <option key={c._id} value={c._id}>{c.companyName} ({c.customerCode})</option>
-            ))}
-          {customers.some((c: any) => c.customerType === 'branch') && (
-            <optgroup label="── Branches ──">
-              {customers
-                .filter((c: any) => c.customerType === 'branch')
-                .map((c: any) => (
-                  <option key={c._id} value={c._id}>
-                    {c.companyName} — {c.branchName || c.branchCode || 'Branch'}
-                  </option>
-                ))}
-            </optgroup>
-          )}
+            .map((main: any) => {
+              const branches = customers.filter((c: any) => c.customerType === 'branch' &&
+                (c.parentCustomerId === main._id || c.parentCustomerId?._id === main._id || c.mainAdminId === main._id || c.mainAdminId?._id === main._id))
+              return branches.length > 0 ? (
+                <optgroup key={main._id} label={`${main.companyName} (${main.customerCode})`}>
+                  <option value={main._id}>{main.companyName} — Main</option>
+                  {branches.map((b: any) => (
+                    <option key={b._id} value={b._id}>
+                      &nbsp;&nbsp;↳ {b.branchName || b.companyName} {b.branchCode ? `(${b.branchCode})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : (
+                <option key={main._id} value={main._id}>{main.companyName} ({main.customerCode})</option>
+              )
+            })}
         </select>
         <select value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setPage(1) }}
           className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 text-sm">

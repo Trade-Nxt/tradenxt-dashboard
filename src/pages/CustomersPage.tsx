@@ -18,6 +18,7 @@ type CustomerExt = Customer & {
   users?: any[]
   locations?: any[]
   customerCode?: string
+  cxoLogins?: any[]
   cxoEnabled?: boolean
 }
 
@@ -78,9 +79,9 @@ function CustomerCard({
                 }`}>
                   {customer.isActive ? 'Active' : 'Inactive'}
                 </span>
-                {customer.cxoEnabled && (
+                {(customer.cxoLogins?.length ?? 0) > 0 && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full shrink-0 bg-orange-100 text-orange-700">
-                    📊 CXO Enabled
+                    📊 CXO ({customer.cxoLogins!.length})
                   </span>
                 )}
               </div>

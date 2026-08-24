@@ -439,18 +439,24 @@ export default function CreateClientRateCardPage() {
                   </label>
                   <select value={form.customerId} onChange={e => f('customerId', e.target.value)} required className={inputCls}>
                     <option value="">Select client...</option>
-                    {customers.filter((c: any) => c.customerType === 'main_admin').map((c: any) => (
-                      <option key={c._id} value={c._id}>{c.companyName} ({c.customerCode})</option>
-                    ))}
-                    {customers.some((c: any) => c.customerType === 'branch') && (
-                      <optgroup label="── Branches ──">
-                        {customers.filter((c: any) => c.customerType === 'branch').map((c: any) => (
-                          <option key={c._id} value={c._id}>
-                            {c.companyName} — {c.branchName || c.branchCode || 'Branch'}
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
+                    {customers
+                      .filter((c: any) => c.customerType === 'main_admin')
+                      .map((main: any) => {
+                        const branches = customers.filter((c: any) => c.customerType === 'branch' &&
+                          (c.parentCustomerId === main._id || c.parentCustomerId?._id === main._id || c.mainAdminId === main._id || c.mainAdminId?._id === main._id))
+                        return branches.length > 0 ? (
+                          <optgroup key={main._id} label={`${main.companyName} (${main.customerCode})`}>
+                            <option value={main._id}>{main.companyName} — Main</option>
+                            {branches.map((b: any) => (
+                              <option key={b._id} value={b._id}>
+                                &nbsp;&nbsp;↳ {b.branchName || b.companyName} {b.branchCode ? `(${b.branchCode})` : ''}
+                              </option>
+                            ))}
+                          </optgroup>
+                        ) : (
+                          <option key={main._id} value={main._id}>{main.companyName} ({main.customerCode})</option>
+                        )
+                      })}
                   </select>
                 </div>
 
