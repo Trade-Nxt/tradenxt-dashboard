@@ -84,6 +84,7 @@ export default function CategoriesPage() {
     }
   }
 
+  
   const toggleSelect = (id: string) => {
     setSelectedIds(prev => {
       const next = new Set(prev)
