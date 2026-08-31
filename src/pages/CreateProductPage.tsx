@@ -373,7 +373,7 @@ export default function CreateProductPage() {
     }
   }
 
-  const uploadSingleImage = async (file: File, productId: string, uploadIndex: number) => {
+  const uploadSingleImage = async (file: File, productId: string, uploadIndex: number, categoryId: string) => {
     const updateStatus = (status: ImageUploadStatus, extra?: Partial<ImageUploadState>) => {
       setImageUploads(prev => prev.map((u, i) => i === uploadIndex ? { ...u, status, ...extra } : u))
     }
@@ -383,10 +383,11 @@ export default function CreateProductPage() {
       updateStatus('getting-url')
       const urlRes = await api.post('/images/upload-url', {
         productId,
+        categoryId,
         fileName: file.name,
         contentType: file.type
       })
-      const { uploadUrl, imagePrefix } = urlRes.data
+      const { uploadUrl, key: imagePrefix, imageUrls } = urlRes.data
 
       // Step 2: PUT file directly to S3
       updateStatus('uploading')
@@ -398,7 +399,9 @@ export default function CreateProductPage() {
       updateStatus('confirming')
       const confirmRes = await api.post('/images/confirm', {
         productId,
-        imagePrefix
+        imagePrefix,
+        imageUrls,
+        isPrimary: uploadIndex === 0
       })
 
       if (confirmRes.status === 202) {
@@ -408,7 +411,7 @@ export default function CreateProductPage() {
       }
 
       updateStatus('ready')
-      return { success: true, image: confirmRes.data.image }
+      return { success: true, image: confirmRes.data.image || { url: confirmRes.data.url, alt: file.name, isPrimary: uploadIndex === 0 } }
     } catch (error: any) {
       const errMsg = error.response?.data?.error || error.message || 'Upload failed'
       updateStatus('failed', { error: errMsg })
@@ -453,7 +456,7 @@ export default function CreateProductPage() {
       const results = await Promise.all(
         imageUploads.map((upload, index) => {
           if (upload.status !== 'pending') return Promise.resolve(null)
-          return uploadSingleImage(upload.file, productId, index)
+          return uploadSingleImage(upload.file, productId, index, formData.categoryId)
         })
       )
 
