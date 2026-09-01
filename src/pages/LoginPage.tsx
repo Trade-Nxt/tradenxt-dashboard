@@ -4,39 +4,79 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useAuthStore } from '@/stores/authStore'
-import { Eye, EyeOff, ArrowRight } from 'lucide-react'
+import { Eye, EyeOff, ArrowRight, UserPlus, X } from 'lucide-react'
 import procuraiLogo from '@/assets/procurai-logo.png'
+import { adminUsersApi } from '@/services/api'
 
 const loginSchema = z.object({
   email: z.string().email('Valid email is required'),
   password: z.string().min(1, 'Password is required'),
 })
 
+const createUserSchema = z.object({
+  email: z.string().email('Valid email is required'),
+  firstName: z.string().min(1, 'First name is required'),
+  lastName: z.string().min(1, 'Last name is required'),
+})
+
 type LoginForm = z.infer<typeof loginSchema>
+type CreateUserForm = z.infer<typeof createUserSchema>
 
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
+  const [loginError, setLoginError] = useState('')
+  const [showCreateModal, setShowCreateModal] = useState(false)
+  const [createSuccess, setCreateSuccess] = useState('')
+  const [createError, setCreateError] = useState('')
+  const [isCreating, setIsCreating] = useState(false)
+
   const { login, isLoading } = useAuthStore()
   const navigate = useNavigate()
 
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<LoginForm>({
-    resolver: zodResolver(loginSchema),
-  })
+  const loginForm = useForm<LoginForm>({ resolver: zodResolver(loginSchema) })
+  const createForm = useForm<CreateUserForm>({ resolver: zodResolver(createUserSchema) })
 
-  const [loginError, setLoginError] = useState('')
-
-  const onSubmit = async (data: LoginForm) => {
+  const onLogin = async (data: LoginForm) => {
     setLoginError('')
     try {
       await login(data)
       navigate('/', { replace: true })
     } catch (error: any) {
-      setLoginError(error.response?.data?.message || error.response?.data?.error || 'Login failed. Check your credentials.')
+      if (error.code === 'NEW_PASSWORD_REQUIRED') {
+        setLoginError('This is your first login. Please contact your admin to set a new password.')
+        return
+      }
+      const msg = error.message || ''
+      if (msg.includes('Incorrect username or password') || msg.includes('NotAuthorizedException')) {
+        setLoginError('Incorrect email or password.')
+      } else if (msg.includes('User is not confirmed')) {
+        setLoginError('Account not confirmed. Check your email.')
+      } else {
+        setLoginError('Login failed. Check your credentials.')
+      }
     }
+  }
+
+  const onCreateUser = async (data: CreateUserForm) => {
+    setCreateError('')
+    setCreateSuccess('')
+    setIsCreating(true)
+    try {
+      const res = await adminUsersApi.create(data)
+      setCreateSuccess(res.data.message || `User created. A temporary password has been sent to ${data.email}.`)
+      createForm.reset()
+    } catch (error: any) {
+      setCreateError(error.response?.data?.error || 'Failed to create user.')
+    } finally {
+      setIsCreating(false)
+    }
+  }
+
+  const closeModal = () => {
+    setShowCreateModal(false)
+    setCreateError('')
+    setCreateSuccess('')
+    createForm.reset()
   }
 
   return (
@@ -69,20 +109,20 @@ export default function LoginPage() {
             <p className="text-sm text-white/40 mt-0.5">Sign in to access the dashboard</p>
           </div>
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+          <form onSubmit={loginForm.handleSubmit(onLogin)} className="space-y-5">
             {/* Email */}
             <div>
               <label className="block text-xs font-medium text-cyan-100/60 uppercase tracking-wider mb-1.5">
                 Email
               </label>
               <input
-                {...register('email')}
+                {...loginForm.register('email')}
                 type="email"
                 placeholder="admin@company.com"
                 className="w-full px-4 py-3 rounded-xl bg-white/[0.06] border border-white/[0.1] text-white placeholder-white/25 text-sm outline-none focus:ring-2 focus:ring-cyan-400/30 focus:border-cyan-400/30 transition-all"
               />
-              {errors.email && (
-                <p className="mt-1.5 text-xs text-red-400">{errors.email.message}</p>
+              {loginForm.formState.errors.email && (
+                <p className="mt-1.5 text-xs text-red-400">{loginForm.formState.errors.email.message}</p>
               )}
             </div>
 
@@ -93,7 +133,7 @@ export default function LoginPage() {
               </label>
               <div className="relative">
                 <input
-                  {...register('password')}
+                  {...loginForm.register('password')}
                   type={showPassword ? 'text' : 'password'}
                   placeholder="••••••••"
                   className="w-full px-4 py-3 pr-11 rounded-xl bg-white/[0.06] border border-white/[0.1] text-white placeholder-white/25 text-sm outline-none focus:ring-2 focus:ring-cyan-400/30 focus:border-cyan-400/30 transition-all"
@@ -103,26 +143,20 @@ export default function LoginPage() {
                   className="absolute inset-y-0 right-0 pr-3.5 flex items-center"
                   onClick={() => setShowPassword(!showPassword)}
                 >
-                  {showPassword ? (
-                    <EyeOff className="w-4 h-4 text-gray-900" />
-                  ) : (
-                    <Eye className="w-4 h-4 text-gray-900" />
-                  )}
+                  {showPassword ? <EyeOff className="w-4 h-4 text-white/40" /> : <Eye className="w-4 h-4 text-white/40" />}
                 </button>
               </div>
-              {errors.password && (
-                <p className="mt-1.5 text-xs text-red-400">{errors.password.message}</p>
+              {loginForm.formState.errors.password && (
+                <p className="mt-1.5 text-xs text-red-400">{loginForm.formState.errors.password.message}</p>
               )}
             </div>
 
-            {/* Error */}
             {loginError && (
               <div className="bg-red-500/10 border border-red-500/20 text-red-300 px-4 py-3 rounded-xl text-sm">
                 {loginError}
               </div>
             )}
 
-            {/* Submit */}
             <button
               type="submit"
               disabled={isLoading}
@@ -142,6 +176,23 @@ export default function LoginPage() {
               )}
             </button>
           </form>
+
+          {/* Divider */}
+          <div className="flex items-center gap-3 my-5">
+            <div className="flex-1 h-px bg-white/10" />
+            <span className="text-xs text-white/25">or</span>
+            <div className="flex-1 h-px bg-white/10" />
+          </div>
+
+          {/* Create Admin User */}
+          <button
+            type="button"
+            onClick={() => setShowCreateModal(true)}
+            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-medium text-white/60 border border-white/10 hover:border-white/20 hover:text-white/80 transition-all"
+          >
+            <UserPlus className="w-4 h-4" />
+            Create Admin User
+          </button>
         </div>
 
         {/* Footer */}
@@ -150,6 +201,107 @@ export default function LoginPage() {
           <img src={procuraiLogo} alt="ProcurAI" className="h-6 brightness-0 invert opacity-80" />
         </div>
       </div>
+
+      {/* Create Admin User Modal */}
+      {showCreateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={closeModal} />
+          <div className="relative w-full max-w-md bg-[#0f172a] border border-white/[0.12] rounded-2xl p-6 shadow-2xl">
+            <div className="flex items-center justify-between mb-5">
+              <div>
+                <h3 className="text-base font-semibold text-white">Create Admin User</h3>
+                <p className="text-xs text-white/40 mt-0.5">Cognito will email a temporary password</p>
+              </div>
+              <button onClick={closeModal} className="text-white/40 hover:text-white transition-colors">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={createForm.handleSubmit(onCreateUser)} className="space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-cyan-100/60 uppercase tracking-wider mb-1.5">
+                  Email
+                </label>
+                <input
+                  {...createForm.register('email')}
+                  type="email"
+                  placeholder="user@company.com"
+                  className="w-full px-4 py-2.5 rounded-xl bg-white/[0.06] border border-white/[0.1] text-white placeholder-white/25 text-sm outline-none focus:ring-2 focus:ring-cyan-400/30 focus:border-cyan-400/30 transition-all"
+                />
+                {createForm.formState.errors.email && (
+                  <p className="mt-1 text-xs text-red-400">{createForm.formState.errors.email.message}</p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-cyan-100/60 uppercase tracking-wider mb-1.5">
+                    First Name
+                  </label>
+                  <input
+                    {...createForm.register('firstName')}
+                    placeholder="John"
+                    className="w-full px-4 py-2.5 rounded-xl bg-white/[0.06] border border-white/[0.1] text-white placeholder-white/25 text-sm outline-none focus:ring-2 focus:ring-cyan-400/30 focus:border-cyan-400/30 transition-all"
+                  />
+                  {createForm.formState.errors.firstName && (
+                    <p className="mt-1 text-xs text-red-400">{createForm.formState.errors.firstName.message}</p>
+                  )}
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-cyan-100/60 uppercase tracking-wider mb-1.5">
+                    Last Name
+                  </label>
+                  <input
+                    {...createForm.register('lastName')}
+                    placeholder="Doe"
+                    className="w-full px-4 py-2.5 rounded-xl bg-white/[0.06] border border-white/[0.1] text-white placeholder-white/25 text-sm outline-none focus:ring-2 focus:ring-cyan-400/30 focus:border-cyan-400/30 transition-all"
+                  />
+                  {createForm.formState.errors.lastName && (
+                    <p className="mt-1 text-xs text-red-400">{createForm.formState.errors.lastName.message}</p>
+                  )}
+                </div>
+              </div>
+
+              {createError && (
+                <div className="bg-red-500/10 border border-red-500/20 text-red-300 px-4 py-3 rounded-xl text-sm">
+                  {createError}
+                </div>
+              )}
+
+              {createSuccess && (
+                <div className="bg-green-500/10 border border-green-500/20 text-green-300 px-4 py-3 rounded-xl text-sm">
+                  {createSuccess}
+                </div>
+              )}
+
+              <div className="flex gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={closeModal}
+                  className="flex-1 py-2.5 rounded-xl text-sm font-medium text-white/50 border border-white/10 hover:border-white/20 hover:text-white/70 transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isCreating}
+                  className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-50 disabled:cursor-not-allowed hover:opacity-90 transition-all"
+                  style={{ background: 'linear-gradient(135deg, #0891b2 0%, #7c3aed 100%)' }}
+                >
+                  {isCreating ? (
+                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  ) : (
+                    <>
+                      <UserPlus className="w-4 h-4" />
+                      Create
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

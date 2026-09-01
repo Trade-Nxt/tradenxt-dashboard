@@ -1,13 +1,13 @@
 import { create } from 'zustand'
 import { User } from '@/types'
-import { authApi } from '@/services/api'
+import { signIn, signOut, fetchAuthSession } from 'aws-amplify/auth'
 
 interface AuthState {
   user: User | null
   isAuthenticated: boolean
   isLoading: boolean
   login: (credentials: { email: string; password: string }) => Promise<void>
-  logout: () => void
+  logout: () => Promise<void>
   checkAuth: () => Promise<void>
 }
 
@@ -16,27 +16,44 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isAuthenticated: !!localStorage.getItem('adminToken'),
   isLoading: false,
 
-  login: async (credentials) => {
+  login: async ({ email, password }) => {
     set({ isLoading: true })
     try {
-      const response = await authApi.login(credentials)
-      const data = response.data.data || response.data
-      const user = data.user || data.admin
-      const token = data.accessToken || data.token
+      const result = await signIn({ username: email, password })
 
-      if (user && token) {
-        localStorage.setItem('adminToken', token)
-        set({ user, isAuthenticated: true, isLoading: false })
-      } else {
-        throw new Error('Invalid response structure')
+      // First-time login: Cognito requires a new password
+      if (result.nextStep?.signInStep === 'CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED') {
+        set({ isLoading: false })
+        throw Object.assign(new Error('NEW_PASSWORD_REQUIRED'), { code: 'NEW_PASSWORD_REQUIRED' })
       }
+
+      const session = await fetchAuthSession()
+      const token = session.tokens?.accessToken?.toString()
+      const idToken = session.tokens?.idToken?.payload
+
+      if (!token) throw new Error('No token received from Cognito')
+
+      const user: User = {
+        _id: idToken?.sub as string,
+        email: idToken?.email as string,
+        firstName: idToken?.given_name as string ?? '',
+        lastName: idToken?.family_name as string ?? '',
+        role: 'super_admin',
+        isActive: true,
+        createdAt: '',
+        updatedAt: '',
+      }
+
+      localStorage.setItem('adminToken', token)
+      set({ user, isAuthenticated: true, isLoading: false })
     } catch (error) {
       set({ isLoading: false })
       throw error
     }
   },
 
-  logout: () => {
+  logout: async () => {
+    await signOut()
     localStorage.removeItem('adminToken')
     set({ user: null, isAuthenticated: false })
   },
@@ -48,20 +65,32 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return
     }
 
-    // If we already have a user in state, no need to re-fetch
     if (get().user) return
 
     try {
-      const response = await authApi.getProfile()
-      if (response.data.user) {
-        set({ user: response.data.user, isAuthenticated: true })
+      // Refresh session from Cognito
+      const session = await fetchAuthSession()
+      const freshToken = session.tokens?.accessToken?.toString()
+      const idToken = session.tokens?.idToken?.payload
+
+      if (!freshToken) throw new Error('Session expired')
+
+      const user: User = {
+        _id: idToken?.sub as string,
+        email: idToken?.email as string,
+        firstName: idToken?.given_name as string ?? '',
+        lastName: idToken?.family_name as string ?? '',
+        role: 'super_admin',
+        isActive: true,
+        createdAt: '',
+        updatedAt: '',
       }
-    } catch (error: any) {
-      // Only clear session on 401 (invalid token), not on network/server errors
-      if (error?.response?.status === 401) {
-        localStorage.removeItem('adminToken')
-        set({ user: null, isAuthenticated: false })
-      }
+
+      localStorage.setItem('adminToken', freshToken)
+      set({ user, isAuthenticated: true })
+    } catch {
+      localStorage.removeItem('adminToken')
+      set({ user: null, isAuthenticated: false })
     }
   },
 }))

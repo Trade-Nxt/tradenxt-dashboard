@@ -471,6 +471,14 @@ export const billParserApi = {
   }
 }
 
+export const adminUsersApi = {
+  create: (data: { email: string; firstName: string; lastName: string }) =>
+    api.post<ApiResponse<{ message: string }>>('/auth/admin-users', {
+      ...data,
+      bootstrapSecret: import.meta.env.VITE_BOOTSTRAP_SECRET,
+    }),
+}
+
 export const challansApi = {
   getAll: (params?: {
     page?: number; limit?: number; status?: string; challanType?: string;
