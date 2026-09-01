@@ -7,6 +7,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { Eye, EyeOff, ArrowRight, UserPlus, X } from 'lucide-react'
 import procuraiLogo from '@/assets/procurai-logo.png'
 import { adminUsersApi } from '@/services/api'
+import { confirmSignIn } from 'aws-amplify/auth'
 
 const loginSchema = z.object({
   email: z.string().email('Valid email is required'),
@@ -29,6 +30,11 @@ export default function LoginPage() {
   const [createSuccess, setCreateSuccess] = useState('')
   const [createError, setCreateError] = useState('')
   const [isCreating, setIsCreating] = useState(false)
+  const [newPasswordRequired, setNewPasswordRequired] = useState(false)
+  const [newPassword, setNewPassword] = useState('')
+  const [newPasswordError, setNewPasswordError] = useState('')
+  const [isSettingPassword, setIsSettingPassword] = useState(false)
+  const [showNewPassword, setShowNewPassword] = useState(false)
 
   const { login, isLoading } = useAuthStore()
   const navigate = useNavigate()
@@ -43,7 +49,7 @@ export default function LoginPage() {
       navigate('/', { replace: true })
     } catch (error: any) {
       if (error.code === 'NEW_PASSWORD_REQUIRED') {
-        setLoginError('This is your first login. Please contact your admin to set a new password.')
+        setNewPasswordRequired(true)
         return
       }
       const msg = error.message || ''
@@ -69,6 +75,23 @@ export default function LoginPage() {
       setCreateError(error.response?.data?.error || 'Failed to create user.')
     } finally {
       setIsCreating(false)
+    }
+  }
+
+  const onSetNewPassword = async () => {
+    setNewPasswordError('')
+    if (newPassword.length < 8) {
+      setNewPasswordError('Password must be at least 8 characters')
+      return
+    }
+    setIsSettingPassword(true)
+    try {
+      await confirmSignIn({ challengeResponse: newPassword })
+      navigate('/', { replace: true })
+    } catch (error: any) {
+      setNewPasswordError(error.message || 'Failed to set new password.')
+    } finally {
+      setIsSettingPassword(false)
     }
   }
 
@@ -104,10 +127,63 @@ export default function LoginPage() {
 
         {/* Card */}
         <div className="bg-white/[0.07] backdrop-blur-xl border border-white/[0.12] rounded-3xl p-8 shadow-2xl shadow-black/20">
-          <div className="mb-6">
-            <h2 className="text-lg font-semibold text-white">Welcome back</h2>
-            <p className="text-sm text-white/40 mt-0.5">Sign in to access the dashboard</p>
-          </div>
+
+          {newPasswordRequired ? (
+            // ── New Password Required Screen ──
+            <>
+              <div className="mb-6">
+                <h2 className="text-lg font-semibold text-white">Set New Password</h2>
+                <p className="text-sm text-white/40 mt-0.5">Your temporary password has expired. Please set a new one.</p>
+              </div>
+              <div className="space-y-5">
+                <div>
+                  <label className="block text-xs font-medium text-cyan-100/60 uppercase tracking-wider mb-1.5">
+                    New Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showNewPassword ? 'text' : 'password'}
+                      value={newPassword}
+                      onChange={e => setNewPassword(e.target.value)}
+                      placeholder="Min. 8 characters"
+                      className="w-full px-4 py-3 pr-11 rounded-xl bg-white/[0.06] border border-white/[0.1] text-white placeholder-white/25 text-sm outline-none focus:ring-2 focus:ring-cyan-400/30 focus:border-cyan-400/30 transition-all"
+                    />
+                    <button
+                      type="button"
+                      className="absolute inset-y-0 right-0 pr-3.5 flex items-center"
+                      onClick={() => setShowNewPassword(!showNewPassword)}
+                    >
+                      {showNewPassword ? <EyeOff className="w-4 h-4 text-white/40" /> : <Eye className="w-4 h-4 text-white/40" />}
+                    </button>
+                  </div>
+                  {newPasswordError && (
+                    <p className="mt-1.5 text-xs text-red-400">{newPasswordError}</p>
+                  )}
+                </div>
+                <button
+                  onClick={onSetNewPassword}
+                  disabled={isSettingPassword}
+                  className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-semibold text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed hover:opacity-90"
+                  style={{ background: 'linear-gradient(135deg, #0891b2 0%, #7c3aed 100%)', boxShadow: '0 4px 16px rgba(8,145,178,0.3)' }}
+                >
+                  {isSettingPassword ? (
+                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  ) : (
+                    <>
+                      Set Password & Sign In
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
+              </div>
+            </>
+          ) : (
+            // ── Normal Login Screen ──
+            <>
+              <div className="mb-6">
+                <h2 className="text-lg font-semibold text-white">Welcome back</h2>
+                <p className="text-sm text-white/40 mt-0.5">Sign in to access the dashboard</p>
+              </div>
 
           <form onSubmit={loginForm.handleSubmit(onLogin)} className="space-y-5">
             {/* Email */}
@@ -193,6 +269,8 @@ export default function LoginPage() {
             <UserPlus className="w-4 h-4" />
             Create Admin User
           </button>
+            </>
+          )}
         </div>
 
         {/* Footer */}
