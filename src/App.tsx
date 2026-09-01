@@ -1,4 +1,5 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
+import { useEffect } from 'react'
 import { useAuthStore } from './stores/authStore'
 import LoginPage from './pages/LoginPage'
 import DashboardLayout from './components/layout/DashboardLayout'
@@ -48,19 +49,19 @@ import WalletPage from './pages/WalletPage'
 import TransactionsPage from './pages/TransactionsPage'
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, user } = useAuthStore((state) => ({ isAuthenticated: state.isAuthenticated, user: state.user }))
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />
-  }
-  if (user && user.role !== 'super_admin') {
-    useAuthStore.getState().logout()
     return <Navigate to="/login" replace />
   }
   return <>{children}</>
 }
 
 function App() {
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
+  const { isAuthenticated, checkAuth } = useAuthStore((state) => ({ isAuthenticated: state.isAuthenticated, checkAuth: state.checkAuth }))
+
+  useEffect(() => {
+    checkAuth()
+  }, [])
 
   return (
     <Routes>
