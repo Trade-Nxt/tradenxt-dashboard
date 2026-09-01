@@ -7,7 +7,6 @@ import { useAuthStore } from '@/stores/authStore'
 import { Eye, EyeOff, ArrowRight, UserPlus, X } from 'lucide-react'
 import procuraiLogo from '@/assets/procurai-logo.png'
 import { adminUsersApi } from '@/services/api'
-import { confirmSignIn } from 'aws-amplify/auth'
 
 const loginSchema = z.object({
   email: z.string().email('Valid email is required'),
@@ -36,7 +35,7 @@ export default function LoginPage() {
   const [isSettingPassword, setIsSettingPassword] = useState(false)
   const [showNewPassword, setShowNewPassword] = useState(false)
 
-  const { login, isLoading } = useAuthStore()
+  const { login, confirmNewPassword, isLoading } = useAuthStore()
   const navigate = useNavigate()
 
   const loginForm = useForm<LoginForm>({ resolver: zodResolver(loginSchema) })
@@ -86,7 +85,7 @@ export default function LoginPage() {
     }
     setIsSettingPassword(true)
     try {
-      await confirmSignIn({ challengeResponse: newPassword })
+      await confirmNewPassword(newPassword)
       navigate('/', { replace: true })
     } catch (error: any) {
       setNewPasswordError(error.message || 'Failed to set new password.')

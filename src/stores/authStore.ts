@@ -1,14 +1,33 @@
 import { create } from 'zustand'
 import { User } from '@/types'
-import { signIn, signOut, fetchAuthSession } from 'aws-amplify/auth'
+import { signIn, signOut, fetchAuthSession, confirmSignIn } from 'aws-amplify/auth'
 
 interface AuthState {
   user: User | null
   isAuthenticated: boolean
   isLoading: boolean
   login: (credentials: { email: string; password: string }) => Promise<void>
+  confirmNewPassword: (newPassword: string) => Promise<void>
   logout: () => Promise<void>
   checkAuth: () => Promise<void>
+}
+
+const buildUserFromSession = async (): Promise<{ user: User; token: string }> => {
+  const session = await fetchAuthSession()
+  const token = session.tokens?.accessToken?.toString()
+  const idToken = session.tokens?.idToken?.payload
+  if (!token) throw new Error('No token received from Cognito')
+  const user: User = {
+    _id: idToken?.sub as string,
+    email: idToken?.email as string,
+    firstName: idToken?.given_name as string ?? '',
+    lastName: idToken?.family_name as string ?? '',
+    role: 'super_admin',
+    isActive: true,
+    createdAt: '',
+    updatedAt: '',
+  }
+  return { user, token }
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -20,30 +39,24 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ isLoading: true })
     try {
       const result = await signIn({ username: email, password })
-
-      // First-time login: Cognito requires a new password
       if (result.nextStep?.signInStep === 'CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED') {
         set({ isLoading: false })
         throw Object.assign(new Error('NEW_PASSWORD_REQUIRED'), { code: 'NEW_PASSWORD_REQUIRED' })
       }
+      const { user, token } = await buildUserFromSession()
+      localStorage.setItem('adminToken', token)
+      set({ user, isAuthenticated: true, isLoading: false })
+    } catch (error) {
+      set({ isLoading: false })
+      throw error
+    }
+  },
 
-      const session = await fetchAuthSession()
-      const token = session.tokens?.accessToken?.toString()
-      const idToken = session.tokens?.idToken?.payload
-
-      if (!token) throw new Error('No token received from Cognito')
-
-      const user: User = {
-        _id: idToken?.sub as string,
-        email: idToken?.email as string,
-        firstName: idToken?.given_name as string ?? '',
-        lastName: idToken?.family_name as string ?? '',
-        role: 'super_admin',
-        isActive: true,
-        createdAt: '',
-        updatedAt: '',
-      }
-
+  confirmNewPassword: async (newPassword: string) => {
+    set({ isLoading: true })
+    try {
+      await confirmSignIn({ challengeResponse: newPassword })
+      const { user, token } = await buildUserFromSession()
       localStorage.setItem('adminToken', token)
       set({ user, isAuthenticated: true, isLoading: false })
     } catch (error) {
@@ -64,28 +77,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ user: null, isAuthenticated: false })
       return
     }
-
     if (get().user) return
-
     try {
-      // Refresh session from Cognito
-      const session = await fetchAuthSession()
-      const freshToken = session.tokens?.accessToken?.toString()
-      const idToken = session.tokens?.idToken?.payload
-
-      if (!freshToken) throw new Error('Session expired')
-
-      const user: User = {
-        _id: idToken?.sub as string,
-        email: idToken?.email as string,
-        firstName: idToken?.given_name as string ?? '',
-        lastName: idToken?.family_name as string ?? '',
-        role: 'super_admin',
-        isActive: true,
-        createdAt: '',
-        updatedAt: '',
-      }
-
+      const { user, token: freshToken } = await buildUserFromSession()
       localStorage.setItem('adminToken', freshToken)
       set({ user, isAuthenticated: true })
     } catch {
