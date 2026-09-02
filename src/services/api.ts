@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { ApiResponse, User, Customer, Product, Order, DashboardStats } from '@/types'
+import { getCognitoToken } from '@/stores/authStore'
 
 // Environment-based API URL configuration
 const getBaseURL = () => {
@@ -17,8 +18,8 @@ const api = axios.create({
   },
 })
 
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('adminToken')
+api.interceptors.request.use(async (config) => {
+  const token = await getCognitoToken()
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
@@ -29,7 +30,6 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401 && !error.config?.url?.includes('/auth/login')) {
-      localStorage.removeItem('adminToken')
       window.location.href = '/login'
     }
     return Promise.reject(error)

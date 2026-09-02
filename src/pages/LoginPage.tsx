@@ -26,6 +26,9 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [loginError, setLoginError] = useState('')
   const [showCreateModal, setShowCreateModal] = useState(false)
+  const [accessCode, setAccessCode] = useState('')
+  const [accessCodeError, setAccessCodeError] = useState('')
+  const [accessCodeVerified, setAccessCodeVerified] = useState(false)
   const [createSuccess, setCreateSuccess] = useState('')
   const [createError, setCreateError] = useState('')
   const [isCreating, setIsCreating] = useState(false)
@@ -96,9 +99,21 @@ export default function LoginPage() {
 
   const closeModal = () => {
     setShowCreateModal(false)
+    setAccessCode('')
+    setAccessCodeError('')
+    setAccessCodeVerified(false)
     setCreateError('')
     setCreateSuccess('')
     createForm.reset()
+  }
+
+  const verifyAccessCode = () => {
+    if (accessCode === 'TRADENXT-ADMIN-2026') {
+      setAccessCodeVerified(true)
+      setAccessCodeError('')
+    } else {
+      setAccessCodeError('Invalid access code.')
+    }
   }
 
   const inputClass = 'w-full px-4 py-3 rounded-xl bg-white/[0.06] border border-white/[0.1] text-white placeholder-white/25 text-sm outline-none focus:ring-2 focus:ring-cyan-400/30 focus:border-cyan-400/30 transition-all'
@@ -242,13 +257,33 @@ export default function LoginPage() {
             <div className="flex items-center justify-between mb-5">
               <div>
                 <h3 className="text-base font-semibold text-white">Create Admin User</h3>
-                <p className="text-xs text-white/40 mt-0.5">Cognito will email a temporary password</p>
+                <p className="text-xs text-white/40 mt-0.5">{accessCodeVerified ? 'Cognito will email a temporary password' : 'Enter access code to continue'}</p>
               </div>
               <button onClick={closeModal} className="text-white/40 hover:text-white transition-colors">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
+            {!accessCodeVerified ? (
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-medium text-cyan-100/60 uppercase tracking-wider mb-1.5">Access Code</label>
+                  <input
+                    type="password"
+                    value={accessCode}
+                    onChange={e => setAccessCode(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && verifyAccessCode()}
+                    placeholder="Enter access code"
+                    className="w-full px-4 py-2.5 rounded-xl bg-white/[0.06] border border-white/[0.1] text-white placeholder-white/25 text-sm outline-none focus:ring-2 focus:ring-cyan-400/30 transition-all"
+                  />
+                  {accessCodeError && <p className="mt-1 text-xs text-red-400">{accessCodeError}</p>}
+                </div>
+                <div className="flex gap-3 pt-1">
+                  <button type="button" onClick={closeModal} className="flex-1 py-2.5 rounded-xl text-sm font-medium text-white/50 border border-white/10 hover:border-white/20 hover:text-white/70 transition-all">Cancel</button>
+                  <button type="button" onClick={verifyAccessCode} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white hover:opacity-90 transition-all" style={{ background: 'linear-gradient(135deg, #0891b2 0%, #7c3aed 100%)' }}>Verify</button>
+                </div>
+              </div>
+            ) : (
             <form onSubmit={createForm.handleSubmit(onCreateUser)} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-cyan-100/60 uppercase tracking-wider mb-1.5">Email</label>
@@ -289,6 +324,7 @@ export default function LoginPage() {
                 </button>
               </div>
             </form>
+            )}
           </div>
         </div>
       )}
