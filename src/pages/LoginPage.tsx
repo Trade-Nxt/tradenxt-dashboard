@@ -29,6 +29,7 @@ export default function LoginPage() {
   const [accessCode, setAccessCode] = useState('')
   const [accessCodeError, setAccessCodeError] = useState('')
   const [accessCodeVerified, setAccessCodeVerified] = useState(false)
+  const [isVerifyingCode, setIsVerifyingCode] = useState(false)
   const [createSuccess, setCreateSuccess] = useState('')
   const [createError, setCreateError] = useState('')
   const [isCreating, setIsCreating] = useState(false)
@@ -37,6 +38,15 @@ export default function LoginPage() {
   const [newPasswordError, setNewPasswordError] = useState('')
   const [isSettingPassword, setIsSettingPassword] = useState(false)
   const [showNewPassword, setShowNewPassword] = useState(false)
+
+  const [showDeleteModal, setShowDeleteModal] = useState(false)
+  const [deleteCode, setDeleteCode] = useState('')
+  const [deleteCodeError, setDeleteCodeError] = useState('')
+  const [deleteCodeVerified, setDeleteCodeVerified] = useState(false)
+  const [isVerifyingDeleteCode, setIsVerifyingDeleteCode] = useState(false)
+  const [adminUsers, setAdminUsers] = useState<any[]>([])
+  const [deletingEmail, setDeletingEmail] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState('')
 
   const { login, confirmNewPassword, isLoading } = useAuthStore()
   const navigate = useNavigate()
@@ -107,12 +117,63 @@ export default function LoginPage() {
     createForm.reset()
   }
 
-  const verifyAccessCode = () => {
-    if (accessCode === 'TRADENXT-ADMIN-2026') {
-      setAccessCodeVerified(true)
-      setAccessCodeError('')
-    } else {
+  const closeDeleteModal = () => {
+    setShowDeleteModal(false)
+    setDeleteCode('')
+    setDeleteCodeError('')
+    setDeleteCodeVerified(false)
+    setAdminUsers([])
+    setDeleteError('')
+  }
+
+  const verifyDeleteCode = async () => {
+    if (!deleteCode) return
+    setIsVerifyingDeleteCode(true)
+    setDeleteCodeError('')
+    try {
+      const res = await adminUsersApi.verifyAccessCode(deleteCode)
+      if (res.data.valid) {
+        setDeleteCodeVerified(true)
+        const listRes = await adminUsersApi.list(deleteCode)
+        setAdminUsers(listRes.data.users || [])
+      } else {
+        setDeleteCodeError('Invalid access code.')
+      }
+    } catch {
+      setDeleteCodeError('Invalid access code.')
+    } finally {
+      setIsVerifyingDeleteCode(false)
+    }
+  }
+
+  const handleDeleteUser = async (email: string) => {
+    setDeletingEmail(email)
+    setDeleteError('')
+    try {
+      await adminUsersApi.deleteUser(email, deleteCode)
+      setAdminUsers(prev => prev.filter(u => u.email !== email))
+    } catch {
+      setDeleteError(`Failed to delete ${email}.`)
+    } finally {
+      setDeletingEmail(null)
+    }
+  }
+
+  const verifyAccessCode = async () => {
+    if (!accessCode) return
+    setIsVerifyingCode(true)
+    setAccessCodeError('')
+    try {
+      const res = await adminUsersApi.verifyAccessCode(accessCode)
+      if (res.data.valid) {
+        setAccessCodeVerified(true)
+      } else {
+        setAccessCodeError('Invalid access code.')
+      }
+    } catch {
       setAccessCodeError('Invalid access code.')
+    } finally {
+      setIsVerifyingCode(false)
     }
   }
 
@@ -238,6 +299,15 @@ export default function LoginPage() {
                 <UserPlus className="w-4 h-4" />
                 Create Admin User
               </button>
+
+              <button
+                type="button"
+                onClick={() => setShowDeleteModal(true)}
+                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-medium text-white/60 border border-white/10 hover:border-red-500/30 hover:text-red-400 transition-all"
+              >
+                <X className="w-4 h-4" />
+                Delete Admin User
+              </button>
             </>
           )}
         </div>
@@ -280,7 +350,9 @@ export default function LoginPage() {
                 </div>
                 <div className="flex gap-3 pt-1">
                   <button type="button" onClick={closeModal} className="flex-1 py-2.5 rounded-xl text-sm font-medium text-white/50 border border-white/10 hover:border-white/20 hover:text-white/70 transition-all">Cancel</button>
-                  <button type="button" onClick={verifyAccessCode} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white hover:opacity-90 transition-all" style={{ background: 'linear-gradient(135deg, #0891b2 0%, #7c3aed 100%)' }}>Verify</button>
+                  <button type="button" onClick={verifyAccessCode} disabled={isVerifyingCode} className="flex-1 flex items-center justify-center py-2.5 rounded-xl text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-all" style={{ background: 'linear-gradient(135deg, #0891b2 0%, #7c3aed 100%)' }}>
+                    {isVerifyingCode ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : 'Verify'}
+                  </button>
                 </div>
               </div>
             ) : (
@@ -324,6 +396,76 @@ export default function LoginPage() {
                 </button>
               </div>
             </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Delete Admin User Modal */}
+      {showDeleteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={closeDeleteModal} />
+          <div className="relative w-full max-w-md bg-[#0f172a] border border-white/[0.12] rounded-2xl p-6 shadow-2xl">
+            <div className="flex items-center justify-between mb-5">
+              <div>
+                <h3 className="text-base font-semibold text-white">Delete Admin User</h3>
+                <p className="text-xs text-white/40 mt-0.5">{deleteCodeVerified ? 'Select a user to delete' : 'Enter access code to continue'}</p>
+              </div>
+              <button onClick={closeDeleteModal} className="text-white/40 hover:text-white transition-colors">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {!deleteCodeVerified ? (
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-medium text-cyan-100/60 uppercase tracking-wider mb-1.5">Access Code</label>
+                  <input
+                    type="password"
+                    value={deleteCode}
+                    onChange={e => setDeleteCode(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && verifyDeleteCode()}
+                    placeholder="Enter access code"
+                    className="w-full px-4 py-2.5 rounded-xl bg-white/[0.06] border border-white/[0.1] text-white placeholder-white/25 text-sm outline-none focus:ring-2 focus:ring-cyan-400/30 transition-all"
+                  />
+                  {deleteCodeError && <p className="mt-1 text-xs text-red-400">{deleteCodeError}</p>}
+                </div>
+                <div className="flex gap-3 pt-1">
+                  <button type="button" onClick={closeDeleteModal} className="flex-1 py-2.5 rounded-xl text-sm font-medium text-white/50 border border-white/10 hover:border-white/20 hover:text-white/70 transition-all">Cancel</button>
+                  <button type="button" onClick={verifyDeleteCode} disabled={isVerifyingDeleteCode} className="flex-1 flex items-center justify-center py-2.5 rounded-xl text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-all" style={{ background: 'linear-gradient(135deg, #0891b2 0%, #7c3aed 100%)' }}>
+                    {isVerifyingDeleteCode ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : 'Verify'}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {deleteError && <div className="bg-red-500/10 border border-red-500/20 text-red-300 px-4 py-3 rounded-xl text-sm">{deleteError}</div>}
+                {adminUsers.length === 0 ? (
+                  <p className="text-sm text-white/40 text-center py-4">No admin users found.</p>
+                ) : (
+                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                    {adminUsers.map(u => (
+                      <div key={u.email} className="flex items-center justify-between px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.08]">
+                        <div>
+                          <p className="text-sm text-white">{u.firstName} {u.lastName}</p>
+                          <p className="text-xs text-white/40">{u.email}</p>
+                        </div>
+                        <button
+                          onClick={() => handleDeleteUser(u.email)}
+                          disabled={deletingEmail === u.email}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-red-400 border border-red-500/20 hover:bg-red-500/10 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                        >
+                          {deletingEmail === u.email
+                            ? <div className="w-3 h-3 border-2 border-red-400/30 border-t-red-400 rounded-full animate-spin" />
+                            : <X className="w-3 h-3" />}
+                          Delete
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <button type="button" onClick={closeDeleteModal} className="w-full mt-2 py-2.5 rounded-xl text-sm font-medium text-white/50 border border-white/10 hover:border-white/20 hover:text-white/70 transition-all">Close</button>
+              </div>
             )}
           </div>
         </div>

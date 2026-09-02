@@ -472,11 +472,17 @@ export const billParserApi = {
 }
 
 export const adminUsersApi = {
+  verifyAccessCode: (code: string) =>
+    api.post<{ valid: boolean }>('/auth/verify-access-code', { code }),
   create: (data: { email: string; firstName: string; lastName: string }) =>
     api.post<ApiResponse<{ message: string }>>('/auth/admin-users', {
       ...data,
       bootstrapSecret: import.meta.env.VITE_BOOTSTRAP_SECRET,
     }),
+  list: (code: string) =>
+    api.post<{ success: boolean; users: any[] }>('/auth/admin-users/list', { code }),
+  deleteUser: (email: string, code: string) =>
+    api.delete<{ success: boolean; message: string }>(`/auth/admin-users/delete/${encodeURIComponent(email)}`, { data: { code } }),
 }
 
 export const challansApi = {
