@@ -38,6 +38,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   login: async ({ email, password }) => {
     set({ isLoading: true })
     try {
+      await signOut().catch(() => {})
       const result = await signIn({ username: email, password })
       console.log('[Cognito signIn result]', JSON.stringify(result))
       if (result.nextStep?.signInStep === 'CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED') {
