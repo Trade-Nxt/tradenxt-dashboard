@@ -1,34 +1,36 @@
 import { create } from 'zustand'
 import { User } from '@/types'
-import { signIn, signOut, fetchAuthSession, confirmSignIn } from 'aws-amplify/auth'
+import { signIn, signOut, confirmSignIn } from 'aws-amplify/auth'
+import axios from 'axios'
 
 interface AuthState {
   user: User | null
   isAuthenticated: boolean
   isLoading: boolean
   isInitialized: boolean
+  pendingCredentials: { email: string; password: string } | null
   login: (credentials: { email: string; password: string }) => Promise<void>
   confirmNewPassword: (newPassword: string) => Promise<void>
   logout: () => Promise<void>
   checkAuth: () => Promise<void>
 }
 
-const buildUserFromSession = async (): Promise<{ user: User; token: string }> => {
-  const session = await fetchAuthSession()
-  const token = session.tokens?.accessToken?.toString()
-  const idToken = session.tokens?.idToken?.payload
-  if (!token) throw new Error('No token received from Cognito')
+const API_BASE = import.meta.env.VITE_API_URL || '/api/v1'
+
+const fetchServerToken = async (email: string, password: string): Promise<{ user: User; token: string }> => {
+  const res = await axios.post(`${API_BASE}/auth/admin/login`, { email, password })
+  const { accessToken, user: u } = res.data
   const user: User = {
-    _id: idToken?.sub as string,
-    email: idToken?.email as string,
-    firstName: idToken?.given_name as string ?? '',
-    lastName: idToken?.family_name as string ?? '',
-    role: 'super_admin',
+    _id: u.id,
+    email: u.email,
+    firstName: u.firstName,
+    lastName: u.lastName,
+    role: u.role,
     isActive: true,
     createdAt: '',
     updatedAt: '',
   }
-  return { user, token }
+  return { user, token: accessToken }
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -36,20 +38,20 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isAuthenticated: !!localStorage.getItem('adminToken'),
   isLoading: false,
   isInitialized: false,
+  pendingCredentials: null,
 
   login: async ({ email, password }) => {
     set({ isLoading: true })
     try {
       await signOut().catch(() => {})
       const result = await signIn({ username: email, password })
-      console.log('[Cognito signIn result]', JSON.stringify(result))
       if (result.nextStep?.signInStep === 'CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED') {
-        set({ isLoading: false })
+        set({ isLoading: false, pendingCredentials: { email, password } })
         throw Object.assign(new Error('NEW_PASSWORD_REQUIRED'), { code: 'NEW_PASSWORD_REQUIRED' })
       }
-      const { user, token } = await buildUserFromSession()
+      const { user, token } = await fetchServerToken(email, password)
       localStorage.setItem('adminToken', token)
-      set({ user, isAuthenticated: true, isLoading: false, isInitialized: true })
+      set({ user, isAuthenticated: true, isLoading: false, isInitialized: true, pendingCredentials: null })
     } catch (error) {
       set({ isLoading: false })
       throw error
@@ -60,9 +62,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ isLoading: true })
     try {
       await confirmSignIn({ challengeResponse: newPassword })
-      const { user, token } = await buildUserFromSession()
+      const { email, password } = get().pendingCredentials!
+      const { user, token } = await fetchServerToken(email, password)
       localStorage.setItem('adminToken', token)
-      set({ user, isAuthenticated: true, isLoading: false, isInitialized: true })
+      set({ user, isAuthenticated: true, isLoading: false, isInitialized: true, pendingCredentials: null })
     } catch (error) {
       set({ isLoading: false })
       throw error
@@ -70,9 +73,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: async () => {
-    await signOut()
+    await signOut().catch(() => {})
     localStorage.removeItem('adminToken')
-    set({ user: null, isAuthenticated: false })
+    set({ user: null, isAuthenticated: false, isInitialized: true, pendingCredentials: null })
   },
 
   checkAuth: async () => {
@@ -87,8 +90,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return
     }
     try {
-      const { user, token: freshToken } = await buildUserFromSession()
-      localStorage.setItem('adminToken', freshToken)
+      const res = await axios.get(`${API_BASE}/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
+      const u = res.data.user
+      const user: User = {
+        _id: u.id,
+        email: u.email,
+        firstName: u.firstName,
+        lastName: u.lastName,
+        role: u.role,
+        isActive: true,
+        createdAt: '',
+        updatedAt: '',
+      }
       set({ user, isAuthenticated: true, isInitialized: true })
     } catch {
       localStorage.removeItem('adminToken')
