@@ -6,6 +6,7 @@ interface AuthState {
   user: User | null
   isAuthenticated: boolean
   isLoading: boolean
+  isInitialized: boolean
   login: (credentials: { email: string; password: string }) => Promise<void>
   confirmNewPassword: (newPassword: string) => Promise<void>
   logout: () => Promise<void>
@@ -34,6 +35,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   isAuthenticated: !!localStorage.getItem('adminToken'),
   isLoading: false,
+  isInitialized: false,
 
   login: async ({ email, password }) => {
     set({ isLoading: true })
@@ -47,7 +49,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
       const { user, token } = await buildUserFromSession()
       localStorage.setItem('adminToken', token)
-      set({ user, isAuthenticated: true, isLoading: false })
+      set({ user, isAuthenticated: true, isLoading: false, isInitialized: true })
     } catch (error) {
       set({ isLoading: false })
       throw error
@@ -60,7 +62,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       await confirmSignIn({ challengeResponse: newPassword })
       const { user, token } = await buildUserFromSession()
       localStorage.setItem('adminToken', token)
-      set({ user, isAuthenticated: true, isLoading: false })
+      set({ user, isAuthenticated: true, isLoading: false, isInitialized: true })
     } catch (error) {
       set({ isLoading: false })
       throw error
@@ -74,19 +76,23 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   checkAuth: async () => {
+    if (get().isInitialized) return
     const token = localStorage.getItem('adminToken')
     if (!token) {
-      set({ user: null, isAuthenticated: false })
+      set({ user: null, isAuthenticated: false, isInitialized: true })
       return
     }
-    if (get().user) return
+    if (get().user) {
+      set({ isInitialized: true })
+      return
+    }
     try {
       const { user, token: freshToken } = await buildUserFromSession()
       localStorage.setItem('adminToken', freshToken)
-      set({ user, isAuthenticated: true })
+      set({ user, isAuthenticated: true, isInitialized: true })
     } catch {
       localStorage.removeItem('adminToken')
-      set({ user: null, isAuthenticated: false })
+      set({ user: null, isAuthenticated: false, isInitialized: true })
     }
   },
 }))

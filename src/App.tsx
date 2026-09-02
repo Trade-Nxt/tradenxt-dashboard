@@ -49,7 +49,8 @@ import WalletPage from './pages/WalletPage'
 import TransactionsPage from './pages/TransactionsPage'
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
+  const { isAuthenticated, isInitialized } = useAuthStore((state) => ({ isAuthenticated: state.isAuthenticated, isInitialized: state.isInitialized }))
+  if (!isInitialized) return null
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />
   }
