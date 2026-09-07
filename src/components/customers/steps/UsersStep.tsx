@@ -9,12 +9,7 @@ const baseSchema = z.object({
   lastName: z.string().min(1, 'Last name is required'),
   email: z.string().email('Invalid email'),
   phone: z.string().length(10, 'Phone must be exactly 10 digits'),
-  password: z.string().optional(),
   role: z.enum(['central_admin', 'branch_admin']),
-})
-
-const newUserSchema = baseSchema.extend({
-  password: z.string().min(8, 'Password must be at least 8 characters'),
 })
 
 type UserFormData = z.infer<typeof baseSchema>
@@ -43,14 +38,9 @@ const UsersStep = forwardRef<UsersStepHandle, UsersStepProps>(({ data, onUpdate 
     }
   }, [])
 
-  const [showChangePassword, setShowChangePassword] = useState(false)
-
   const editingIndexRef = useRef(-1)
   const { register, handleSubmit, formState: { errors }, reset, setValue } = useForm<UserFormData>({
-    resolver: (values, ctx, opts) => {
-      const schema = editingIndexRef.current >= 0 ? baseSchema : newUserSchema
-      return zodResolver(schema)(values, ctx, opts)
-    },
+    resolver: zodResolver(baseSchema),
     defaultValues: { role: 'central_admin', phone: '' }
   })
 
@@ -71,7 +61,6 @@ const UsersStep = forwardRef<UsersStepHandle, UsersStepProps>(({ data, onUpdate 
     const newUser = {
       ...(existing?._id ? { _id: existing._id } : {}),
       ...formData,
-      password: (formData.password?.trim()) ? formData.password : existing?.password,
       locationAccess: locationName
         ? [{ locationName, permissions: formData.role === 'central_admin' ? ['view', 'order', 'approve'] : ['view', 'order'] }]
         : []
@@ -103,8 +92,7 @@ const UsersStep = forwardRef<UsersStepHandle, UsersStepProps>(({ data, onUpdate 
   const handleEdit = (index: number) => {
     const u = users[index]
     editingIndexRef.current = index
-    setShowChangePassword(false)
-    reset({ firstName: u.firstName, lastName: u.lastName, email: u.email, phone: u.phone || '', password: '', role: u.role })
+    reset({ firstName: u.firstName, lastName: u.lastName, email: u.email, phone: u.phone || '', role: u.role })
     setEditingIndex(index)
     setShowForm(true)
   }
@@ -202,37 +190,7 @@ const UsersStep = forwardRef<UsersStepHandle, UsersStepProps>(({ data, onUpdate 
               </div>
             </div>
 
-            {/* Password — show toggle for existing users, plain field for new */}
-            {editingIndex >= 0 && !showChangePassword ? (
-              <div className="flex items-center justify-between px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-lg">
-                <div>
-                  <p className="text-sm font-medium text-gray-700">Password</p>
-                  <p className="text-xs text-gray-400">Already set</p>
-                </div>
-                <button type="button" onClick={() => setShowChangePassword(true)}
-                  className="text-xs font-semibold text-primary-600 hover:text-primary-800 border border-primary-200 hover:border-primary-400 bg-white px-3 py-1.5 rounded-lg transition-colors">
-                  Change Password
-                </button>
-              </div>
-            ) : (
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-sm font-medium text-gray-700">
-                    {editingIndex >= 0 ? 'New Password' : 'Password *'}
-                  </label>
-                  {editingIndex >= 0 && (
-                    <button type="button" onClick={() => { setShowChangePassword(false); reset({ ...{}, password: '' }) }}
-                      className="text-xs text-gray-400 hover:text-gray-600">
-                      Cancel change
-                    </button>
-                  )}
-                </div>
-                <input {...register('password')} type="password" autoComplete="new-password"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 text-sm"
-                  placeholder="Min 8 characters" />
-                {errors.password && <p className="text-xs text-red-600 mt-1">{errors.password.message}</p>}
-              </div>
-            )}
+            {/* Password removed — Cognito sends temporary password via email */}
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Role *</label>
@@ -254,7 +212,7 @@ const UsersStep = forwardRef<UsersStepHandle, UsersStepProps>(({ data, onUpdate 
               <button type="submit" className="btn-primary text-sm">
                 {editingIndex >= 0 ? 'Update User' : 'Add User'}
               </button>
-      <button type="button" onClick={() => { setShowForm(false); setEditingIndex(-1); editingIndexRef.current = -1; setShowChangePassword(false); reset() }} className="btn-secondary text-sm">
+      <button type="button" onClick={() => { setShowForm(false); setEditingIndex(-1); editingIndexRef.current = -1; reset() }} className="btn-secondary text-sm">
                 Cancel
               </button>
             </div>

@@ -348,7 +348,7 @@ export default function LoginPage() {
                 className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-medium text-white/60 border border-white/10 hover:border-white/20 hover:text-white/80 transition-all"
               >
                 <UserPlus className="w-4 h-4" />
-                Create Admin User
+                Create User (Cognito)
               </button>
 
               <button
@@ -357,7 +357,7 @@ export default function LoginPage() {
                 className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-medium text-white/60 border border-white/10 hover:border-red-500/30 hover:text-red-400 transition-all"
               >
                 <X className="w-4 h-4" />
-                Delete Admin User
+                Manage Cognito Users
               </button>
 
               <button
@@ -468,8 +468,8 @@ export default function LoginPage() {
           <div className="relative w-full max-w-md bg-[#0f172a] border border-white/[0.12] rounded-2xl p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-5">
               <div>
-                <h3 className="text-base font-semibold text-white">Delete Admin User</h3>
-                <p className="text-xs text-white/40 mt-0.5">{deleteCodeVerified ? 'Select a user to delete' : 'Enter access code to continue'}</p>
+                <h3 className="text-base font-semibold text-white">Manage Cognito Users</h3>
+                <p className="text-xs text-white/40 mt-0.5">{deleteCodeVerified ? 'All users in Cognito pool' : 'Enter access code to continue'}</p>
               </div>
               <button onClick={closeDeleteModal} className="text-white/40 hover:text-white transition-colors">
                 <X className="w-5 h-5" />
@@ -501,7 +501,7 @@ export default function LoginPage() {
               <div className="space-y-3">
                 {deleteError && <div className="bg-red-500/10 border border-red-500/20 text-red-300 px-4 py-3 rounded-xl text-sm">{deleteError}</div>}
                 {adminUsers.length === 0 ? (
-                  <p className="text-sm text-white/40 text-center py-4">No admin users found.</p>
+                  <p className="text-sm text-white/40 text-center py-4">No Cognito users found.</p>
                 ) : (
                   <div className="space-y-2 max-h-64 overflow-y-auto">
                     {adminUsers.map(u => (
@@ -509,6 +509,7 @@ export default function LoginPage() {
                         <div>
                           <p className="text-sm text-white">{u.firstName} {u.lastName}</p>
                           <p className="text-xs text-white/40">{u.email}</p>
+                          <p className="text-xs text-cyan-400/60">{u.status} {u.enabled === false ? '· disabled' : ''}</p>
                         </div>
                         <button
                           onClick={() => handleDeleteUser(u.email)}
