@@ -53,8 +53,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const user: User = {
         _id: data.user.id || idToken?.sub as string,
         email: data.user.email,
-        firstName: data.user.firstName || idToken?.given_name as string ?? '',
-        lastName: data.user.lastName || idToken?.family_name as string ?? '',
+        firstName: (data.user.firstName || (idToken?.given_name as string)) ?? '',
+        lastName: (data.user.lastName || (idToken?.family_name as string)) ?? '',
         role: 'super_admin',
         isActive: true,
         createdAt: '',
@@ -87,8 +87,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const user: User = {
         _id: data.user.id || idToken?.sub as string,
         email: data.user.email,
-        firstName: data.user.firstName || idToken?.given_name as string ?? '',
-        lastName: data.user.lastName || idToken?.family_name as string ?? '',
+        firstName: (data.user.firstName || (idToken?.given_name as string)) ?? '',
+        lastName: (data.user.lastName || (idToken?.family_name as string)) ?? '',
         role: 'super_admin',
         isActive: true,
         createdAt: '',
@@ -123,8 +123,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             const user: User = {
               _id: idToken.sub as string,
               email: idToken.email as string,
-              firstName: idToken.given_name as string ?? '',
-              lastName: idToken.family_name as string ?? '',
+              firstName: (idToken.given_name as string) ?? '',
+              lastName: (idToken.family_name as string) ?? '',
               role: 'super_admin',
               isActive: true,
               createdAt: '',
