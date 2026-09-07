@@ -48,6 +48,15 @@ export default function LoginPage() {
   const [deletingEmail, setDeletingEmail] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState('')
 
+  const [showMongoModal, setShowMongoModal] = useState(false)
+  const [mongoCode, setMongoCode] = useState('')
+  const [mongoCodeError, setMongoCodeError] = useState('')
+  const [mongoCodeVerified, setMongoCodeVerified] = useState(false)
+  const [isVerifyingMongoCode, setIsVerifyingMongoCode] = useState(false)
+  const [mongoUsers, setMongoUsers] = useState<any[]>([])
+  const [deletingMongoEmail, setDeletingMongoEmail] = useState<string | null>(null)
+  const [mongoError, setMongoError] = useState('')
+
   const { login, confirmNewPassword, isLoading } = useAuthStore()
   const navigate = useNavigate()
 
@@ -124,6 +133,48 @@ export default function LoginPage() {
     setDeleteCodeVerified(false)
     setAdminUsers([])
     setDeleteError('')
+  }
+
+  const closeMongoModal = () => {
+    setShowMongoModal(false)
+    setMongoCode('')
+    setMongoCodeError('')
+    setMongoCodeVerified(false)
+    setMongoUsers([])
+    setMongoError('')
+  }
+
+  const verifyMongoCode = async () => {
+    if (!mongoCode) return
+    setIsVerifyingMongoCode(true)
+    setMongoCodeError('')
+    try {
+      const res = await adminUsersApi.verifyAccessCode(mongoCode)
+      if (res.data.valid) {
+        setMongoCodeVerified(true)
+        const listRes = await adminUsersApi.listMongoUsers(mongoCode)
+        setMongoUsers(listRes.data.users || [])
+      } else {
+        setMongoCodeError('Invalid access code.')
+      }
+    } catch {
+      setMongoCodeError('Invalid access code.')
+    } finally {
+      setIsVerifyingMongoCode(false)
+    }
+  }
+
+  const handleDeleteMongoUser = async (email: string) => {
+    setDeletingMongoEmail(email)
+    setMongoError('')
+    try {
+      await adminUsersApi.deleteMongoUser(email, mongoCode)
+      setMongoUsers(prev => prev.filter(u => u.email !== email))
+    } catch {
+      setMongoError(`Failed to delete ${email}.`)
+    } finally {
+      setDeletingMongoEmail(null)
+    }
   }
 
   const verifyDeleteCode = async () => {
@@ -308,6 +359,15 @@ export default function LoginPage() {
                 <X className="w-4 h-4" />
                 Delete Admin User
               </button>
+
+              <button
+                type="button"
+                onClick={() => setShowMongoModal(true)}
+                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-medium text-white/60 border border-white/10 hover:border-orange-500/30 hover:text-orange-400 transition-all"
+              >
+                <X className="w-4 h-4" />
+                Manage MongoDB Users
+              </button>
             </>
           )}
         </div>
@@ -465,6 +525,74 @@ export default function LoginPage() {
                   </div>
                 )}
                 <button type="button" onClick={closeDeleteModal} className="w-full mt-2 py-2.5 rounded-xl text-sm font-medium text-white/50 border border-white/10 hover:border-white/20 hover:text-white/70 transition-all">Close</button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      {/* MongoDB Users Modal */}
+      {showMongoModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={closeMongoModal} />
+          <div className="relative w-full max-w-md bg-[#0f172a] border border-white/[0.12] rounded-2xl p-6 shadow-2xl">
+            <div className="flex items-center justify-between mb-5">
+              <div>
+                <h3 className="text-base font-semibold text-white">MongoDB Admin Users</h3>
+                <p className="text-xs text-white/40 mt-0.5">{mongoCodeVerified ? 'super_admin users in MongoDB' : 'Enter access code to continue'}</p>
+              </div>
+              <button onClick={closeMongoModal} className="text-white/40 hover:text-white transition-colors"><X className="w-5 h-5" /></button>
+            </div>
+
+            {!mongoCodeVerified ? (
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-medium text-cyan-100/60 uppercase tracking-wider mb-1.5">Access Code</label>
+                  <input
+                    type="password"
+                    value={mongoCode}
+                    onChange={e => setMongoCode(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && verifyMongoCode()}
+                    placeholder="Enter access code"
+                    className="w-full px-4 py-2.5 rounded-xl bg-white/[0.06] border border-white/[0.1] text-white placeholder-white/25 text-sm outline-none focus:ring-2 focus:ring-cyan-400/30 transition-all"
+                  />
+                  {mongoCodeError && <p className="mt-1 text-xs text-red-400">{mongoCodeError}</p>}
+                </div>
+                <div className="flex gap-3 pt-1">
+                  <button type="button" onClick={closeMongoModal} className="flex-1 py-2.5 rounded-xl text-sm font-medium text-white/50 border border-white/10 hover:border-white/20 hover:text-white/70 transition-all">Cancel</button>
+                  <button type="button" onClick={verifyMongoCode} disabled={isVerifyingMongoCode} className="flex-1 flex items-center justify-center py-2.5 rounded-xl text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-all" style={{ background: 'linear-gradient(135deg, #0891b2 0%, #7c3aed 100%)' }}>
+                    {isVerifyingMongoCode ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : 'Verify'}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {mongoError && <div className="bg-red-500/10 border border-red-500/20 text-red-300 px-4 py-3 rounded-xl text-sm">{mongoError}</div>}
+                {mongoUsers.length === 0 ? (
+                  <p className="text-sm text-white/40 text-center py-4">No super_admin MongoDB users found.</p>
+                ) : (
+                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                    {mongoUsers.map(u => (
+                      <div key={u.email} className="flex items-center justify-between px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.08]">
+                        <div>
+                          <p className="text-sm text-white">{u.firstName} {u.lastName}</p>
+                          <p className="text-xs text-white/40">{u.email}</p>
+                          <p className="text-xs text-orange-400/60">{u.userType}</p>
+                        </div>
+                        <button
+                          onClick={() => handleDeleteMongoUser(u.email)}
+                          disabled={deletingMongoEmail === u.email}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-red-400 border border-red-500/20 hover:bg-red-500/10 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                        >
+                          {deletingMongoEmail === u.email
+                            ? <div className="w-3 h-3 border-2 border-red-400/30 border-t-red-400 rounded-full animate-spin" />
+                            : <X className="w-3 h-3" />}
+                          Delete
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <button type="button" onClick={closeMongoModal} className="w-full mt-2 py-2.5 rounded-xl text-sm font-medium text-white/50 border border-white/10 hover:border-white/20 hover:text-white/70 transition-all">Close</button>
               </div>
             )}
           </div>

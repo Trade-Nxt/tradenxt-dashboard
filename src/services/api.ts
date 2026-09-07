@@ -483,6 +483,10 @@ export const adminUsersApi = {
     api.post<{ success: boolean; users: any[] }>('/auth/admin-users/list', { code }),
   deleteUser: (email: string, code: string) =>
     api.delete<{ success: boolean; message: string }>(`/auth/admin-users/delete/${encodeURIComponent(email)}`, { data: { code } }),
+  listMongoUsers: (code: string) =>
+    api.post<{ success: boolean; users: any[] }>('/auth/mongo-users/list', { code }),
+  deleteMongoUser: (email: string, code: string) =>
+    api.delete<{ success: boolean; message: string }>(`/auth/mongo-users/delete/${encodeURIComponent(email)}`, { data: { code } }),
 }
 
 export const challansApi = {
