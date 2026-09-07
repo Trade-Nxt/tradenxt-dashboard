@@ -538,7 +538,7 @@ export default function LoginPage() {
             <div className="flex items-center justify-between mb-5">
               <div>
                 <h3 className="text-base font-semibold text-white">MongoDB Admin Users</h3>
-                <p className="text-xs text-white/40 mt-0.5">{mongoCodeVerified ? 'super_admin users in MongoDB' : 'Enter access code to continue'}</p>
+                <p className="text-xs text-white/40 mt-0.5">{mongoCodeVerified ? 'All users in MongoDB' : 'Enter access code to continue'}</p>
               </div>
               <button onClick={closeMongoModal} className="text-white/40 hover:text-white transition-colors"><X className="w-5 h-5" /></button>
             </div>
@@ -568,7 +568,7 @@ export default function LoginPage() {
               <div className="space-y-3">
                 {mongoError && <div className="bg-red-500/10 border border-red-500/20 text-red-300 px-4 py-3 rounded-xl text-sm">{mongoError}</div>}
                 {mongoUsers.length === 0 ? (
-                  <p className="text-sm text-white/40 text-center py-4">No super_admin MongoDB users found.</p>
+                  <p className="text-sm text-white/40 text-center py-4">No MongoDB users found.</p>
                 ) : (
                   <div className="space-y-2 max-h-64 overflow-y-auto">
                     {mongoUsers.map(u => (
