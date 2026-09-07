@@ -42,7 +42,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const res = await fetch(`${apiUrl}/auth/cognito-login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${cognitoToken}` },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, source: 'dashboard' }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Login failed')
@@ -79,7 +79,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const res = await fetch(`${apiUrl}/auth/cognito-login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${cognitoToken}` },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, source: 'dashboard' }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Login failed')
