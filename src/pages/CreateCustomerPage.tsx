@@ -235,9 +235,8 @@ export default function CreateCustomerPage() {
     setIsSaving(true)
     try {
       if (savedCustomerId) {
-        const res = await customersApi.update(savedCustomerId, buildPayload())
+        await customersApi.update(savedCustomerId, buildPayload())
         notify.success('Customer updated successfully!')
-        showUserResults((res.data as any)?.userResults)
         navigate('/customers')
       } else {
         const res = await customersApi.create(buildPayload())
@@ -245,7 +244,6 @@ export default function CreateCustomerPage() {
         const newId = resData?.customer?.id || resData?.id
         if (newId) setSavedCustomerId(newId)
         notify.success('Customer saved')
-        showUserResults(resData?.userResults)
       }
     } catch (error: any) {
       notify.error(error.response?.data?.message || error.response?.data?.error || 'Failed to save')
@@ -276,29 +274,16 @@ export default function CreateCustomerPage() {
     if (currentStep > 1) setCurrentStep(currentStep - 1)
   }
 
-  const showUserResults = (userResults: any[]) => {
-    if (!userResults?.length) return
-    userResults.forEach(r => {
-      const cognitoMsg = r.cognito === 'created' ? '✓ Cognito invite sent'
-        : r.cognito === 'skipped' ? '✓ Already in Cognito'
-        : '(existing user)'
-      if (r.status === 'created') notify.success(`${r.email} — created. ${cognitoMsg}`)
-      else if (r.status === 'updated') notify.success(`${r.email} — updated. ${cognitoMsg}`)
-      else if (r.status === 'skipped') notify.success(`${r.email} — already exists, skipped`)
-    })
-  }
-
   const handleFinish = async () => {
     if (!await autoSaveSubForms(currentStep, 'saving')) return
     setIsSaving(true)
     try {
       if (savedCustomerId) {
-        const res = await customersApi.update(savedCustomerId, buildPayload())
+        await customersApi.update(savedCustomerId, buildPayload())
         if (customerData.companyDetails._pendingLogoFile) {
           try { await customersApi.uploadLogo(savedCustomerId, customerData.companyDetails._pendingLogoFile) } catch { /* non-fatal */ }
         }
         notify.success(isEditMode ? 'Customer updated successfully!' : 'Customer created successfully!')
-        showUserResults((res.data as any)?.userResults)
       } else {
         const res = await customersApi.create(buildPayload())
         const resData = res.data as any
@@ -307,7 +292,6 @@ export default function CreateCustomerPage() {
           try { await customersApi.uploadLogo(newId, customerData.companyDetails._pendingLogoFile) } catch { /* non-fatal */ }
         }
         notify.success('Customer created successfully!')
-        showUserResults(resData?.userResults)
       }
       navigate('/customers')
     } catch (error: any) {

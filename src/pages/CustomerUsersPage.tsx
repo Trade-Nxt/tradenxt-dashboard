@@ -25,6 +25,8 @@ interface EditForm {
   firstName: string
   lastName: string
   phone: string
+  password: string
+  changePassword: boolean
 }
 
 export default function CustomerUsersPage() {
@@ -35,7 +37,7 @@ export default function CustomerUsersPage() {
   const [loading, setLoading] = useState(true)
   const [deleteUserId, setDeleteUserId] = useState<string | null>(null)
   const [editingUser, setEditingUser] = useState<UserData | null>(null)
-  const [editForm, setEditForm] = useState<EditForm>({ firstName: '', lastName: '', phone: '' })
+  const [editForm, setEditForm] = useState<EditForm>({ firstName: '', lastName: '', phone: '', password: '', changePassword: false })
   const [saving, setSaving] = useState(false)
   const [cxoLogins, setCxoLogins] = useState<any[]>([])
   const [deleteCxoId, setDeleteCxoId] = useState<string | null>(null)
@@ -77,7 +79,7 @@ export default function CustomerUsersPage() {
 
   const handleEditOpen = (user: UserData) => {
     setEditingUser(user)
-    setEditForm({ firstName: user.firstName, lastName: user.lastName, phone: user.phone || '' })
+    setEditForm({ firstName: user.firstName, lastName: user.lastName, phone: user.phone || '', password: '', changePassword: false })
   }
 
   const handleSaveUser = async () => {
@@ -85,6 +87,7 @@ export default function CustomerUsersPage() {
     setSaving(true)
     try {
       const payload: any = { firstName: editForm.firstName, lastName: editForm.lastName, contactNo: editForm.phone }
+      if (editForm.changePassword && editForm.password.length >= 8) payload.password = editForm.password
       await usersApi.update(editingUser._id, payload)
       toast.success('User updated successfully')
       setEditingUser(null)
@@ -362,6 +365,32 @@ export default function CustomerUsersPage() {
                   onChange={e => setEditForm(f => ({ ...f, phone: e.target.value.replace(/\D/g, '').slice(0, 10) }))}
                   className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" />
               </div>
+
+              {/* Password */}
+              {!editForm.changePassword ? (
+                <div className="flex items-center justify-between px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-lg">
+                  <div>
+                    <p className="text-sm font-medium text-slate-700">Password</p>
+                    <p className="text-xs text-slate-400">Already set</p>
+                  </div>
+                  <button type="button" onClick={() => setEditForm(f => ({ ...f, changePassword: true }))}
+                    className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 border border-indigo-200 bg-white px-3 py-1.5 rounded-lg transition-colors">
+                    Change Password
+                  </button>
+                </div>
+              ) : (
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-medium text-slate-600">New Password</label>
+                    <button type="button" onClick={() => setEditForm(f => ({ ...f, changePassword: false, password: '' }))}
+                      className="text-xs text-slate-400 hover:text-slate-600">Cancel</button>
+                  </div>
+                  <input type="password" autoComplete="new-password" value={editForm.password}
+                    onChange={e => setEditForm(f => ({ ...f, password: e.target.value }))}
+                    placeholder="Min 8 characters"
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" />
+                </div>
+              )}
             </div>
 
             <div className="px-6 py-4 border-t border-slate-100 flex justify-end gap-3">

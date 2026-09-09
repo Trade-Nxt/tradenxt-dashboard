@@ -1,6 +1,5 @@
 import axios from 'axios'
 import { ApiResponse, User, Customer, Product, Order, DashboardStats } from '@/types'
-import { getCognitoToken } from '@/stores/authStore'
 
 // Environment-based API URL configuration
 const getBaseURL = () => {
@@ -18,8 +17,8 @@ const api = axios.create({
   },
 })
 
-api.interceptors.request.use(async (config) => {
-  const token = await getCognitoToken()
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('adminToken')
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
@@ -30,6 +29,7 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401 && !error.config?.url?.includes('/auth/login')) {
+      localStorage.removeItem('adminToken')
       window.location.href = '/login'
     }
     return Promise.reject(error)
@@ -469,24 +469,6 @@ export const billParserApi = {
       timeout: 60000
     })
   }
-}
-
-export const adminUsersApi = {
-  verifyAccessCode: (code: string) =>
-    api.post<{ valid: boolean }>('/auth/verify-access-code', { code }),
-  create: (data: { email: string; firstName: string; lastName: string }) =>
-    api.post<ApiResponse<{ message: string }>>('/auth/admin-users', {
-      ...data,
-      bootstrapSecret: import.meta.env.VITE_BOOTSTRAP_SECRET,
-    }),
-  list: (code: string) =>
-    api.post<{ success: boolean; users: any[] }>('/auth/admin-users/list', { code }),
-  deleteUser: (email: string, code: string) =>
-    api.delete<{ success: boolean; message: string }>(`/auth/admin-users/delete/${encodeURIComponent(email)}`, { data: { code } }),
-  listMongoUsers: (code: string) =>
-    api.post<{ success: boolean; users: any[] }>('/auth/mongo-users/list', { code }),
-  deleteMongoUser: (email: string, code: string) =>
-    api.delete<{ success: boolean; message: string }>(`/auth/mongo-users/delete/${encodeURIComponent(email)}`, { data: { code } }),
 }
 
 export const challansApi = {
