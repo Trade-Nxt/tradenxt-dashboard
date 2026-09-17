@@ -182,6 +182,9 @@ export const ordersApi = {
 
   approveQuote: (id: string, data: { approved: boolean; rejectionReason?: string }) =>
     api.post<ApiResponse<any>>(`/orders/${id}/approve-quote`, data),
+
+  exportExcel: (params?: { status?: string; customerId?: string; startDate?: string; endDate?: string }) =>
+    api.get('/orders/export-excel', { params, responseType: 'blob' }),
 }
 
 export const reportsApi = {
@@ -469,6 +472,20 @@ export const billParserApi = {
       timeout: 60000
     })
   }
+}
+
+export const challanBrandingApi = {
+  get: (customerId: string) =>
+    api.get<any>(`/customers/${customerId}/challan-branding`),
+
+  save: (customerId: string, data: FormData | Record<string, any>, hasFile: boolean) => {
+    if (hasFile) {
+      return api.put<any>(`/customers/${customerId}/challan-branding`, data, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      })
+    }
+    return api.put<any>(`/customers/${customerId}/challan-branding`, data)
+  },
 }
 
 export const challansApi = {

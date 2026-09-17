@@ -36,6 +36,8 @@ export default function OrdersPage() {
   const [rejectionReason, setRejectionReason] = useState('')
   const [vendorStates, setVendorStates] = useState<Record<string, VendorState>>({})
 
+  const [exportLoading, setExportLoading] = useState(false)
+
   const fetchOrders = async () => {
     try {
       setLoading(true)
@@ -224,27 +226,24 @@ export default function OrdersPage() {
     } catch (error) { console.error('Failed to reject order:', error) }
   }
 
-  const exportOrders = () => {
-    if (orders.length === 0) { alert('No orders to export'); return }
-    const csvHeaders = 'Order Number,Type,Customer,Branch,Placed By,Role,Items,Total,Status,Date\n'
-    const csvData = orders.map(order => {
-      const customer = (order.customerId as any)?.companyName || 'N/A'
-      const branch = (order.branchId as any)?.branchName || 'Headquarters'
-      const placedBy = order.placedBy ? `${order.placedBy.firstName} ${order.placedBy.lastName}` : 'N/A'
-      const role = order.placedBy?.role || ''
-      const type = order.orderType === 'adhoc' ? 'Ad-Hoc' : 'Catalogue'
-      const items = order.orderType === 'adhoc' ? order.adhocDetails?.itemName || 'Ad-Hoc Item' : `${order.items.length} items`
-      const total = formatCurrency(order.totals?.grandTotal || 0)
-      const date = new Date(order.createdAt).toLocaleDateString()
-      return `"${order.orderNumber}","${type}","${customer}","${branch}","${placedBy}","${role}","${items}","${total}","${order.status}","${date}"`
-    }).join('\n')
-    const blob = new Blob([csvHeaders + csvData], { type: 'text/csv' })
-    const url = window.URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `orders-${new Date().toISOString().split('T')[0]}.csv`
-    link.click()
-    window.URL.revokeObjectURL(url)
+  const exportOrders = async () => {
+    try {
+      setExportLoading(true)
+      const params: Record<string, string> = {}
+      if (status) params.status = status === 'pending' ? 'pending_approval' : status
+      const response = await ordersApi.exportExcel(params)
+      const url = window.URL.createObjectURL(new Blob([response.data]))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `orders-${new Date().toISOString().split('T')[0]}.xlsx`
+      link.click()
+      window.URL.revokeObjectURL(url)
+    } catch (error) {
+      console.error('Export failed:', error)
+      alert('Failed to export orders. Please try again.')
+    } finally {
+      setExportLoading(false)
+    }
   }
 
   return (
@@ -254,8 +253,11 @@ export default function OrdersPage() {
           <h1 className="text-2xl font-bold text-gray-900">Orders</h1>
           <p className="text-gray-600">Manage customer orders and fulfillment</p>
         </div>
-        <button onClick={exportOrders} className="btn-secondary flex items-center gap-2">
-          <Download className="h-4 w-4" /> Export Orders
+        <button onClick={exportOrders} disabled={exportLoading} className="btn-secondary flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed">
+          {exportLoading
+            ? <><Loader2 className="h-4 w-4 animate-spin" /> Exporting...</>
+            : <><Download className="h-4 w-4" /> Export Excel</>
+          }
         </button>
       </div>
 

@@ -47,6 +47,7 @@ import BulkImageUploadPage from './pages/BulkImageUploadPage'
 import WalletPage from './pages/WalletPage'
 import TransactionsPage from './pages/TransactionsPage'
 import AuditLogPage from './pages/AuditLogPage'
+import ChallanBrandingPage from './pages/ChallanBrandingPage'
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, user } = useAuthStore((state) => ({ isAuthenticated: state.isAuthenticated, user: state.user }))
@@ -101,6 +102,7 @@ function App() {
               <Route path="/reports" element={<ReportsPage />} />
               <Route path="/challans" element={<ChallansPage />} />
               <Route path="/challans/:id" element={<DeliveryChallanPage />} />
+              <Route path="/challan-branding" element={<ChallanBrandingPage />} />
               <Route path="/orders/:orderId/challan" element={<DeliveryChallanPage />} />
               <Route path="/vendor-rate-cards" element={<VendorRateCardsPage />} />
               <Route path="/vendor-rate-cards/create" element={<CreateVendorRateCardPage />} />
