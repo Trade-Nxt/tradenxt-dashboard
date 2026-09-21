@@ -27,10 +27,7 @@ export default function SettingsStep({ data, onUpdate }: SettingsStepProps) {
   const watchedData = watch()
 
   useEffect(() => {
-    onUpdate({
-      ...watchedData,
-      approvalRequired: true, // always enabled
-    }, 'settings')
+    onUpdate({ ...watchedData, approvalRequired: true }, 'settings')
   }, [watchedData.accessModes, watchedData.paymentTerms])
 
   const handleAccessModeChange = (mode: 'web' | 'mobile', checked: boolean) => {
@@ -102,6 +99,7 @@ export default function SettingsStep({ data, onUpdate }: SettingsStepProps) {
           <p className="text-xs text-green-600 mt-0.5">All orders placed by this customer will require approval before processing.</p>
         </div>
       </div>
+
     </div>
   )
 }

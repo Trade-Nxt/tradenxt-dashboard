@@ -279,9 +279,7 @@ export default function VendorComparisonPage() {
                           <>
                             <p className="text-lg font-bold text-gray-900">₹{v.pricing.effectivePrice?.toLocaleString()}<span className="text-xs font-normal text-gray-500">/{v.pricing.unit}</span></p>
                             <p className="text-xs text-gray-500">GST {v.pricing.gstRate}% → ₹{v.pricing.totalWithGst?.toLocaleString()}</p>
-                            <span className={`inline-flex mt-1 px-1.5 py-0.5 text-xs rounded ${v.pricing.source?.type === 'contract' ? 'bg-purple-50 text-purple-700' : 'bg-blue-50 text-blue-700'}`}>
-                              {v.pricing.source?.type === 'contract' ? `Contract ${v.pricing.source.contractNumber}` : 'Rate Card'}
-                            </span>
+                            <span className="inline-flex mt-1 px-1.5 py-0.5 text-xs rounded bg-blue-50 text-blue-700">Rate Card</span>
                           </>
                         ) : (
                           <p className="text-sm text-gray-400">No pricing</p>

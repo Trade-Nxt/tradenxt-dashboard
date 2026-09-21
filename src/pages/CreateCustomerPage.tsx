@@ -8,12 +8,16 @@ import CompanyDetailsStep from '@/components/customers/steps/CompanyDetailsStep'
 import AddressStep from '@/components/customers/steps/AddressStep'
 import LocationsStep, { LocationsStepHandle } from '@/components/customers/steps/LocationsStep'
 import UsersStep, { UsersStepHandle } from '@/components/customers/steps/UsersStep'
+import CxoUsersStep, { CxoUsersStepHandle } from '@/components/customers/steps/CxoUsersStep'
 import DocumentsStep from '@/components/customers/steps/DocumentsStep'
 import SettingsStep from '@/components/customers/steps/SettingsStep'
 
 interface CustomerData {
   companyDetails: {
     companyName?: string
+    clientHandle?: string
+    logoUrl?: string | null
+    _pendingLogoFile?: File
     gstNumber?: string
     panNumber?: string
     customerType?: 'main_admin' | 'branch'
@@ -30,6 +34,7 @@ interface CustomerData {
   shipToAddress: any
   locations: any[]
   users: any[]
+  cxoLogins: Array<{ _id?: string; email: string; label?: string; password?: string; passwordHash?: string }>
   documents: any[]
   settings: any
 }
@@ -39,8 +44,9 @@ const STEPS = [
   { id: 2, name: 'Address', key: 'addresses' },
   { id: 3, name: 'Location Setup', key: 'locations' },
   { id: 4, name: 'User Creation', key: 'users' },
-  { id: 5, name: 'Documents', key: 'documents' },
-  { id: 6, name: 'Settings', key: 'settings' },
+  { id: 5, name: 'CXO Users', key: 'cxoLogins' },
+  { id: 6, name: 'Documents', key: 'documents' },
+  { id: 7, name: 'Settings', key: 'settings' },
 ]
 
 export default function CreateCustomerPage() {
@@ -55,6 +61,7 @@ export default function CreateCustomerPage() {
   const [savedCustomerId, setSavedCustomerId] = useState<string | null>(id || null)
   const locationsStepRef = useRef<LocationsStepHandle>(null)
   const usersStepRef = useRef<UsersStepHandle>(null)
+  const cxoUsersStepRef = useRef<CxoUsersStepHandle>(null)
 
   const [customerData, setCustomerData] = useState<CustomerData>({
     companyDetails: {},
@@ -63,8 +70,9 @@ export default function CreateCustomerPage() {
     shipToAddress: undefined as any,
     locations: [],
     users: [],
+    cxoLogins: [],
     documents: [],
-    settings: {}
+    settings: {},
   })
 
   useEffect(() => {
@@ -79,6 +87,8 @@ export default function CreateCustomerPage() {
       setCustomerData({
         companyDetails: {
           companyName: c.companyName || '',
+          clientHandle: c.clientHandle || '',
+          logoUrl: c.logoUrl || null,
           gstNumber: c.gstNumber || c.gstin || '',
           panNumber: c.panNumber || '',
           customerType: c.customerType || 'main_admin',
@@ -95,8 +105,9 @@ export default function CreateCustomerPage() {
         shipToAddress: c.shipToAddress,
         locations: c.locations || [],
         users: c.users || [],
+        cxoLogins: c.cxoLogins || [],
         documents: c.documents || [],
-        settings: c.settings || {}
+        settings: c.settings || {},
       })
     } catch {
       notify.error('Failed to load customer data')
@@ -115,6 +126,8 @@ export default function CreateCustomerPage() {
       const cd = customerData.companyDetails
       if (!cd.customerType) return 'Please select a customer type'
       if (!cd.companyName?.trim()) return 'Company name is required'
+      if (cd.customerType === 'main_admin' && !cd.clientHandle?.trim()) return 'Client handle is required for main clients'
+      if (cd.customerType === 'main_admin' && cd.clientHandle && !/^[a-z0-9-]+$/.test(cd.clientHandle)) return 'Client handle can only contain lowercase letters, numbers, and hyphens'
       if (!cd.contactDetails?.email?.trim()) return 'Company email is required'
       if (!cd.contactDetails?.phone?.trim()) return 'Phone number is required'
       if (!cd.contactDetails?.primaryContact?.trim()) return 'Primary contact name is required'
@@ -135,14 +148,14 @@ export default function CreateCustomerPage() {
     return ''
   }
 
-  // Persist current data to backend silently (no success toast)
-  // NOTE: users are excluded from auto-save to prevent duplicates — only sent on final submit
   const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/
 
   const persistData = async (data: CustomerData): Promise<boolean> => {
     const rawGst = data.companyDetails.gstNumber?.trim().toUpperCase() || ''
     const payload: any = {
       companyName: data.companyDetails.companyName,
+      clientHandle: data.companyDetails.clientHandle || undefined,
+      logoUrl: data.companyDetails.logoUrl || undefined,
       gstNumber: rawGst || undefined,
       gstin: GSTIN_REGEX.test(rawGst) ? rawGst : undefined,
       panNumber: data.companyDetails.panNumber,
@@ -154,16 +167,21 @@ export default function CreateCustomerPage() {
       shipToAddress: data.shipToAddress,
       locations: data.locations,
       settings: { ...data.settings, approvalRequired: true },
+      cxoLogins: data.cxoLogins ?? [],
       // users intentionally omitted — sent only on final submit
     }
     try {
-      if (savedCustomerId) {
-        await customersApi.update(savedCustomerId, payload)
+      let customerId = savedCustomerId
+      if (customerId) {
+        await customersApi.update(customerId, payload)
       } else {
         const res = await customersApi.create(payload)
         const resData = res.data as any
         const newId = resData?.customer?.id || resData?.id
-        if (newId) setSavedCustomerId(newId)
+        if (newId) { setSavedCustomerId(newId); customerId = newId }
+      }
+      if (customerId && data.companyDetails._pendingLogoFile) {
+        try { await customersApi.uploadLogo(customerId, data.companyDetails._pendingLogoFile) } catch { /* non-fatal */ }
       }
       return true
     } catch {
@@ -175,6 +193,8 @@ export default function CreateCustomerPage() {
     const rawGst = customerData.companyDetails.gstNumber?.trim().toUpperCase() || ''
     return {
       companyName: customerData.companyDetails.companyName,
+      clientHandle: customerData.companyDetails.clientHandle || undefined,
+      logoUrl: customerData.companyDetails.logoUrl || undefined,
       gstNumber: rawGst || undefined,
       gstin: GSTIN_REGEX.test(rawGst) ? rawGst : undefined,
       panNumber: customerData.companyDetails.panNumber,
@@ -186,21 +206,29 @@ export default function CreateCustomerPage() {
       shipToAddress: customerData.shipToAddress,
       locations: customerData.locations,
       settings: { ...customerData.settings, approvalRequired: true },
-      users: customerData.users
+      cxoLogins: customerData.cxoLogins ?? [],
+      users: customerData.users,
     }
   }
 
-  // Save/Update on current step
-  const handleStepSave = async () => {
-    // Auto-save open sub-forms first
-    if (currentStep === 3 && locationsStepRef.current) {
+  const autoSaveSubForms = async (step: number, context: 'saving' | 'proceeding'): Promise<boolean> => {
+    if (step === 3 && locationsStepRef.current) {
       const ok = await locationsStepRef.current.tryAutoSave()
-      if (!ok) { setStepError('Please complete all required location fields before saving.'); return }
+      if (!ok) { setStepError(`Please complete all required location fields before ${context}.`); return false }
     }
-    if (currentStep === 4 && usersStepRef.current) {
+    if (step === 4 && usersStepRef.current) {
       const ok = await usersStepRef.current.tryAutoSave()
-      if (!ok) { setStepError('Please complete all required user fields before saving.'); return }
+      if (!ok) { setStepError(`Please complete all required user fields before ${context}.`); return false }
     }
+    if (step === 5 && cxoUsersStepRef.current) {
+      const ok = await cxoUsersStepRef.current.tryAutoSave()
+      if (!ok) { setStepError(`Please complete all required CXO login fields before ${context}.`); return false }
+    }
+    return true
+  }
+
+  const handleStepSave = async () => {
+    if (!await autoSaveSubForms(currentStep, 'saving')) return
     const err = validateStep()
     if (err) { setStepError(err); return }
     setStepError('')
@@ -225,19 +253,10 @@ export default function CreateCustomerPage() {
   }
 
   const handleNext = async () => {
-    // Auto-save open sub-forms first
-    if (currentStep === 3 && locationsStepRef.current) {
-      const ok = await locationsStepRef.current.tryAutoSave()
-      if (!ok) { setStepError('Please complete all required location fields before proceeding.'); return }
-    }
-    if (currentStep === 4 && usersStepRef.current) {
-      const ok = await usersStepRef.current.tryAutoSave()
-      if (!ok) { setStepError('Please complete all required user fields before proceeding.'); return }
-    }
+    if (!await autoSaveSubForms(currentStep, 'proceeding')) return
     const err = validateStep()
     if (err) { setStepError(err); return }
     setStepError('')
-    // Auto-persist on every Next (skip step 1 if company name not yet set)
     if (customerData.companyDetails.companyName?.trim()) {
       setIsSaving(true)
       const saved = await persistData(customerData)
@@ -249,7 +268,6 @@ export default function CreateCustomerPage() {
 
   const handlePrevious = async () => {
     setStepError('')
-    // Persist current data silently before going back
     if (customerData.companyDetails.companyName?.trim()) {
       await persistData(customerData)
     }
@@ -257,22 +275,22 @@ export default function CreateCustomerPage() {
   }
 
   const handleFinish = async () => {
-    // Auto-save open sub-forms first
-    if (currentStep === 3 && locationsStepRef.current) {
-      const ok = await locationsStepRef.current.tryAutoSave()
-      if (!ok) { setStepError('Please complete all required location fields before saving.'); return }
-    }
-    if (currentStep === 4 && usersStepRef.current) {
-      const ok = await usersStepRef.current.tryAutoSave()
-      if (!ok) { setStepError('Please complete all required user fields before saving.'); return }
-    }
+    if (!await autoSaveSubForms(currentStep, 'saving')) return
     setIsSaving(true)
     try {
       if (savedCustomerId) {
         await customersApi.update(savedCustomerId, buildPayload())
+        if (customerData.companyDetails._pendingLogoFile) {
+          try { await customersApi.uploadLogo(savedCustomerId, customerData.companyDetails._pendingLogoFile) } catch { /* non-fatal */ }
+        }
         notify.success(isEditMode ? 'Customer updated successfully!' : 'Customer created successfully!')
       } else {
-        await customersApi.create(buildPayload())
+        const res = await customersApi.create(buildPayload())
+        const resData = res.data as any
+        const newId = resData?.customer?.id || resData?.id
+        if (newId && customerData.companyDetails._pendingLogoFile) {
+          try { await customersApi.uploadLogo(newId, customerData.companyDetails._pendingLogoFile) } catch { /* non-fatal */ }
+        }
         notify.success('Customer created successfully!')
       }
       navigate('/customers')
@@ -283,15 +301,25 @@ export default function CreateCustomerPage() {
     }
   }
 
-  const stepComponents: Record<number, any> = {
-    1: CompanyDetailsStep,
-    2: AddressStep,
-    3: LocationsStep,
-    4: UsersStep,
-    5: DocumentsStep,
-    6: SettingsStep,
+  const renderStep = () => {
+    if (isLoadingData) {
+      return (
+        <div className="flex items-center justify-center h-64">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" />
+        </div>
+      )
+    }
+    switch (currentStep) {
+      case 3: return <LocationsStep ref={locationsStepRef} data={customerData} onUpdate={updateCustomerData} />
+      case 4: return <UsersStep ref={usersStepRef} data={customerData} onUpdate={updateCustomerData} />
+      case 5: return <CxoUsersStep ref={cxoUsersStepRef} data={customerData} onUpdate={updateCustomerData} />
+      case 6: return <DocumentsStep data={{ ...customerData, _id: savedCustomerId }} onUpdate={updateCustomerData} />
+      case 1: return <CompanyDetailsStep data={customerData} onUpdate={updateCustomerData} savedCustomerId={savedCustomerId} />
+      case 2: return <AddressStep data={customerData} onUpdate={updateCustomerData} />
+      case 7: return <SettingsStep data={customerData} onUpdate={updateCustomerData} />
+      default: return null
+    }
   }
-  const CurrentStepComponent = stepComponents[currentStep]
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -359,19 +387,7 @@ export default function CreateCustomerPage() {
 
         {/* Step content */}
         <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-8 mb-5 min-h-[500px]">
-          {isLoadingData ? (
-            <div className="flex items-center justify-center h-64">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" />
-            </div>
-          ) : currentStep === 3 ? (
-            <LocationsStep ref={locationsStepRef} data={customerData} onUpdate={updateCustomerData} />
-          ) : currentStep === 4 ? (
-            <UsersStep ref={usersStepRef} data={customerData} onUpdate={updateCustomerData} />
-          ) : currentStep === 5 ? (
-            <DocumentsStep data={{ ...customerData, _id: savedCustomerId }} onUpdate={updateCustomerData} />
-          ) : (
-            <CurrentStepComponent data={customerData} onUpdate={updateCustomerData} />
-          )}
+          {renderStep()}
         </div>
 
         {/* Navigation */}
@@ -386,7 +402,6 @@ export default function CreateCustomerPage() {
           </button>
 
           <div className="flex items-center gap-3">
-            {/* Per-step save — edit mode only */}
             {isEditMode && (
               <button
                 onClick={handleStepSave}

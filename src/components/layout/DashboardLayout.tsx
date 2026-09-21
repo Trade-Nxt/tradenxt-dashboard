@@ -11,7 +11,6 @@ import {
   LogOut,
   Menu,
   ChevronsLeft,
-  Hash,
   Truck,
   IndianRupee,
   ScrollText,
@@ -25,7 +24,9 @@ import {
   Percent,
   Wallet,
   History,
-  Trophy
+  Trophy,
+  ShieldCheck,
+  Palette,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { cn } from '@/lib/utils'
@@ -47,10 +48,12 @@ const navigation = [
   { name: 'Margins', href: '/margins', icon: Percent },
   { name: 'Escrow Wallet', href: '/wallet', icon: Wallet },
   { name: 'Transactions', href: '/transactions', icon: History },
+  { name: 'Audit Log', href: '/audit-log', icon: ShieldCheck },
   { name: 'Challans', href: '/challans', icon: Truck },
+  { name: 'Challan Branding', href: '/challan-branding', icon: Palette },
   { name: 'Reports', href: '/reports', icon: BarChart3 },
-  { name: 'HSN Codes', href: '/hsn', icon: Hash },
   { name: 'Vendor Rate Cards', href: '/vendor-rate-cards', icon: IndianRupee },
+  { name: 'Client Rate Cards', href: '/client-rate-cards', icon: IndianRupee },
   { name: 'Rate Contracts', href: '/vendor-rate-contracts', icon: ScrollText },
   { name: 'Vendor Compare', href: '/vendor-comparison', icon: GitCompare },
   { name: 'Vendor Priority', href: '/vendor-priority', icon: Trophy },
@@ -58,10 +61,7 @@ const navigation = [
   { name: 'Catalog Uploads', href: '/vendor-catalog-uploads', icon: Upload },
 ]
 
-const UPCOMING_FEATURES = [
-  'Client Rate Cards',
-  'Audit Log',
-]
+const UPCOMING_FEATURES: string[] = []
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(true)

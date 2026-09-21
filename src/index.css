@@ -22,3 +22,12 @@
     @apply bg-white rounded-lg shadow-sm border border-gray-200;
   }
 }
+
+@layer utilities {
+  .gradient-brand {
+    background: linear-gradient(135deg, #24c1ea 0%, #a27dd3 100%);
+  }
+  .shadow-brand {
+    box-shadow: 0 4px 24px -4px rgba(36,193,234,0.35);
+  }
+}

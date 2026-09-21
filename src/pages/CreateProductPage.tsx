@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Upload, X, Image as ImageIcon, Loader2, CheckCircle2, AlertCircle, RotateCcw } from 'lucide-react'
+import { ArrowLeft, Upload, X, Image as ImageIcon, Loader2, CheckCircle2, AlertCircle, RotateCcw, Users, Building2, GitBranch, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { categoriesApi, productsApi, api } from '@/services/api'
 import axios from 'axios'
@@ -106,6 +106,12 @@ export default function CreateProductPage() {
   const [fileInputKey, setFileInputKey] = useState(0)
   const [categoryMargins, setCategoryMargins] = useState<Record<string, number>>({})
   const [itemOverride, setItemOverride] = useState<{ overrideMargin: number; skipMrpCap: boolean } | null>(null)
+
+  // Client visibility state
+  interface ClientEntry { _id: string; companyName: string; customerCode: string; customerType: string; parentCustomerId?: string | null; branchName?: string; isAssigned: boolean }
+  const [clients, setClients] = useState<ClientEntry[]>([])
+  const [clientSelected, setClientSelected] = useState<Set<string>>(new Set())
+  const [clientSearch, setClientSearch] = useState('')
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -127,9 +133,11 @@ export default function CreateProductPage() {
   useEffect(() => {
     fetchAllCategories()
     fetchCategoryMargins()
+    fetchAllClients()
     if (isEdit) {
       fetchProduct()
       fetchItemOverride()
+      fetchClients()
     }
   }, [id])
 
@@ -178,6 +186,33 @@ export default function CreateProductPage() {
     } catch (error) {
       // Non-critical
     }
+  }
+
+  const fetchClients = async () => {
+    try {
+      const r = await productsApi.getClients(id!)
+      const data: ClientEntry[] = r.data.clients || []
+      setClients(data)
+      setClientSelected(new Set(data.filter(c => c.isAssigned).map(c => c._id)))
+    } catch { /* non-critical */ }
+  }
+
+  const fetchAllClients = async () => {
+    try {
+      const r = await api.get('/customers', { params: { limit: 500 } })
+      const raw = r.data.customers || []
+      const data: ClientEntry[] = raw.map((c: any) => ({
+        _id: c._id,
+        companyName: c.companyName,
+        customerCode: c.customerCode,
+        customerType: c.customerType,
+        parentCustomerId: typeof c.parentCustomerId === 'object' ? c.parentCustomerId?._id : c.parentCustomerId,
+        branchName: c.branchName,
+        isAssigned: false
+      }))
+      // Only set if not in edit mode (edit mode uses fetchClients which has assignment data)
+      if (!isEdit) setClients(data)
+    } catch { /* non-critical */ }
   }
 
   const fetchProduct = async () => {
@@ -250,6 +285,14 @@ export default function CreateProductPage() {
       let productId = id
       if (isEdit) {
         await productsApi.update(id!, payload)
+        // Save client visibility changes
+        const originalAssigned = new Set(clients.filter(c => c.isAssigned).map(c => c._id))
+        const toAssign = [...clientSelected].filter(cid => !originalAssigned.has(cid))
+        const toUnassign = [...originalAssigned].filter(cid => !clientSelected.has(cid))
+        await Promise.all([
+          toAssign.length ? productsApi.assignClients(id!, toAssign) : Promise.resolve(),
+          toUnassign.length ? productsApi.unassignClients(id!, toUnassign) : Promise.resolve()
+        ])
         toast.success('Product updated')
       } else {
         const response = await productsApi.create(payload)
@@ -258,6 +301,10 @@ export default function CreateProductPage() {
           toast.error('Product created but failed to get product ID — images were not uploaded')
           navigate('/products')
           return
+        }
+        // Assign selected clients
+        if (clientSelected.size > 0) {
+          await productsApi.assignClients(productId, [...clientSelected])
         }
         toast.success('Product created')
       }
@@ -326,7 +373,7 @@ export default function CreateProductPage() {
     }
   }
 
-  const uploadSingleImage = async (file: File, productId: string, uploadIndex: number) => {
+  const uploadSingleImage = async (file: File, productId: string, uploadIndex: number, categoryId: string) => {
     const updateStatus = (status: ImageUploadStatus, extra?: Partial<ImageUploadState>) => {
       setImageUploads(prev => prev.map((u, i) => i === uploadIndex ? { ...u, status, ...extra } : u))
     }
@@ -336,10 +383,11 @@ export default function CreateProductPage() {
       updateStatus('getting-url')
       const urlRes = await api.post('/images/upload-url', {
         productId,
+        categoryId,
         fileName: file.name,
         contentType: file.type
       })
-      const { uploadUrl, imagePrefix } = urlRes.data
+      const { uploadUrl, key: imagePrefix, imageUrls } = urlRes.data
 
       // Step 2: PUT file directly to S3
       updateStatus('uploading')
@@ -351,7 +399,9 @@ export default function CreateProductPage() {
       updateStatus('confirming')
       const confirmRes = await api.post('/images/confirm', {
         productId,
-        imagePrefix
+        imagePrefix,
+        imageUrls,
+        isPrimary: uploadIndex === 0
       })
 
       if (confirmRes.status === 202) {
@@ -361,7 +411,7 @@ export default function CreateProductPage() {
       }
 
       updateStatus('ready')
-      return { success: true, image: confirmRes.data.image }
+      return { success: true, image: confirmRes.data.image || { url: confirmRes.data.url, alt: file.name, isPrimary: uploadIndex === 0 } }
     } catch (error: any) {
       const errMsg = error.response?.data?.error || error.message || 'Upload failed'
       updateStatus('failed', { error: errMsg })
@@ -406,7 +456,7 @@ export default function CreateProductPage() {
       const results = await Promise.all(
         imageUploads.map((upload, index) => {
           if (upload.status !== 'pending') return Promise.resolve(null)
-          return uploadSingleImage(upload.file, productId, index)
+          return uploadSingleImage(upload.file, productId, index, formData.categoryId)
         })
       )
 
@@ -807,6 +857,129 @@ export default function CreateProductPage() {
               )}
             </div>
           </div>
+
+          {/* Client Visibility — both create and edit */}
+          {clients.length > 0 && (() => {
+            const searchLower = clientSearch.toLowerCase()
+            const mains = clients.filter(c => c.customerType !== 'branch')
+            const branchMap = clients.reduce<Record<string, ClientEntry[]>>((acc, c) => {
+              if (c.customerType !== 'branch' || !c.parentCustomerId) return acc
+              const pid = c.parentCustomerId.toString()
+              acc[pid] = [...(acc[pid] || []), c]
+              return acc
+            }, {})
+            const filteredMains = mains.filter(m => {
+              if (!clientSearch) return true
+              const branches = branchMap[m._id] || []
+              return (
+                m.companyName.toLowerCase().includes(searchLower) ||
+                m.customerCode?.toLowerCase().includes(searchLower) ||
+                branches.some(b => b.companyName.toLowerCase().includes(searchLower) || b.branchName?.toLowerCase().includes(searchLower))
+              )
+            })
+            const allIds = [
+              ...filteredMains.map(m => m._id),
+              ...filteredMains.flatMap(m => (branchMap[m._id] || []).map(b => b._id))
+            ]
+            const allChecked = allIds.length > 0 && allIds.every(cid => clientSelected.has(cid))
+            const toggleAll = () => {
+              setClientSelected(prev => {
+                const next = new Set(prev)
+                allIds.forEach(cid => allChecked ? next.delete(cid) : next.add(cid))
+                return next
+              })
+            }
+            const toggle = (cid: string) => {
+              setClientSelected(prev => {
+                const next = new Set(prev)
+                next.has(cid) ? next.delete(cid) : next.add(cid)
+                return next
+              })
+            }
+            const toggleGroup = (ids: string[]) => {
+              const allOn = ids.every(cid => clientSelected.has(cid))
+              setClientSelected(prev => {
+                const next = new Set(prev)
+                ids.forEach(cid => allOn ? next.delete(cid) : next.add(cid))
+                return next
+              })
+            }
+            return (
+              <div className="col-span-2 border border-gray-200 rounded-xl overflow-hidden">
+                {/* Header */}
+                <div className="flex items-center justify-between px-4 py-3 bg-gray-50 border-b border-gray-200">
+                  <div className="flex items-center gap-2">
+                    <Users className="h-4 w-4 text-primary-600" />
+                    <span className="text-sm font-semibold text-gray-800">Client Visibility</span>
+                    <span className="text-xs text-gray-500 bg-white border border-gray-200 px-2 py-0.5 rounded-full">
+                      {clientSelected.size} selected
+                    </span>
+                  </div>
+                  <span className="text-xs text-gray-400">Saved with product</span>
+                </div>
+
+                {/* Search */}
+                <div className="px-4 py-2.5 border-b border-gray-100">
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
+                    <input
+                      type="text"
+                      placeholder="Search clients or branches..."
+                      value={clientSearch}
+                      onChange={e => setClientSearch(e.target.value)}
+                      className="w-full pl-8 pr-3 py-1.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                    />
+                  </div>
+                </div>
+
+                {/* List */}
+                <div className="max-h-64 overflow-y-auto divide-y divide-gray-50">
+                  {/* Select all */}
+                  <label className="flex items-center gap-3 px-4 py-2 hover:bg-gray-50 cursor-pointer bg-gray-50/50">
+                    <input type="checkbox" checked={allChecked} onChange={toggleAll}
+                      className="rounded border-gray-300 text-primary-600 focus:ring-primary-500 h-4 w-4" />
+                    <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Select All</span>
+                  </label>
+
+                  {filteredMains.map(main => {
+                    const branches = (branchMap[main._id] || []).filter(b =>
+                      !clientSearch ||
+                      b.companyName.toLowerCase().includes(searchLower) ||
+                      b.branchName?.toLowerCase().includes(searchLower) ||
+                      main.companyName.toLowerCase().includes(searchLower)
+                    )
+                    const groupIds = [main._id, ...branches.map(b => b._id)]
+                    const groupAllChecked = groupIds.every(cid => clientSelected.has(cid))
+                    return (
+                      <div key={main._id}>
+                        <div className="flex items-center gap-3 px-4 py-2 hover:bg-gray-50">
+                          <input type="checkbox" checked={groupAllChecked} onChange={() => toggleGroup(groupIds)}
+                            className="rounded border-gray-300 text-primary-600 focus:ring-primary-500 h-4 w-4 shrink-0 cursor-pointer" />
+                          <Building2 className="h-3.5 w-3.5 text-blue-500 shrink-0" />
+                          <span className="text-sm text-gray-800 flex-1 truncate">{main.companyName}</span>
+                          <span className="text-xs px-1.5 py-0.5 bg-blue-100 text-blue-700 rounded-full shrink-0">HQ</span>
+                          <span className="text-xs font-mono text-gray-400 shrink-0">{main.customerCode}</span>
+                          {/* Individual HQ toggle */}
+                          <input type="checkbox" checked={clientSelected.has(main._id)} onChange={() => toggle(main._id)}
+                            onClick={e => e.stopPropagation()}
+                            className="rounded border-gray-300 text-primary-600 focus:ring-primary-500 h-4 w-4 shrink-0 cursor-pointer" />
+                        </div>
+                        {branches.map(branch => (
+                          <label key={branch._id} className="flex items-center gap-3 pl-10 pr-4 py-1.5 hover:bg-purple-50 cursor-pointer border-l-2 border-purple-100 ml-4">
+                            <input type="checkbox" checked={clientSelected.has(branch._id)} onChange={() => toggle(branch._id)}
+                              className="rounded border-gray-300 text-primary-600 focus:ring-primary-500 h-4 w-4 shrink-0" />
+                            <GitBranch className="h-3 w-3 text-purple-400 shrink-0" />
+                            <span className="text-xs text-gray-700 flex-1 truncate">{branch.branchName || branch.companyName}</span>
+                            <span className="text-xs font-mono text-gray-400 shrink-0">{branch.customerCode}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )
+          })()}
 
           <div className="flex gap-4">
             <button type="button" onClick={() => navigate('/products')} className="btn-secondary flex-1">

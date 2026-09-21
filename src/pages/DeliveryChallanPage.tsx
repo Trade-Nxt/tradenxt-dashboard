@@ -119,6 +119,14 @@ export default function DeliveryChallanPage() {
               <div className="flex justify-between"><span className="text-gray-500">Order Ref</span>
                 <span className="font-semibold">{typeof challan.orderId === 'object' ? challan.orderId?.orderNumber : '—'}</span>
               </div>
+              {challan.invoiceId && (
+                <div className="flex justify-between items-center">
+                  <span className="text-gray-500">Invoice</span>
+                  <span className="font-semibold text-gray-900 text-sm">
+                    {typeof challan.invoiceId === 'object' ? challan.invoiceId.invoiceNumber : '—'}
+                  </span>
+                </div>
+              )}
               {challan.status === 'cancelled' && (
                 <div className="mt-2 bg-red-50 border border-red-200 rounded px-3 py-1.5">
                   <p className="text-xs font-bold text-red-600 uppercase">CANCELLED</p>

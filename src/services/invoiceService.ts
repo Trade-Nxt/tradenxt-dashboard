@@ -25,8 +25,17 @@ export const invoiceService = {
   },
 
   // Get all invoices
-  getAllInvoices: async (params?: { status?: string; customerId?: string; page?: number; limit?: number }) => {
+  getAllInvoices: async (params?: { status?: string; customerId?: string; branchId?: string; page?: number; limit?: number }) => {
     const response = await axios.get(`${API_URL}/invoices`, {
+      headers: getAuthHeader(),
+      params
+    });
+    return response.data;
+  },
+
+  // Get consolidated invoices only
+  getConsolidatedInvoices: async (params?: { customerId?: string; branchId?: string; status?: string; page?: number; limit?: number }) => {
+    const response = await axios.get(`${API_URL}/invoices/consolidated`, {
       headers: getAuthHeader(),
       params
     });
@@ -89,6 +98,22 @@ export const invoiceService = {
   // Get orders covered by a consolidated invoice
   getConsolidatedOrders: async (invoiceId: string) => {
     const response = await axios.get(`${API_URL}/invoices/${invoiceId}/orders`, {
+      headers: getAuthHeader()
+    });
+    return response.data;
+  },
+
+  // Get 3-way match result for an invoice
+  getThreeWayMatch: async (invoiceId: string) => {
+    const response = await axios.get(`${API_URL}/invoices/${invoiceId}/three-way-match`, {
+      headers: getAuthHeader()
+    });
+    return response.data;
+  },
+
+  // Submit a review action (approve / reject / override) on a pending_review invoice
+  reviewThreeWayMatch: async (invoiceId: string, body: { action: 'approve' | 'reject' | 'override'; overrideReason?: string }) => {
+    const response = await axios.post(`${API_URL}/invoices/${invoiceId}/three-way-match/review`, body, {
       headers: getAuthHeader()
     });
     return response.data;

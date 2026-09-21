@@ -28,7 +28,7 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401 && !error.config?.url?.includes('/auth/login')) {
+    if (error.response?.status === 401 && !error.config?.url?.includes('/auth/login') && !error.config?.url?.includes('/auth/logout')) {
       localStorage.removeItem('adminToken')
       window.location.href = '/login'
     }
@@ -49,6 +49,8 @@ export const authApi = {
 export const dashboardApi = {
   getStats: () =>
     api.get<ApiResponse<DashboardStats>>('/admin/dashboard'),
+  getOrderAnalytics: (period = '90') =>
+    api.get<any>('/admin/analytics/orders', { params: { period } }),
 }
 
 export const customersApi = {
@@ -69,6 +71,14 @@ export const customersApi = {
 
   toggleBYV: (id: string, byvEnabled: boolean) =>
     api.patch<ApiResponse<{ byvEnabled: boolean }>>(`/customers/${id}/byv`, { byvEnabled }),
+
+  uploadLogo: (id: string, file: File) => {
+    const formData = new FormData()
+    formData.append('logo', file)
+    return api.post<{ logoUrl: string }>(`/customers/${id}/logo`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+  },
 
   exportAll: () =>
     api.get<ApiResponse<{ customers: any[] }>>('/customers', { params: { limit: 1000, page: 1 } }),
@@ -92,7 +102,7 @@ export const usersApi = {
 }
 
 export const productsApi = {
-  getAll: (params?: { page?: number; limit?: number; search?: string; category?: string }) =>
+  getAll: (params?: { page?: number; limit?: number; search?: string; category?: string; categoryId?: string }) =>
     api.get<ApiResponse<{ products: Product[]; total: number; pages: number }>>('/products', { params }),
   
   getById: (id: string) =>
@@ -126,6 +136,18 @@ export const productsApi = {
 
   downloadTemplate: () =>
     api.get('/products/excel-template', { responseType: 'blob' }),
+
+  getClients: (id: string) =>
+    api.get<any>(`/products/${id}/clients`),
+
+  getClientCounts: (ids: string[]) =>
+    api.get<{ counts: Record<string, number> }>('/products/client-counts', { params: { ids: ids.join(',') } }),
+
+  assignClients: (id: string, customerIds: string[]) =>
+    api.post<any>(`/products/${id}/clients`, { customerIds }),
+
+  unassignClients: (id: string, customerIds: string[]) =>
+    api.delete<any>(`/products/${id}/clients`, { data: { customerIds } }),
 }
 
 export const ordersApi = {
@@ -160,6 +182,9 @@ export const ordersApi = {
 
   approveQuote: (id: string, data: { approved: boolean; rejectionReason?: string }) =>
     api.post<ApiResponse<any>>(`/orders/${id}/approve-quote`, data),
+
+  exportExcel: (params?: { status?: string; customerId?: string; startDate?: string; endDate?: string }) =>
+    api.get('/orders/export-excel', { params, responseType: 'blob' }),
 }
 
 export const reportsApi = {
@@ -252,7 +277,7 @@ export const hsnApi = {
 }
 
 export const vendorRateCardsApi = {
-  getAll: (params?: { vendorId?: string; customerId?: string; productId?: string; approvalStatus?: string; excludeStatus?: string; expired?: string; page?: number; limit?: number }) =>
+  getAll: (params?: { vendorId?: string; productId?: string; status?: string; expired?: string; page?: number; limit?: number }) =>
     api.get<any>('/vendor-rate-cards', { params }),
 
   getById: (id: string) =>
@@ -267,22 +292,10 @@ export const vendorRateCardsApi = {
   deactivate: (id: string) =>
     api.patch<any>(`/vendor-rate-cards/${id}/deactivate`),
 
-  approve: (id: string, note?: string) =>
-    api.patch<any>(`/vendor-rate-cards/${id}/approve`, { note }),
-
-  reject: (id: string, note?: string) =>
-    api.patch<any>(`/vendor-rate-cards/${id}/reject`, { note }),
-
-  getPendingApprovals: (params?: { customerId?: string; page?: number; limit?: number }) =>
-    api.get<any>('/vendor-rate-cards/pending-approvals', { params }),
-
   remove: (id: string) =>
     api.delete<any>(`/vendor-rate-cards/${id}`),
 
-  bulkCreate: (entries: any[]) =>
-    api.post<any>('/vendor-rate-cards/bulk', { entries }),
-
-  priceLookup: (params: { vendorId: string; customerId?: string; productId: string; city?: string; quantity?: number }) =>
+  priceLookup: (params: { vendorId: string; productId: string }) =>
     api.get<any>('/vendor-rate-cards/price-lookup', { params }),
 
   getStats: () =>
@@ -301,6 +314,29 @@ export const vendorOnboardingApi = {
 
   updateNotes: (id: string, notes: string) =>
     api.patch<any>(`/vendor-requests/${id}/notes`, { notes }),
+}
+
+export const bulkVendorsApi = {
+  downloadTemplate: () =>
+    api.get('/vendors/bulk/template', { responseType: 'blob' }),
+
+  validate: (file: File) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return api.post<any>('/vendors/bulk/validate', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000,
+    })
+  },
+
+  import: (file: File) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return api.post<any>('/vendors/bulk/import', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 120000,
+    })
+  },
 }
 
 export const vendorsApi = {
@@ -338,6 +374,14 @@ export const vendorsApi = {
     api.post<any>(`/vendors/${id}/documents`, formData, {
       headers: { 'Content-Type': 'multipart/form-data' }
     }),
+
+  uploadLogo: (id: string, file: File) => {
+    const formData = new FormData()
+    formData.append('logo', file)
+    return api.post<{ logoUrl: string }>(`/vendors/${id}/logo`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+  },
 }
 
 export const vendorComparisonApi = {
@@ -360,36 +404,20 @@ export const vendorComparisonApi = {
     api.get('/vendor-comparison/scoring-pdf', { responseType: 'blob' }),
 }
 
-export const vendorRateContractsApi = {
-  getAll: (params?: { vendorId?: string; status?: string; expiringSoon?: string; search?: string; page?: number; limit?: number }) =>
-    api.get<any>('/vendor-rate-contracts', { params }),
+export const rateAgreementsApi = {
+  getAll: () =>
+    api.get<any>('/vendor-rate-contracts'),
 
-  getById: (id: string) =>
-    api.get<any>(`/vendor-rate-contracts/${id}`),
-
-  create: (data: any) =>
-    api.post<any>('/vendor-rate-contracts', data),
-
-  update: (id: string, data: any) =>
-    api.put<any>(`/vendor-rate-contracts/${id}`, data),
-
-  approve: (id: string) =>
-    api.post<any>(`/vendor-rate-contracts/${id}/approve`),
-
-  terminate: (id: string, reason: string) =>
-    api.post<any>(`/vendor-rate-contracts/${id}/terminate`, { reason }),
-
-  revise: (id: string, data: any) =>
-    api.post<any>(`/vendor-rate-contracts/${id}/revise`, data),
+  upload: (file: File) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return api.post<any>('/vendor-rate-contracts/upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+  },
 
   remove: (id: string) =>
     api.delete<any>(`/vendor-rate-contracts/${id}`),
-
-  getStats: () =>
-    api.get<any>('/vendor-rate-contracts/stats'),
-
-  priceLookup: (params: { vendorId: string; productId: string; city?: string }) =>
-    api.get<any>('/vendor-rate-contracts/price-lookup', { params }),
 }
 
 export const clientRateCardsApi = {
@@ -402,6 +430,9 @@ export const clientRateCardsApi = {
   create: (data: any) =>
     api.post<any>('/client-rate-cards', data),
 
+  bulkCreate: (data: any) =>
+    api.post<any>('/client-rate-cards/bulk', data),
+
   update: (id: string, data: any) =>
     api.put<any>(`/client-rate-cards/${id}`, data),
 
@@ -411,10 +442,7 @@ export const clientRateCardsApi = {
   remove: (id: string) =>
     api.delete<any>(`/client-rate-cards/${id}`),
 
-  bulkCreate: (entries: any[]) =>
-    api.post<any>('/client-rate-cards/bulk', { entries }),
-
-  priceLookup: (params: { customerId: string; productId: string; branchId?: string; quantity?: number }) =>
+  priceLookup: (params: { customerId: string; productId: string }) =>
     api.get<any>('/client-rate-cards/price-lookup', { params }),
 
   getStats: () =>
@@ -433,6 +461,31 @@ export const routingApi = {
 
   splitOrder: (orderId: string, vendorAssignments: { vendorId: string; itemIds: string[] }[]) =>
     api.post<any>(`/routing/split-order/${orderId}`, { vendorAssignments }),
+}
+
+export const billParserApi = {
+  parse: (file: File) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return api.post<any>('/bill-parser/parse', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000
+    })
+  }
+}
+
+export const challanBrandingApi = {
+  get: (customerId: string) =>
+    api.get<any>(`/customers/${customerId}/challan-branding`),
+
+  save: (customerId: string, data: FormData | Record<string, any>, hasFile: boolean) => {
+    if (hasFile) {
+      return api.put<any>(`/customers/${customerId}/challan-branding`, data, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      })
+    }
+    return api.put<any>(`/customers/${customerId}/challan-branding`, data)
+  },
 }
 
 export const challansApi = {

@@ -73,8 +73,8 @@ export default function CreateCategoryPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     
-    if (!/^[A-Z]{2}-\d{4}$/.test(formData.categoryId)) {
-      notify.error('Category ID must be in format XX-XXXX (e.g., OS-0001)')
+    if (!/^[A-Z]{2}-\d{8}$/.test(formData.categoryId)) {
+      notify.error('Category ID must be in format XX-XXXXXXXX (e.g., OS-00000001)')
       return
     }
     
@@ -119,7 +119,7 @@ export default function CreateCategoryPage() {
         <form onSubmit={handleSubmit} className="space-y-6">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Category ID * <span className="text-gray-500 text-xs">(Format: XX-XXXX, e.g., OS-0001)</span>
+              Category ID * <span className="text-gray-500 text-xs">(Format: XX-XXXXXXXX, e.g., OS-00000001)</span>
             </label>
             <input
               type="text"
@@ -127,8 +127,8 @@ export default function CreateCategoryPage() {
               value={formData.categoryId}
               onChange={(e) => setFormData({ ...formData, categoryId: e.target.value.toUpperCase() })}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-              placeholder="OS-0001"
-              pattern="[A-Z]{2}-\d{4}"
+              placeholder="OS-00000001"
+              pattern="[A-Z]{2}-\d{8}"
             />
           </div>
 

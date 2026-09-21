@@ -1,15 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Search, Edit, Trash2, KeyRound, GitMerge } from 'lucide-react'
+import { Plus, Search, Edit, Trash2, KeyRound, GitMerge, Upload } from 'lucide-react'
 import { toast } from 'sonner'
-import { vendorsApi, api } from '@/services/api'
+import { vendorsApi } from '@/services/api'
 import { formatDate } from '@/lib/utils'
-import { useAuthStore } from '@/stores/authStore'
 
 export default function VendorsListPage() {
   const navigate = useNavigate()
-  const { user } = useAuthStore()
-  const isCentralAdmin = user?.role === 'central_admin'
   const [vendors, setVendors] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -19,7 +16,6 @@ export default function VendorsListPage() {
   const [pages, setPages] = useState(0)
 
   const [vendorCredStatus, setVendorCredStatus] = useState<Record<string, boolean>>({})
-  const [vendorInvoiceStatus, setVendorInvoiceStatus] = useState<Record<string, boolean>>({})
 
   const fetchVendors = async () => {
     try {
@@ -38,11 +34,7 @@ export default function VendorsListPage() {
         else statusMap[list[i]._id] = true
       })
       setVendorCredStatus(statusMap)
-      // Fetch invoice setting status in batch
-      try {
-        const invoiceRes = await api.post('/invoice-settings/check-batch', { vendorIds: list.map((v: any) => v._id) })
-        setVendorInvoiceStatus(invoiceRes.data.data || {})
-      } catch { setVendorInvoiceStatus({}) }
+
     } catch (error: any) {
       toast.error(error.response?.data?.error || 'Failed to fetch vendors')
     } finally {
@@ -95,10 +87,16 @@ export default function VendorsListPage() {
           <h1 className="text-2xl font-bold text-gray-900">Vendors</h1>
           <p className="text-gray-600">Manage vendor accounts and onboarding</p>
         </div>
-        <button onClick={() => navigate('/vendors/create')} className="btn-primary flex items-center gap-2">
-          <Plus className="h-4 w-4" />
-          Onboard Vendor
-        </button>
+        <div className="flex items-center gap-3">
+          <button onClick={() => navigate('/vendors/bulk-upload')} className="btn-secondary flex items-center gap-2">
+            <Upload className="h-4 w-4" />
+            Bulk Upload
+          </button>
+          <button onClick={() => navigate('/vendors/create')} className="btn-primary flex items-center gap-2">
+            <Plus className="h-4 w-4" />
+            Onboard Vendor
+          </button>
+        </div>
       </div>
 
       {/* Search + Filter */}
@@ -122,7 +120,7 @@ export default function VendorsListPage() {
             className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500"
           >
             <option value="all">All Vendors</option>
-            <option value="tradenxt">TradeNXT ™-Managed</option>
+            <option value="tradenxt">TradeNXT-Managed</option>
             <option value="client">Client-Owned (BYV)</option>
           </select>
           <button type="submit" className="btn-primary">Search</button>
@@ -137,7 +135,6 @@ export default function VendorsListPage() {
               <tr>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Vendor</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Username</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Client</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Primary Contact</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Created</th>
@@ -147,7 +144,7 @@ export default function VendorsListPage() {
             <tbody className="bg-white divide-y divide-gray-200">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-4 text-center">
+                  <td colSpan={6} className="px-6 py-4 text-center">
                     <div className="flex justify-center">
                       <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-600"></div>
                     </div>
@@ -155,7 +152,7 @@ export default function VendorsListPage() {
                 </tr>
               ) : vendors.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-4 text-center text-gray-500">No vendors found</td>
+                  <td colSpan={6} className="px-6 py-4 text-center text-gray-500">No vendors found</td>
                 </tr>
               ) : (
                 vendors.map(vendor => (
@@ -172,31 +169,19 @@ export default function VendorsListPage() {
                         <div>
                           <div className="text-sm font-medium text-gray-900">{vendor.companyName}</div>
                           <div className="text-sm text-gray-500">{vendor.address?.city}, {vendor.address?.state}</div>
-                          {vendorInvoiceStatus[vendor._id] === false && (
-                            <span className="inline-flex items-center mt-1 px-2 py-0.5 text-xs font-medium rounded-full bg-red-100 text-red-700">
-                              Invoice settings are not configured
-                            </span>
-                          )}
+
                         </div>
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-medium text-gray-900">{vendor.username || vendor.vendorCode}</span>
-                        {vendor.ownerType === 'client' && (
-                          <span className="inline-flex px-2 py-0.5 text-xs font-semibold rounded-full bg-purple-100 text-purple-800">
-                            Client-Owned
-                          </span>
-                        )}
                       </div>
                       {vendorCredStatus[vendor._id] && (
                         <span className="inline-flex items-center mt-1 px-2 py-0.5 text-xs font-medium rounded-full bg-amber-100 text-amber-800">
                           Credential creation pending
                         </span>
                       )}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {vendor.ownerClientId?.companyName || '—'}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="text-sm text-gray-900">{vendor.contactPerson?.name}</div>
@@ -212,40 +197,23 @@ export default function VendorsListPage() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                       <div className="flex justify-end gap-2">
-                        {(vendor.ownerType !== 'client' || isCentralAdmin) && (
+                        {vendor.ownerType !== 'client' ? (
                           <>
-                            <button
-                              onClick={() => navigate(`/vendors/edit/${vendor._id}`)}
-                              className="text-primary-600 hover:text-primary-900"
-                              title="Edit Vendor"
-                            >
+                            <button onClick={() => navigate(`/vendors/edit/${vendor._id}`)} className="text-primary-600 hover:text-primary-900" title="Edit Vendor">
                               <Edit className="h-4 w-4" />
                             </button>
-                            <button
-                              onClick={() => navigate(`/vendors/${vendor._id}/credentials`)}
-                              className="text-amber-600 hover:text-amber-900"
-                              title="Vendor Configurations"
-                            >
+                            <button onClick={() => navigate(`/vendors/${vendor._id}/credentials`)} className="text-amber-600 hover:text-amber-900" title="Vendor Configurations">
                               <KeyRound className="h-4 w-4" />
                             </button>
-                            <button
-                              onClick={() => navigate(`/vendors/${vendor._id}/mapping`)}
-                              className="text-indigo-600 hover:text-indigo-900"
-                              title="Vendor Mapping"
-                            >
+                            <button onClick={() => navigate(`/vendors/${vendor._id}/mapping`)} className="text-indigo-600 hover:text-indigo-900" title="Vendor Mapping">
                               <GitMerge className="h-4 w-4" />
                             </button>
-                            <button
-                              onClick={() => setDeleteId(vendor._id)}
-                              className="text-red-600 hover:text-red-900"
-                              title="Delete Vendor"
-                            >
+                            <button onClick={() => setDeleteId(vendor._id)} className="text-red-600 hover:text-red-900" title="Delete Vendor">
                               <Trash2 className="h-4 w-4" />
                             </button>
                           </>
-                        )}
-                        {vendor.ownerType === 'client' && !isCentralAdmin && (
-                          <span className="text-xs text-gray-400 italic">Read-only</span>
+                        ) : (
+                          <span className="text-xs text-gray-400 italic">BYV — Read-only</span>
                         )}
                       </div>
                     </td>

@@ -152,6 +152,7 @@ export default function VendorRequestDetailPage() {
             <InfoRow label="Business Type" value={request.companyInfo?.businessType?.replace('_', ' ')} />
             <InfoRow label="GST Number" value={request.companyInfo?.gstNumber} />
             <InfoRow label="PAN Number" value={request.companyInfo?.panNumber} />
+            <InfoRow label="MSME Number" value={request.companyInfo?.msmeNumber} />
             <InfoRow label="Year Established" value={request.companyInfo?.yearEstablished} />
             <InfoRow label="Website" value={request.companyInfo?.website} />
             <div className="flex flex-col sm:flex-row sm:gap-4 py-2 border-b border-gray-100 last:border-0">

@@ -12,9 +12,15 @@ import VendorSettingsStep from '@/components/vendors/steps/VendorSettingsStep'
 interface VendorData {
   companyDetails: {
     companyName?: string
+    vendorHandle?: string
+    logoUrl?: string | null
+    _pendingLogoFile?: File
     brandName?: string
     gstNumber?: string
     panNumber?: string
+    msmeNumber?: string
+    isMsmeCertified?: boolean | null
+    distributorBrands?: string[]
     contactDetails?: {
       primaryContact?: string
       email?: string
@@ -44,8 +50,6 @@ interface VendorData {
     portalAccess?: boolean
     password?: string
   }
-  ownerType?: string
-  ownerClientId?: string
 }
 
 const STEPS = [
@@ -78,8 +82,6 @@ export default function CreateVendorPage() {
     categories: [],
     documents: [],
     settings: { paymentTerms: 'net_30', creditDays: 30, preferredDeliveryDays: ['Mon','Tue','Wed','Thu','Fri'], isActive: true, portalAccess: true },
-    ownerType: 'tradenxt',
-    ownerClientId: ''
   })
   // Note: Categories step removed — vendor mapping with all categories is auto-created on backend
 
@@ -107,9 +109,14 @@ export default function CreateVendorPage() {
       setVendorData({
         companyDetails: {
           companyName: v.companyName || '',
+          vendorHandle: v.vendorHandle || '',
+          logoUrl: v.logoUrl || null,
           brandName: v.brandName || '',
           gstNumber: v.gstin || '',
           panNumber: v.pan || '',
+          msmeNumber: v.msmeNumber || '',
+          isMsmeCertified: v.msmeNumber ? true : (v.isMsmeCertified ?? null),
+          distributorBrands: v.distributorBrands || [],
           contactDetails: {
             primaryContact: v.contactPerson?.name || '',
             email: v.contactPerson?.email || '',
@@ -150,8 +157,6 @@ export default function CreateVendorPage() {
           isActive: v.isActive ?? true,
           portalAccess: v.portalAccess ?? false,
         },
-        ownerType: v.ownerType || 'tradenxt',
-        ownerClientId: v.ownerClientId?._id || v.ownerClientId || '',
       })
     } catch (error) {
       notify.error('Failed to load vendor data')
@@ -167,15 +172,22 @@ export default function CreateVendorPage() {
 
   const validateStep = (): string => {
     if (currentStep === 1) {
-      if (!vendorData.ownerClientId) return 'Please select a client for this vendor'
       const cd = vendorData.companyDetails
       if (!cd.companyName?.trim()) return 'Company name is required'
+      if (!cd.vendorHandle?.trim()) return 'Vendor handle is required'
+      if (cd.vendorHandle && !/^[a-z0-9-]+$/.test(cd.vendorHandle)) return 'Vendor handle can only contain lowercase letters, numbers, and hyphens'
       if (!cd.contactDetails?.primaryContact?.trim()) return 'Primary contact is required'
       if (!cd.contactDetails?.email?.trim()) return 'Email is required'
       if (cd.contactDetails?.email && !/^[^@]+@[^@]+\.[^@]+$/.test(cd.contactDetails.email)) return 'Invalid email format'
       if (!cd.contactDetails?.phone?.trim()) return 'Phone is required'
       if (cd.contactDetails?.phone && !/^[0-9]{10}$/.test(cd.contactDetails.phone)) return 'Phone must be exactly 10 digits'
       if (cd.gstNumber && !GSTIN_REGEX.test(cd.gstNumber.toUpperCase())) return 'Invalid GST format (e.g. 22AAAAA0000A1Z5)'
+      if (!cd.gstNumber?.trim()) return 'GST number is required'
+      if (!cd.panNumber?.trim()) return 'PAN number is required'
+      if (cd.panNumber && !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(cd.panNumber.toUpperCase())) return 'Invalid PAN format (e.g. AAAAA0000A)'
+      if (cd.isMsmeCertified === null || cd.isMsmeCertified === undefined) return 'Please select whether the vendor is MSME certified'
+      if (cd.isMsmeCertified === true && !cd.msmeNumber?.trim()) return 'MSME number is required'
+      if (!cd.distributorBrands || cd.distributorBrands.length === 0) return 'At least one distributor / channel partner is required'
     }
     if (currentStep === 2) {
       const bd = vendorData.bankDetails
@@ -198,15 +210,20 @@ export default function CreateVendorPage() {
 
   const buildPayload = (): any => ({
     companyName: vendorData.companyDetails.companyName,
+    vendorHandle: vendorData.companyDetails.vendorHandle || undefined,
+    logoUrl: vendorData.companyDetails.logoUrl || undefined,
     brandName: vendorData.companyDetails.brandName || null,
     gstNumber: vendorData.companyDetails.gstNumber,
     panNumber: vendorData.companyDetails.panNumber,
+    msmeNumber: vendorData.companyDetails.msmeNumber || null,
+    isMsmeCertified: vendorData.companyDetails.isMsmeCertified ?? null,
+    distributorBrands: vendorData.companyDetails.distributorBrands || [],
     contactDetails: vendorData.companyDetails.contactDetails,
     bankDetails: vendorData.bankDetails,
     addresses: vendorData.addresses,
     settings: vendorData.settings,
-    ownerType: vendorData.ownerType || 'tradenxt',
-    ownerClientId: vendorData.ownerClientId || null,
+    ownerType: 'tradenxt',
+    ownerClientId: null,
   })
 
   // Persist data silently (no success toast)
@@ -219,6 +236,13 @@ export default function CreateVendorPage() {
         const res = await vendorsApi.create(buildPayload())
         const newId = res.data?.data?.vendor?.id || res.data?.vendor?._id
         if (newId) setSavedVendorId(newId)
+      }
+      // Upload pending logo if present
+      if (vendorData.companyDetails._pendingLogoFile) {
+        const vid = savedVendorId
+        if (vid) {
+          try { await vendorsApi.uploadLogo(vid, vendorData.companyDetails._pendingLogoFile) } catch { /* non-fatal */ }
+        }
       }
       return true
     } catch {
@@ -276,9 +300,15 @@ export default function CreateVendorPage() {
     try {
       if (savedVendorId) {
         await vendorsApi.update(savedVendorId, buildPayload())
+        if (vendorData.companyDetails._pendingLogoFile) {
+          try { await vendorsApi.uploadLogo(savedVendorId, vendorData.companyDetails._pendingLogoFile) } catch { /* non-fatal */ }
+        }
       } else {
         const res = await vendorsApi.create(buildPayload())
         const vendorId = res.data?.data?.vendor?.id
+        if (vendorId && vendorData.companyDetails._pendingLogoFile) {
+          try { await vendorsApi.uploadLogo(vendorId, vendorData.companyDetails._pendingLogoFile) } catch { /* non-fatal */ }
+        }
         // Upload certifications sequentially after vendor creation
         const certRows: { type: string; file: File }[] = (vendorData as any)._certifications || []
         for (const cert of certRows) {
@@ -380,7 +410,7 @@ export default function CreateVendorPage() {
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" />
             </div>
           ) : (
-            <CurrentStepComponent data={vendorData} onUpdate={updateVendorData} isEditMode={isEditMode} />
+            <CurrentStepComponent data={vendorData} onUpdate={updateVendorData} isEditMode={isEditMode} savedVendorId={savedVendorId} />
           )}
         </div>
 

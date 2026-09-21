@@ -12,6 +12,7 @@ import CreateCategoryPage from './pages/CreateCategoryPage'
 import CategoryDetailPage from './pages/CategoryDetailPage'
 import CategoryBulkUploadPage from './pages/CategoryBulkUploadPage'
 import ProductBulkUploadPage from './pages/ProductBulkUploadPage'
+import ProductBulkVisibilityPage from './pages/ProductBulkVisibilityPage'
 import CustomerCatalogPage from './pages/CustomerCatalogPage'
 import ProductsPage from './pages/ProductsPage'
 import CreateProductPage from './pages/CreateProductPage'
@@ -19,19 +20,20 @@ import OrdersPage from './pages/OrdersPage'
 import OrderDetailPage from './pages/OrderDetailPage'
 import InvoicesPage from './pages/InvoicesPage'
 import InvoiceDetailPage from './pages/InvoiceDetailPage'
+import InvoicePrintPage from './pages/InvoicePrintPage'
 import ReportsPage from './pages/ReportsPage'
-import HSNManagementPage from './pages/HSNManagementPage'
 import ChallansPage from './pages/ChallansPage'
 import DeliveryChallanPage from './pages/DeliveryChallanPage'
 import VendorRateCardsPage from './pages/VendorRateCardsPage'
 import CreateVendorRateCardPage from './pages/CreateVendorRateCardPage'
-import VendorRateContractsPage from './pages/VendorRateContractsPage'
-import CreateVendorRateContractPage from './pages/CreateVendorRateContractPage'
-import VendorRateContractDetailPage from './pages/VendorRateContractDetailPage'
+import ClientRateCardsPage from './pages/ClientRateCardsPage'
+import CreateClientRateCardPage from './pages/CreateClientRateCardPage'
+import RateAgreementsPage from './pages/RateAgreementsPage'
 import VendorComparisonPage from './pages/VendorComparisonPage'
 import VendorPriorityPage from './pages/VendorPriorityPage'
 import VendorsListPage from './pages/VendorsListPage'
 import CreateVendorPage from './pages/CreateVendorPage'
+import VendorBulkUploadPage from './pages/VendorBulkUploadPage'
 import VendorCredentialsPage from './pages/VendorCredentialsPage'
 import VendorMappingPage from './pages/VendorMappingPage'
 import VendorRequestsPage from './pages/VendorRequestsPage'
@@ -39,10 +41,13 @@ import VendorRequestDetailPage from './pages/VendorRequestDetailPage'
 import VendorCatalogUploadsPage from './pages/VendorCatalogUploadsPage'
 import InvoiceSettingsPage from './pages/InvoiceSettingsPage'
 import PaymentsPage from './pages/PaymentsPage'
+import PaymentReceiptPage from './pages/PaymentReceiptPage'
 import MarginsPage from './pages/MarginsPage'
 import BulkImageUploadPage from './pages/BulkImageUploadPage'
 import WalletPage from './pages/WalletPage'
 import TransactionsPage from './pages/TransactionsPage'
+import AuditLogPage from './pages/AuditLogPage'
+import ChallanBrandingPage from './pages/ChallanBrandingPage'
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, user } = useAuthStore((state) => ({ isAuthenticated: state.isAuthenticated, user: state.user }))
@@ -62,10 +67,10 @@ function App() {
   return (
     <Routes>
       {/* Public */}
-      <Route
-        path="/login"
-        element={isAuthenticated ? <Navigate to="/" replace /> : <LoginPage />}
-      />
+      <Route path="/login" element={isAuthenticated ? <Navigate to="/" replace /> : <LoginPage />} />
+
+      {/* Standalone print page — NO layout */}
+      <Route path="/invoices/:id/print" element={<InvoicePrintPage />} />
 
       {/* Protected — all wrapped in DashboardLayout */}
       <Route path="/*" element={
@@ -87,6 +92,7 @@ function App() {
               <Route path="/products" element={<ProductsPage />} />
               <Route path="/products/upload" element={<ProductBulkUploadPage />} />
               <Route path="/products/bulk-images" element={<BulkImageUploadPage />} />
+              <Route path="/products/bulk-visibility" element={<ProductBulkVisibilityPage />} />
               <Route path="/products/create" element={<CreateProductPage />} />
               <Route path="/products/edit/:id" element={<CreateProductPage />} />
               <Route path="/orders" element={<OrdersPage />} />
@@ -94,21 +100,21 @@ function App() {
               <Route path="/invoices" element={<InvoicesPage />} />
               <Route path="/invoices/:id" element={<InvoiceDetailPage />} />
               <Route path="/reports" element={<ReportsPage />} />
-              <Route path="/hsn" element={<HSNManagementPage />} />
               <Route path="/challans" element={<ChallansPage />} />
               <Route path="/challans/:id" element={<DeliveryChallanPage />} />
+              <Route path="/challan-branding" element={<ChallanBrandingPage />} />
               <Route path="/orders/:orderId/challan" element={<DeliveryChallanPage />} />
               <Route path="/vendor-rate-cards" element={<VendorRateCardsPage />} />
               <Route path="/vendor-rate-cards/create" element={<CreateVendorRateCardPage />} />
               <Route path="/vendor-rate-cards/edit/:id" element={<CreateVendorRateCardPage />} />
-              <Route path="/vendor-rate-contracts" element={<VendorRateContractsPage />} />
-              <Route path="/vendor-rate-contracts/create" element={<CreateVendorRateContractPage />} />
-              <Route path="/vendor-rate-contracts/edit/:id" element={<CreateVendorRateContractPage />} />
-              <Route path="/vendor-rate-contracts/revise/:id" element={<CreateVendorRateContractPage />} />
-              <Route path="/vendor-rate-contracts/:id" element={<VendorRateContractDetailPage />} />
+              <Route path="/client-rate-cards" element={<ClientRateCardsPage />} />
+              <Route path="/client-rate-cards/create" element={<CreateClientRateCardPage />} />
+              <Route path="/client-rate-cards/edit/:id" element={<CreateClientRateCardPage />} />
+              <Route path="/vendor-rate-contracts" element={<RateAgreementsPage />} />
               <Route path="/vendor-comparison" element={<VendorComparisonPage />} />
               <Route path="/vendor-priority" element={<VendorPriorityPage />} />
               <Route path="/vendors" element={<VendorsListPage />} />
+              <Route path="/vendors/bulk-upload" element={<VendorBulkUploadPage />} />
               <Route path="/vendors/create" element={<CreateVendorPage />} />
               <Route path="/vendors/edit/:id" element={<CreateVendorPage />} />
               <Route path="/vendors/:id/credentials" element={<VendorCredentialsPage />} />
@@ -118,9 +124,11 @@ function App() {
               <Route path="/vendor-catalog-uploads" element={<VendorCatalogUploadsPage />} />
               <Route path="/invoice-settings" element={<InvoiceSettingsPage />} />
               <Route path="/payments" element={<PaymentsPage />} />
+              <Route path="/payments/:id" element={<PaymentReceiptPage />} />
               <Route path="/margins" element={<MarginsPage />} />
               <Route path="/wallet" element={<WalletPage />} />
               <Route path="/transactions" element={<TransactionsPage />} />
+              <Route path="/audit-log" element={<AuditLogPage />} />
             </Routes>
           </DashboardLayout>
         </ProtectedRoute>

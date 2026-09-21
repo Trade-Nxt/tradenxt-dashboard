@@ -9,7 +9,6 @@ interface VendorScore {
   status: string
   city: string
   state: string
-  client: string
   leadTimeDays: number
   totalOrders: number
   completedOrders: number
@@ -175,7 +174,6 @@ export default function VendorPriorityPage() {
                         <div>
                           <p className="text-sm font-medium text-gray-900">{v.companyName}</p>
                           <p className="text-xs text-gray-500">{v.vendorCode} • {v.city}{v.state ? `, ${v.state}` : ''}</p>
-                          <p className="text-xs text-gray-400">{v.client}</p>
                         </div>
                       </div>
                     </td>
