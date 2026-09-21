@@ -25,6 +25,8 @@ import {
   Wallet,
   History,
   Trophy,
+  ShieldCheck,
+  Palette,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { cn } from '@/lib/utils'
@@ -46,7 +48,9 @@ const navigation = [
   { name: 'Margins', href: '/margins', icon: Percent },
   { name: 'Escrow Wallet', href: '/wallet', icon: Wallet },
   { name: 'Transactions', href: '/transactions', icon: History },
+  { name: 'Audit Log', href: '/audit-log', icon: ShieldCheck },
   { name: 'Challans', href: '/challans', icon: Truck },
+  { name: 'Challan Branding', href: '/challan-branding', icon: Palette },
   { name: 'Reports', href: '/reports', icon: BarChart3 },
   { name: 'Vendor Rate Cards', href: '/vendor-rate-cards', icon: IndianRupee },
   { name: 'Client Rate Cards', href: '/client-rate-cards', icon: IndianRupee },
@@ -57,9 +61,7 @@ const navigation = [
   { name: 'Catalog Uploads', href: '/vendor-catalog-uploads', icon: Upload },
 ]
 
-const UPCOMING_FEATURES = [
-  'Audit Log',
-]
+const UPCOMING_FEATURES: string[] = []
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(true)

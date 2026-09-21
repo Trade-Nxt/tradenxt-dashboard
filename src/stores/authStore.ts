@@ -1,13 +1,13 @@
 import { create } from 'zustand'
 import { User } from '@/types'
-import { authApi } from '@/services/api'
+import { authApi, api } from '@/services/api'
 
 interface AuthState {
   user: User | null
   isAuthenticated: boolean
   isLoading: boolean
   login: (credentials: { email: string; password: string }) => Promise<void>
-  logout: () => void
+  logout: () => Promise<void>
   checkAuth: () => Promise<void>
 }
 
@@ -36,9 +36,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  logout: () => {
-    localStorage.removeItem('adminToken')
-    set({ user: null, isAuthenticated: false })
+  logout: async () => {
+    const token = localStorage.getItem('adminToken')
+    try {
+      if (token) {
+        await api.post('/auth/logout')
+      }
+    } catch (err) {
+      console.error('[logout] API call failed:', err)
+    } finally {
+      localStorage.removeItem('adminToken')
+      set({ user: null, isAuthenticated: false })
+    }
   },
 
   checkAuth: async () => {
