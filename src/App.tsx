@@ -47,6 +47,7 @@ import BulkImageUploadPage from './pages/BulkImageUploadPage'
 import WalletPage from './pages/WalletPage'
 import TransactionsPage from './pages/TransactionsPage'
 import AuditLogPage from './pages/AuditLogPage'
+import ZohoSyncPage from './pages/ZohoSyncPage'
 import ChallanBrandingPage from './pages/ChallanBrandingPage'
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -129,6 +130,7 @@ function App() {
               <Route path="/wallet" element={<WalletPage />} />
               <Route path="/transactions" element={<TransactionsPage />} />
               <Route path="/audit-log" element={<AuditLogPage />} />
+              <Route path="/zoho-sync" element={<ZohoSyncPage />} />
             </Routes>
           </DashboardLayout>
         </ProtectedRoute>

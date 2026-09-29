@@ -27,6 +27,7 @@ import {
   Trophy,
   ShieldCheck,
   Palette,
+  BookOpen,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { cn } from '@/lib/utils'
@@ -49,6 +50,7 @@ const navigation = [
   { name: 'Escrow Wallet', href: '/wallet', icon: Wallet },
   { name: 'Transactions', href: '/transactions', icon: History },
   { name: 'Audit Log', href: '/audit-log', icon: ShieldCheck },
+  { name: 'Zoho Sync', href: '/zoho-sync', icon: BookOpen },
   { name: 'Challans', href: '/challans', icon: Truck },
   { name: 'Challan Branding', href: '/challan-branding', icon: Palette },
   { name: 'Reports', href: '/reports', icon: BarChart3 },
