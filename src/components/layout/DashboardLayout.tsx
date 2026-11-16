@@ -1,13 +1,13 @@
 import { ReactNode, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { 
-  LayoutDashboard, 
-  Users, 
+import {
+  LayoutDashboard,
+  Users,
   FolderTree,
-  Package, 
+  Package,
   ShoppingCart,
   FileText,
-  BarChart3, 
+  BarChart3,
   LogOut,
   Menu,
   ChevronsLeft,
@@ -27,6 +27,12 @@ import {
   Trophy,
   ShieldCheck,
   Palette,
+  UserCheck,
+  Store,
+  Boxes,
+  ArrowLeftRight,
+  RefreshCw,
+  Tag,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { cn } from '@/lib/utils'
@@ -35,7 +41,9 @@ interface DashboardLayoutProps {
   children: ReactNode
 }
 
-const navigation = [
+type NavItem = { name: string; href: string; icon: React.ElementType; badge?: boolean; group?: string }
+
+const navigation: NavItem[] = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard },
   { name: 'Customers', href: '/customers', icon: Users },
   { name: 'Vendors', href: '/vendors', icon: Building2 },
@@ -57,8 +65,16 @@ const navigation = [
   { name: 'Rate Contracts', href: '/vendor-rate-contracts', icon: ScrollText },
   { name: 'Vendor Compare', href: '/vendor-comparison', icon: GitCompare },
   { name: 'Vendor Priority', href: '/vendor-priority', icon: Trophy },
-  { name: 'Onboarding Requests', href: '/vendor-requests', icon: ClipboardList },
+  { name: 'Onboarding Requests', href: '/vendor-requests', icon: ClipboardList, badge: true },
   { name: 'Catalog Uploads', href: '/vendor-catalog-uploads', icon: Upload },
+  // ── Zoho Books ──────────────────────────────────────────────────────────────
+  { name: 'Client Master', href: '/zoho/clients', icon: UserCheck, group: 'ZOHO BOOKS' },
+  { name: 'Vendor Master', href: '/zoho/vendors', icon: Store, group: 'ZOHO BOOKS' },
+  { name: 'Item Master', href: '/zoho/items', icon: Boxes, group: 'ZOHO BOOKS' },
+  { name: 'Client Mapping', href: '/zoho/client-mapping', icon: ArrowLeftRight, group: 'ZOHO BOOKS' },
+  { name: 'Vendor Mapping', href: '/zoho/vendor-mapping', icon: ArrowLeftRight, group: 'ZOHO BOOKS' },
+  { name: 'Product Mapping', href: '/zoho/product-mapping', icon: Tag, group: 'ZOHO BOOKS' },
+  { name: 'Invoice Sync', href: '/zoho/invoice-sync', icon: RefreshCw, group: 'ZOHO BOOKS' },
 ]
 
 const UPCOMING_FEATURES: string[] = []
@@ -94,7 +110,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     fetchPendingCount()
   }, [location.pathname])
 
-  const NavLink = ({ item }: { item: typeof navigation[0] }) => {
+  const NavLink = ({ item }: { item: NavItem }) => {
     const isActive = location.pathname === item.href || location.pathname.startsWith(item.href + '/')
     return (
       <Link
@@ -105,7 +121,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         )}
       >
         <span className="flex items-center">
-          <item.icon className="mr-3 h-5 w-5" />
+          <item.icon className="mr-3 h-5 w-5 flex-shrink-0" />
           {item.name}
         </span>
         {item.badge && pendingCount > 0 && (
@@ -116,6 +132,14 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       </Link>
     )
   }
+
+  // Build grouped nav
+  const groups: string[] = []
+  const seen = new Set<string>()
+  navigation.forEach(item => {
+    const g = item.group || ''
+    if (!seen.has(g)) { seen.add(g); groups.push(g) }
+  })
 
   return (
     <div className="min-h-screen bg-gray-50 flex">
@@ -131,17 +155,26 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             <ChevronsLeft className="h-5 w-5" />
           </button>
           <div className="flex-1 flex justify-center">
-            <img src="/logo.png" alt="TradeNXT ™" className="h-10 w-auto object-contain" />
+            <img src="/logo.png" alt="TradeNXT" className="h-10 w-auto object-contain" />
           </div>
         </div>
-        <nav className="flex-1 space-y-1 px-2 py-4 overflow-y-auto">
-          {navigation.map(item => (
-            <NavLink key={item.name} item={item} />
+        <nav className="flex-1 px-2 py-4 overflow-y-auto">
+          {groups.map(group => (
+            <div key={group || '__default'}>
+              {group && (
+                <p className="px-2 pt-4 pb-1 text-[10px] font-semibold uppercase tracking-widest text-gray-400">
+                  {group}
+                </p>
+              )}
+              {navigation.filter(i => (i.group || '') === group).map(item => (
+                <NavLink key={item.href} item={item} />
+              ))}
+            </div>
           ))}
         </nav>
       </aside>
 
-      {/* Main content — shifts right when sidebar is open */}
+      {/* Main content */}
       <div className={cn(
         'flex-1 min-h-screen flex flex-col transition-all duration-300 ease-in-out',
         sidebarOpen ? 'ml-[250px]' : 'ml-0'
@@ -155,7 +188,6 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             <div className="flex flex-1" />
             <div className="flex items-center gap-x-4 lg:gap-x-6">
               <div className="flex items-center gap-x-3">
-                {/* Upcoming features */}
                 <div ref={upcomingRef} className="relative">
                   <button
                     onClick={() => setShowUpcoming(v => !v)}

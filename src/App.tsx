@@ -48,6 +48,14 @@ import WalletPage from './pages/WalletPage'
 import TransactionsPage from './pages/TransactionsPage'
 import AuditLogPage from './pages/AuditLogPage'
 import ChallanBrandingPage from './pages/ChallanBrandingPage'
+// Zoho Books
+import ZohoClientMasterPage from './pages/zoho/ZohoClientMasterPage'
+import ZohoVendorMasterPage from './pages/zoho/ZohoVendorMasterPage'
+import ZohoItemMasterPage from './pages/zoho/ZohoItemMasterPage'
+import ZohoClientMappingPage from './pages/zoho/ZohoClientMappingPage'
+import ZohoVendorMappingPage from './pages/zoho/ZohoVendorMappingPage'
+import ZohoProductMappingPage from './pages/zoho/ZohoProductMappingPage'
+import ZohoInvoiceSyncPage from './pages/zoho/ZohoInvoiceSyncPage'
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, user } = useAuthStore((state) => ({ isAuthenticated: state.isAuthenticated, user: state.user }))
@@ -129,6 +137,14 @@ function App() {
               <Route path="/wallet" element={<WalletPage />} />
               <Route path="/transactions" element={<TransactionsPage />} />
               <Route path="/audit-log" element={<AuditLogPage />} />
+              {/* Zoho Books */}
+              <Route path="/zoho/clients" element={<ZohoClientMasterPage />} />
+              <Route path="/zoho/vendors" element={<ZohoVendorMasterPage />} />
+              <Route path="/zoho/items" element={<ZohoItemMasterPage />} />
+              <Route path="/zoho/client-mapping" element={<ZohoClientMappingPage />} />
+              <Route path="/zoho/vendor-mapping" element={<ZohoVendorMappingPage />} />
+              <Route path="/zoho/product-mapping" element={<ZohoProductMappingPage />} />
+              <Route path="/zoho/invoice-sync" element={<ZohoInvoiceSyncPage />} />
             </Routes>
           </DashboardLayout>
         </ProtectedRoute>
