@@ -3,10 +3,12 @@ import { ApiResponse, User, Customer, Product, Order, DashboardStats } from '@/t
 
 // Environment-based API URL configuration
 const getBaseURL = () => {
+  if (import.meta.env.VITE_API_BASE_URL) {
+    return import.meta.env.VITE_API_BASE_URL;
+  }
   if (import.meta.env.VITE_API_URL) {
     return import.meta.env.VITE_API_URL;
   }
-  // In dev mode or when no env var set, use proxy
   return '/api/v1';
 }
 
