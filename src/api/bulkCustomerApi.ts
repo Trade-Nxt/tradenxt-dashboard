@@ -59,9 +59,7 @@ export type BulkUploadResult = {
   results: BulkResultEntry[]
 }
 
-const API_BASE = import.meta.env.DEV
-  ? '/api/v1'
-  : (import.meta.env.VITE_API_URL || '/api/v1')
+const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1'
 
 export async function bulkCreateCustomers(customers: BulkCustomerPayload[]): Promise<BulkUploadResult> {
   const token = localStorage.getItem('adminToken')
